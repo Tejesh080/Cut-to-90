@@ -1,5 +1,5 @@
 import { S, act, flushSave, forms, go, render, save, setState, toast, view } from '../app';
-import { ACTIVITY, PACES, calcTargets, type Profile, type Sex } from '../nutrients';
+import { ACTIVITY, PACES, calcTargets, checkCustomTargets, kcalFloor, type Profile, type Sex } from '../nutrients';
 import { defaultState, isValidBackup, migrate } from '../state';
 import { $, DAYS, esc, fmt, num, today } from '../util';
 
@@ -72,7 +72,7 @@ function vSettings() {
   <div class="full" id="tprev">${targetPreview(p)}</div><button class="btn blue full">Save and recalculate targets</button></form>
   <form data-form="targets" class="card form" style="margin-top:16px"><h3 class="full">Custom daily targets</h3>
   <p class="note full">Override the calculated numbers, for example to match a plan from your dietitian.</p>
-  <label>Energy (kcal)<input name="kcal" type="number" inputmode="numeric" min="1000" max="6000" value="${T.kcal}"></label>
+  <label>Energy (kcal)<input name="kcal" type="number" inputmode="numeric" min="${kcalFloor(S.profile?.sex ?? 'm')}" max="6000" value="${T.kcal}"></label>
   <label>Protein (g)<input name="protein" type="number" inputmode="numeric" min="30" max="400" value="${T.protein}"></label>
   <label>Carbs (g)<input name="carbs" type="number" inputmode="numeric" min="0" max="900" value="${T.carbs}"></label>
   <label>Fat (g)<input name="fat" type="number" inputmode="numeric" min="20" max="300" value="${T.fat}"></label>
@@ -194,17 +194,14 @@ forms({
   },
   targets(f) {
     const d = new FormData(f);
-    const g = (k: string, lo: number, hi: number) => {
+    const g = (k: string) => {
       const v = num(d.get(k));
-      return v != null && v >= lo && v <= hi ? Math.round(v) : null;
+      return v == null ? null : Math.round(v);
     };
-    const kcal = g('kcal', 1000, 6000),
-      protein = g('protein', 30, 400),
-      carbs = g('carbs', 0, 900),
-      fat = g('fat', 20, 300),
-      fibre = g('fibre', 10, 80);
-    if (kcal == null || protein == null || carbs == null || fat == null || fibre == null) return toast('Check the numbers: one is out of range');
-    S.targets = { kcal, protein, carbs, fat, fibre, custom: true };
+    const t = { kcal: g('kcal'), protein: g('protein'), carbs: g('carbs'), fat: g('fat'), fibre: g('fibre') };
+    const problem = checkCustomTargets(t, S.profile?.sex ?? 'm');
+    if (problem) return toast(problem);
+    S.targets = { kcal: t.kcal!, protein: t.protein!, carbs: t.carbs!, fat: t.fat!, fibre: t.fibre!, custom: true };
     save();
     render(true);
     toast('Targets saved');

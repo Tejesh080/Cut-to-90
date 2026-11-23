@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { calcTargets, microTargets, bmr, I, type Profile } from '../src/nutrients';
+import { calcTargets, microTargets, bmr, I, checkCustomTargets, kcalFloor, type Profile } from '../src/nutrients';
 import { setDB, search, forGrams, fromOFF, tokens, getFood } from '../src/foods';
 import { avg7, weeklyRate, stalled, wEntries } from '../src/trend';
 import { migrate, defaultState } from '../src/state';
@@ -28,6 +28,16 @@ describe('targets', () => {
   it('never goes below a safe floor', () => {
     const t = calcTargets({ ...me, sex: 'f', heightCm: 150, startKg: 55, goalKg: 50, age: 60, activity: 1.2, pace: 1 });
     expect(t.kcal).toBe(1200);
+  });
+  it('custom targets respect the calorie floor', () => {
+    const ok = { kcal: 1500, protein: 150, carbs: 120, fat: 50, fibre: 30 };
+    expect(checkCustomTargets({ ...ok, kcal: 1000 }, 'm')).toContain('1500');
+    expect(checkCustomTargets(ok, 'm')).toBeNull();
+    expect(checkCustomTargets({ ...ok, kcal: 1100 }, 'f')).toContain('1200');
+    expect(checkCustomTargets({ ...ok, kcal: 1200, protein: 120, carbs: 100 }, 'f')).toBeNull();
+    expect(checkCustomTargets({ ...ok, protein: null }, 'm')).not.toBeNull();
+    expect(kcalFloor('m')).toBe(1500);
+    expect(kcalFloor('f')).toBe(1200);
   });
   it('gives sex- and age-specific micronutrient targets', () => {
     const iron = (p: Pick<Profile, 'sex' | 'age'>) => microTargets(p, 2000).find((m) => m.key === 'iron')!.v;

@@ -6,7 +6,7 @@ import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
 import '@fontsource/barlow-condensed/800.css';
 import './styles.css';
-import { ACT, FORMS, S, flushSave, render, route, setState } from './app';
+import { ACT, FORMS, S, flushSave, render, reportError, route, setState } from './app';
 import { prune } from './logic';
 import { loadDB } from './foods';
 import { loadState, requestPersist } from './state';
@@ -41,6 +41,14 @@ document.addEventListener('keydown', (e) => {
     el.click();
   }
 });
+
+// Benign browser noise that is not our bug: cross-origin "Script error." and ResizeObserver loop notices.
+const NOISE = /^(Script error\.?|ResizeObserver loop)/;
+window.addEventListener('error', (e) => {
+  if (!e.error && NOISE.test(e.message ?? '')) return;
+  reportError(e.error ?? e.message);
+});
+window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
 
 let lastDay = today();
 document.addEventListener('visibilitychange', () => {

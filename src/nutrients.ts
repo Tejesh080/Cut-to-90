@@ -58,10 +58,35 @@ export const bmr = (p: Pick<Profile, 'sex' | 'age' | 'heightCm'>, kg: number) =>
 export interface Targets { kcal: number; protein: number; carbs: number; fat: number; fibre: number; custom?: boolean }
 
 /** Daily targets for steady fat loss: ~7,700 kcal per kg, protein 2 g per kg of goal weight, fat 25% of energy. */
+/** Lowest daily energy the app will ever suggest or accept, for safety. */
+export const kcalFloor = (sex: Sex) => (sex === 'm' ? 1500 : 1200);
+
+type MaybeTargets = Record<'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre', number | null>;
+/** Validates targets typed in by the user. Returns a message to show, or null when they are fine. */
+export function checkCustomTargets(t: MaybeTargets, sex: Sex): string | null {
+  const ranges: [keyof MaybeTargets, string, number, number][] = [
+    ['kcal', 'Calories', kcalFloor(sex), 6000],
+    ['protein', 'Protein', 30, 400],
+    ['carbs', 'Carbs', 0, 900],
+    ['fat', 'Fat', 20, 300],
+    ['fibre', 'Fibre', 10, 80],
+  ];
+  for (const [k, label, lo, hi] of ranges) {
+    const v = t[k];
+    if (v == null || !Number.isFinite(v)) return `Enter a number for ${label.toLowerCase()}`;
+    if (v < lo || v > hi) {
+      return k === 'kcal' && v < lo
+        ? `For safety, calories can't go below ${lo} kcal a day`
+        : `${label} must be between ${lo} and ${hi}`;
+    }
+  }
+  return null;
+}
+
 export function calcTargets(p: Profile, kg = p.startKg): Targets & { bmr: number; tdee: number } {
   const b = bmr(p, kg);
   const tdee = b * p.activity;
-  const floor = p.sex === 'm' ? 1500 : 1200;
+  const floor = kcalFloor(p.sex);
   const kcal = Math.max(floor, Math.round((tdee - (p.pace * 7700) / 7) / 10) * 10);
   const protein = Math.round(Math.min(2 * p.goalKg, 2.2 * kg));
   const fat = Math.round((kcal * 0.25) / 9);

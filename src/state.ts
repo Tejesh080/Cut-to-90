@@ -104,7 +104,8 @@ export async function loadState(): Promise<State> {
   }
 }
 
-export async function writeState(s: State): Promise<void> {
+/** Saves the state. Resolves false only when neither IndexedDB nor localStorage could store it. */
+export async function writeState(s: State): Promise<boolean> {
   const data = JSON.parse(JSON.stringify(s));
   try {
     const db = await idb();
@@ -113,15 +114,17 @@ export async function writeState(s: State): Promise<void> {
       tx.objectStore('kv').put(data, KEY);
       tx.oncomplete = () => res();
       tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error);
     });
-    return;
+    return true;
   } catch {
     /* fall back */
   }
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(data));
+    return true;
   } catch {
-    /* storage unavailable: data lives for this session only */
+    return false; // storage unavailable: data lives for this session only
   }
 }
 
