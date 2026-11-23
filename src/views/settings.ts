@@ -1,6 +1,7 @@
 import { S, act, flushSave, forms, go, render, save, setState, toast, view } from '../app';
 import { ACTIVITY, PACES, calcTargets, checkCustomTargets, kcalFloor, type Profile, type Sex } from '../nutrients';
 import { defaultState, isValidBackup, migrate } from '../state';
+import { haptic, setHaptics } from '../native';
 import { $, DAYS, esc, fmt, num, today } from '../util';
 
 declare const __APP_VERSION__: string;
@@ -80,6 +81,7 @@ function vSettings() {
   <button class="btn blue full">Save targets</button>${T.custom ? '<p class="note full">Using your custom targets.</p>' : ''}</form>
   <div class="card" style="margin-top:16px"><h3>Plan and training</h3>
   <button class="switch" data-act="plantoggle" aria-pressed="${S.prefs.plan}"><i></i><span><b>Meal plan suggestions on Today</b></span></button>
+  <button class="switch" data-act="haptoggle" aria-pressed="${S.prefs.haptics !== false}"><i></i><span><b>Vibration feedback</b><br><small>A small buzz when you log food, tick a set or hit your protein</small></span></button>
   <p class="note" style="margin:12px 0 4px">Gym days</p>${dayChips(S.prefs.gymDays)}</div>
   <div class="card" style="margin-top:16px"><h3>Your data</h3>
   <p class="note">Your log, weights and workouts are stored on this device only and never sent to a server. The app counts anonymous page views (no cookies, nothing from your log). Back up before changing phones or clearing browser data.</p>
@@ -120,6 +122,13 @@ act({
     list.sort();
     el.setAttribute('aria-pressed', String(i < 0));
     if (S.profile) save();
+  },
+  haptoggle() {
+    S.prefs.haptics = S.prefs.haptics === false;
+    setHaptics(S.prefs.haptics);
+    if (S.prefs.haptics) haptic('tap');
+    save();
+    render(true);
   },
   plantoggle() {
     S.prefs.plan = !S.prefs.plan;
@@ -176,7 +185,7 @@ forms({
     S.profile = p;
     const t = calcTargets(p);
     S.targets = { kcal: t.kcal, protein: t.protein, carbs: t.carbs, fat: t.fat, fibre: t.fibre };
-    S.prefs = { plan: wPlan, gymDays: wDays.slice() };
+    S.prefs = { ...S.prefs, plan: wPlan, gymDays: wDays.slice() };
     S.weights[today()] ??= p.startKg;
     save();
     toast('You are set. Log your first meal.');

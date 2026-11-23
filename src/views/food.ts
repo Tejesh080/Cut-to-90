@@ -5,6 +5,8 @@ import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
 import { $, esc, fmt, num, sig, today, uid } from '../util';
 import { PLAN } from '../data/plan';
+import { logged } from '../feedback';
+import { haptic } from '../native';
 
 type Mode = 'search' | 'detail' | 'custom' | 'quick' | 'scan' | 'edit' | 'swap';
 const F = { mode: 'search' as Mode, slot: 'b' as Slot, date: '', q: '', sel: null as Food | null, grams: 100, edit: '', msg: '' };
@@ -227,11 +229,11 @@ act({
   },
   fadd() {
     if (!F.sel || !(F.grams > 0)) return toast('Enter an amount');
-    logFood(F.date, F.slot, F.sel, F.grams);
-    save();
+    const { sel, grams, date, slot } = F;
     closeSheet();
+    logged(date, () => logFood(date, slot, sel, grams), `Added to ${SLOT_NAME[slot].toLowerCase()}`);
+    save();
     render(true);
-    toast(`Added to ${SLOT_NAME[F.slot].toLowerCase()}`);
   },
   cbasis(k) {
     document.querySelectorAll('[data-act=cbasis]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.k === k)));
@@ -240,11 +242,11 @@ act({
     w.querySelector('input')!.required = k === 'serv';
   },
   fswap(k) {
-    logPlanMeal(F.date, F.slot, +k, SLOTS.indexOf(F.slot));
-    save();
+    const { date, slot } = F;
     closeSheet();
+    logged(date, () => logPlanMeal(date, slot, +k, SLOTS.indexOf(slot)), `${SLOT_NAME[slot]} logged`);
+    save();
     render(true);
-    toast(`${SLOT_NAME[F.slot]} logged`);
   },
   eqty(k) {
     const hit = findEntry(F.edit);
@@ -264,6 +266,7 @@ act({
   },
   edel() {
     removeEntry(F.edit);
+    haptic('warning');
     save();
     closeSheet();
     render(true);
@@ -313,11 +316,11 @@ forms({
     const d = new FormData(f);
     const kcal = num(d.get('kcal'));
     if (kcal == null || kcal < 0) return toast('Enter the calories');
-    logQuick(F.date, F.slot, String(d.get('name') || '').trim(), kcal, num(d.get('protein')) ?? 0, num(d.get('carbs')) ?? 0, num(d.get('fat')) ?? 0);
-    save();
+    const { date, slot } = F;
     closeSheet();
+    logged(date, () => logQuick(date, slot, String(d.get('name') || '').trim(), kcal, num(d.get('protein')) ?? 0, num(d.get('carbs')) ?? 0, num(d.get('fat')) ?? 0), 'Added');
+    save();
     render(true);
-    toast('Added');
   },
   async barcode(f) {
     await findBarcode(String(new FormData(f).get('code') || ''));

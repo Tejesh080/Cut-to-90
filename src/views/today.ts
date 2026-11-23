@@ -5,6 +5,7 @@ import { SLOTS, SLOT_NAME, type Slot } from '../state';
 import { DAYN, addDays, clamp, esc, fmt, nice, num, plusSvg, tickSvg, today, uid, weekStart } from '../util';
 import { PROG } from '../data/workouts';
 import { openLog, openEntry, openSwap } from './food';
+import { logged } from '../feedback';
 
 const PC: Record<Slot, string> = { b: '#ffc82e', l: '#e0352b', s: '#ffffff', d: '#22a159' };
 let fresh: Slot | null = null;
@@ -157,11 +158,10 @@ act({
     const slot = k as Slot,
       d = today(),
       i = SLOTS.indexOf(slot);
-    logPlanMeal(d, slot, planDayFor(d), i);
+    logged(d, () => logPlanMeal(d, slot, planDayFor(d), i), `${SLOT_NAME[slot]} logged`);
     fresh = slot;
     save();
     render(true);
-    toast(`${SLOT_NAME[slot]} logged`);
   },
   plswap: (k) => openSwap(k as Slot),
   plhide(k) {

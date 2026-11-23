@@ -5,6 +5,7 @@ import { SLOTS, SLOT_NAME } from '../state';
 import { DAYS, esc, fmt, today } from '../util';
 import { PLAN } from '../data/plan';
 import { microCard, prepCard } from './today';
+import { logged } from '../feedback';
 
 let day = -1;
 
@@ -49,8 +50,7 @@ act({
   },
   mlog(k) {
     const i = +k;
-    logPlanMeal(today(), SLOTS[i], day, i);
+    logged(today(), () => logPlanMeal(today(), SLOTS[i], day, i), `${PLAN[day][i].name} logged to today's ${SLOT_NAME[SLOTS[i]].toLowerCase()}`);
     save();
-    toast(`${PLAN[day][i].name} logged to today's ${SLOT_NAME[SLOTS[i]].toLowerCase()}`);
   },
 });

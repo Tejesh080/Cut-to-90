@@ -24,7 +24,7 @@ export interface State {
   v: 2;
   profile: Profile | null;
   targets: Targets;
-  prefs: { plan: boolean; gymDays: number[] };
+  prefs: { plan: boolean; gymDays: number[]; haptics: boolean };
   days: Record<string, DayLog>;
   weights: Record<string, number>;
   myFoods: Food[];
@@ -39,7 +39,7 @@ export const defaultState = (): State => ({
   v: 2,
   profile: null,
   targets: { kcal: 2200, protein: 160, carbs: 220, fat: 60, fibre: 30 },
-  prefs: { plan: true, gymDays: [0, 1, 3, 4] },
+  prefs: { plan: true, gymDays: [0, 1, 3, 4], haptics: true },
   days: {},
   weights: {},
   myFoods: [],

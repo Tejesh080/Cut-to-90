@@ -6,7 +6,8 @@ import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
 import '@fontsource/barlow-condensed/800.css';
 import './styles.css';
-import { ACT, FORMS, S, flushSave, render, reportError, route, setState } from './app';
+import { ACT, FORMS, S, closeSheet, flushSave, go, render, reportError, route, setState, sheet, tab } from './app';
+import { initNative, isNative, setHaptics } from './native';
 import { prune } from './logic';
 import { loadDB } from './foods';
 import { loadState, requestPersist } from './state';
@@ -74,12 +75,20 @@ if (LIVE && /claude|anthropic/i.test(location.hostname)) {
 (async () => {
   setState(await loadState());
   prune(today());
+  setHaptics(S.prefs.haptics !== false);
   route();
   requestPersist();
+  void initNative({
+    state: () => ({ sheetOpen: !!sheet, tab }),
+    closeSheet,
+    goToday: () => go('today'),
+    onPause: () => void flushSave(),
+  });
   // Warm the food database in the background so search is instant later.
   const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
   idle(() => loadDB().catch(() => {}));
-  if (import.meta.env.PROD && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  // The Android app ships its files inside the app, so it needs no service worker.
+  if (import.meta.env.PROD && !isNative() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
   void S;
