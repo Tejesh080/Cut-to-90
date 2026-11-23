@@ -1,0 +1,400 @@
+import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetView, toast } from '../app';
+import { SRC_LABEL, dbReady, defaultGrams, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
+import { dayLog, findEntry, logFood, logPlanMeal, logQuick, planDayFor, removeEntry, resizeEntry } from '../logic';
+import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '../nutrients';
+import { SLOTS, SLOT_NAME, type Slot } from '../state';
+import { $, esc, fmt, num, sig, today, uid } from '../util';
+import { PLAN } from '../data/plan';
+
+type Mode = 'search' | 'detail' | 'custom' | 'quick' | 'scan' | 'edit' | 'swap';
+const F = { mode: 'search' as Mode, slot: 'b' as Slot, date: '', q: '', sel: null as Food | null, grams: 100, edit: '', msg: '' };
+let results: Food[] = [];
+let dbError = false;
+
+export function openLog(slot: Slot, date = today()) {
+  Object.assign(F, { mode: 'search', slot, date, q: '', sel: null, msg: '' });
+  openSheet('food');
+  focusSoon('#fq');
+  if (!dbReady())
+    loadDB()
+      .then(() => F.mode === 'search' && updateResults())
+      .catch(() => {
+        dbError = true;
+        if (F.mode === 'search') updateResults();
+      });
+}
+export function openEntry(id: string) {
+  Object.assign(F, { mode: 'edit', edit: id, msg: '' });
+  openSheet('food');
+}
+export function openSwap(slot: Slot) {
+  Object.assign(F, { mode: 'swap', slot, date: today(), msg: '' });
+  openSheet('food');
+}
+const focusSoon = (sel: string) => setTimeout(() => $<HTMLInputElement>(sel)?.focus(), 60);
+function setMode(m: Mode) {
+  stopScan();
+  F.mode = m;
+  F.msg = '';
+  renderSheet();
+}
+
+const slotChips = (act = 'fslot') =>
+  `<div class="chips" role="group" aria-label="Meal">${SLOTS.map((s) => `<button class="chip" data-act="${act}" data-k="${s}" aria-pressed="${s === F.slot}">${SLOT_NAME[s]}</button>`).join('')}</div>`;
+
+function foodRow(f: Food, i: number) {
+  const g = defaultGrams(f),
+    v = forGrams(f, g),
+    por = f.portions[0] ? esc(f.portions[0][0]) : '100 g';
+  return `<button class="ri" data-act="fpick" data-k="${i}"><b>${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</b><small><span class="tag">${SRC_LABEL[f.src]}</span>${por} · ${Math.round(val(v, 'protein'))} g protein</small><span class="num">${fmt(val(v, 'kcal'))}<small style="display:block;font-size:11px;font-weight:500">kcal</small></span></button>`;
+}
+
+function resultsHtml() {
+  if (!F.q.trim()) {
+    const mine = S.myFoods.filter((m) => !S.recent.some((r) => r.id === m.id));
+    results = [...S.recent, ...mine];
+    if (!results.length) return `<p class="empty">Type any food: chicken breast, roti, dal, banana, Greek yoghurt. Your recent foods will show up here.</p>`;
+    return `<p class="note" style="margin:10px 0 0">Recent and your own foods</p><div class="res">${results.map(foodRow).join('')}</div>`;
+  }
+  results = search(F.q, S.myFoods, S.recent.map((r) => r.id));
+  const loadingNote = !dbReady() ? `<p class="note">${dbError ? 'The food database could not load. Check your connection; your own foods still work.' : 'Loading the food database...'}</p>` : '';
+  if (!results.length)
+    return `${loadingNote}<p class="empty">${dbReady() ? 'No match. Try fewer words, or create it from the nutrition label.' : ''}</p><button class="ghost" data-act="fmode" data-k="custom">Create "${esc(F.q.slice(0, 30))}" from a label</button>`;
+  return `${loadingNote}<div class="res">${results.map(foodRow).join('')}</div>`;
+}
+function updateResults() {
+  const el = $('#fres');
+  if (el) el.innerHTML = resultsHtml();
+}
+
+const KEY_MICROS: (NKey | 'omega3')[] = ['fibre', 'sugar', 'satfat', 'sodium', 'potassium', 'calcium', 'iron', 'magnesium', 'zinc', 'vitC', 'vitD', 'vitA', 'vitB12', 'folate', 'omega3'];
+export function nutriBoxes(v: NVec) {
+  return `<div class="nutri">${(['kcal', 'protein', 'carbs', 'fat'] as NKey[]).map((k) => `<div><b>${k === 'kcal' ? fmt(val(v, k)) : fmtAmount(val(v, k), 'g')}</b><small>${k === 'kcal' ? 'kcal' : META[k].label.toLowerCase() + ' g'}</small></div>`).join('')}</div>`;
+}
+export function nutriKv(v: NVec) {
+  const rows = KEY_MICROS.filter((k) => (k === 'omega3' ? v[NKEYS.indexOf('epa')] != null : v[NKEYS.indexOf(k as NKey)] != null))
+    .map((k) => `<span>${META[k].label}</span><span>${fmtAmount(microAmount(v, k), META[k].unit)} ${META[k].unit}</span>`)
+    .join('');
+  return rows ? `<div class="kv">${rows}</div>` : '<p class="note">No vitamin and mineral data for this food.</p>';
+}
+export const nutriHtml = (v: NVec) => nutriBoxes(v) + nutriKv(v);
+
+function detailBody() {
+  const f = F.sel!;
+  const chips = [['100 g', 100] as [string, number], ...f.portions]
+    .map(([l, g], i) => `<button class="chip" data-act="fpor" data-k="${g}" aria-pressed="${Math.abs(F.grams - g) < 0.01}">${esc(l)}${i ? ` <small>${fmt(g)} g</small>` : ''}</button>`)
+    .join('');
+  return `<p style="margin-top:4px"><span class="tag">${SRC_LABEL[f.src]}</span><b>${esc(f.name)}</b>${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</p>
+  <label>Amount in grams<input id="fg" type="number" inputmode="decimal" min="1" step="1" value="${Math.round(F.grams * 10) / 10}"></label>
+  <div class="chips" style="margin-top:8px" aria-label="Portions">${chips}</div>
+  <div id="fprev">${nutriBoxes(forGrams(f, F.grams))}</div>
+  ${slotChips()}
+  <button class="btn wide" data-act="fadd">Add to ${SLOT_NAME[F.slot].toLowerCase()}</button>
+  <div class="row" style="justify-content:center;margin-top:4px"><button class="link" data-act="fmode" data-k="search">Back to search</button></div>
+  <h3 style="font-size:19px;margin-top:8px">Vitamins and minerals</h3><div id="fmic">${nutriKv(forGrams(f, F.grams))}</div>
+  ${f.src === 'r' ? '<p class="note">Home recipe estimate, worked out from USDA ingredients for a typical home version.</p>' : ''}
+  ${f.src === 'o' ? '<p class="note">From Open Food Facts, a crowd-sourced database. Check it against the label.</p>' : ''}`;
+}
+
+const field = (name: string, label: string, opt = '') => `<label>${label}<input name="${name}" type="number" inputmode="decimal" step="any" min="0" ${opt}></label>`;
+function customBody() {
+  return `<form data-form="customfood" class="form">
+  <label class="full">Food name<input name="name" required maxlength="80" value="${esc(F.q)}" placeholder="e.g. Amul paneer"></label>
+  <div class="full"><small>Values from the nutrition label are</small><div class="seg" role="group" style="margin-top:4px"><button type="button" data-act="cbasis" data-k="100" aria-pressed="true">Per 100 g</button><button type="button" data-act="cbasis" data-k="serv" aria-pressed="false">Per serving</button></div></div>
+  <label id="servwrap" hidden>Serving size (g)<input name="serv" type="number" inputmode="decimal" step="any" min="1"></label>
+  ${field('kcal', 'Energy (kcal)', 'required')}${field('protein', 'Protein (g)', 'required')}${field('carbs', 'Carbs (g)')}${field('fat', 'Fat (g)')}
+  ${field('satfat', 'Saturated fat (g)')}${field('sugar', 'Sugars (g)')}${field('fibre', 'Fibre (g)')}${field('sodium', 'Sodium (mg)')}
+  <details class="full"><summary>More nutrients (optional)</summary><div class="form">${field('calcium', 'Calcium (mg)')}${field('iron', 'Iron (mg)')}${field('potassium', 'Potassium (mg)')}${field('magnesium', 'Magnesium (mg)')}${field('zinc', 'Zinc (mg)')}${field('vitC', 'Vitamin C (mg)')}${field('vitD', 'Vitamin D (µg)')}${field('vitA', 'Vitamin A (µg)')}${field('vitB12', 'Vitamin B12 (µg)')}${field('folate', 'Folate (µg)')}</div></details>
+  <p class="note full">Energy shown in kJ? Divide by 4.184 to get kcal.</p>
+  <button class="btn wide full">Save food</button></form>
+  <div class="row" style="justify-content:center"><button class="link" data-act="fmode" data-k="search">Back to search</button></div>`;
+}
+function quickBody() {
+  return `<form data-form="quick" class="form"><label class="full">What was it? (optional)<input name="name" maxlength="60" placeholder="e.g. Dinner at a friend's"></label>
+  ${field('kcal', 'Energy (kcal)', 'required')}${field('protein', 'Protein (g)')}${field('carbs', 'Carbs (g)')}${field('fat', 'Fat (g)')}
+  <div class="full">${slotChips()}</div><button class="btn wide full">Add</button></form>
+  <p class="note">Quick adds only count what you enter, so they carry no vitamin data.</p>
+  <div class="row" style="justify-content:center"><button class="link" data-act="fmode" data-k="search">Back to search</button></div>`;
+}
+const canScan = () => 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
+function scanBody() {
+  return `${canScan() ? '<video id="scanv" class="scan" playsinline muted></video><p class="note">Point the camera at the barcode.</p>' : '<p class="note">Camera scanning isn\'t available in this browser. Type the barcode number instead.</p>'}
+  <form data-form="barcode" class="row" style="align-items:flex-end;margin-top:8px"><label style="flex:1">Barcode number<input name="code" inputmode="numeric" pattern="[0-9 ]*" minlength="6" maxlength="20" required></label><button class="btn blue">Look up</button></form>
+  ${F.msg ? `<p class="warn" role="status">${esc(F.msg)}</p>` : ''}
+  <p class="note">Product data comes from Open Food Facts. If it isn't found, add it from the label.</p>
+  <div class="row" style="justify-content:center"><button class="link" data-act="fmode" data-k="custom">Add from label</button><button class="link" data-act="fmode" data-k="search">Back to search</button></div>`;
+}
+function editBody() {
+  const hit = findEntry(F.edit);
+  if (!hit) return '<p class="empty">This item no longer exists.</p>';
+  const e = hit.e;
+  F.slot = e.slot;
+  return `<p style="margin-top:4px"><b>${esc(e.name)}</b></p>
+  ${e.g ? `<form data-form="resize" class="row" style="align-items:flex-end"><label style="flex:1">Amount eaten (g)<input name="g" type="number" inputmode="decimal" min="1" step="1" value="${e.g}"></label><button class="btn blue">Update</button></form>
+  <div class="chips" style="margin-top:8px">${[0.5, 0.75, 1.25, 1.5]
+    .map((f) => `<button class="chip" data-act="eqty" data-k="${f}">${f < 1 ? Math.round(f * 100) + '%' : f + 'x'}</button>`)
+    .join('')}</div>` : ''}
+  <div id="fprev">${nutriHtml(e.v)}</div>
+  <p class="note">Move to</p>${slotChips('eslot')}
+  <div class="row" style="margin-top:8px"><button class="ghost danger" data-act="edel">Remove</button><button class="ghost" data-act="eagain">Log again today</button></div>`;
+}
+function swapBody() {
+  const i = SLOTS.indexOf(F.slot),
+    dow = planDayFor(F.date);
+  const seen = new Set<string>();
+  const rows = PLAN.map((day, d) => ({ m: day[i], d }))
+    .filter(({ m }) => (seen.has(m.name) ? false : (seen.add(m.name), true)))
+    .map(
+      ({ m, d }) =>
+        `<button class="ri" data-act="fswap" data-k="${d}"><b>${esc(m.name)}${d === dow ? ' <small>(today\'s plan)</small>' : ''}</b><small>${esc(m.text)}</small><span class="num">${fmt(val(m.v, 'kcal'))}<small style="display:block;font-size:11px;font-weight:500">${Math.round(val(m.v, 'protein'))} g P</small></span></button>`,
+    )
+    .join('');
+  return `<p class="note">Pick any ${SLOT_NAME[F.slot].toLowerCase()} from the plan, or log something else entirely.</p><div class="res">${rows}</div>
+  <button class="btn blue wide" style="margin-top:12px" data-act="fmode" data-k="search">Log something else</button>`;
+}
+
+sheetView('food', () => {
+  const where = SLOT_NAME[F.slot].toLowerCase();
+  switch (F.mode) {
+    case 'detail':
+      return { title: 'How much?', body: detailBody() };
+    case 'custom':
+      return { title: 'Add from label', body: customBody() };
+    case 'quick':
+      return { title: 'Quick add', body: quickBody() };
+    case 'scan':
+      setTimeout(startScan, 50);
+      return { title: 'Scan a barcode', body: scanBody() };
+    case 'edit':
+      return { title: 'Edit item', body: editBody() };
+    case 'swap':
+      return { title: `Swap ${where}`, body: swapBody() };
+    default:
+      return {
+        title: `Add to ${where}`,
+        body: `${slotChips()}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search 12,000+ foods" aria-label="Search foods" value="${esc(F.q)}">
+        <div class="row" style="margin-top:10px;gap:8px"><button class="ghost sm" data-act="fmode" data-k="scan">Scan barcode</button><button class="ghost sm" data-act="fmode" data-k="custom">From label</button><button class="ghost sm" data-act="fmode" data-k="quick">Quick add</button></div>
+        <div id="fres">${resultsHtml()}</div>`,
+      };
+  }
+});
+
+// ---------- live search and amount preview ----------
+let qTimer: number | undefined;
+document.addEventListener('input', (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t.id === 'fq') {
+    F.q = t.value;
+    clearTimeout(qTimer);
+    qTimer = window.setTimeout(updateResults, 120);
+  } else if (t.id === 'fg' && F.sel) {
+    const g = num(t.value);
+    if (g && g > 0) {
+      F.grams = g;
+      const v = forGrams(F.sel, g);
+      $('#fprev')!.innerHTML = nutriBoxes(v);
+      $('#fmic')!.innerHTML = nutriKv(v);
+      document.querySelectorAll('[data-act=fpor]').forEach((c) => c.setAttribute('aria-pressed', String(Math.abs(+(c as HTMLElement).dataset.k! - g) < 0.01)));
+    }
+  }
+});
+
+function pick(f: Food) {
+  F.sel = f;
+  F.grams = defaultGrams(f);
+  setMode('detail');
+}
+
+act({
+  fslot(k) {
+    F.slot = k as Slot;
+    if (F.mode === 'search') {
+      document.querySelectorAll('[data-act=fslot]').forEach((c) => c.setAttribute('aria-pressed', String((c as HTMLElement).dataset.k === k)));
+      $('#sheet-t')!.textContent = `Add to ${SLOT_NAME[F.slot].toLowerCase()}`;
+    } else renderSheet();
+  },
+  fmode(k) {
+    setMode(k as Mode);
+    if (k === 'search') focusSoon('#fq');
+  },
+  fpick(k) {
+    const f = results[+k];
+    if (f) pick(f);
+  },
+  fpor(k) {
+    F.grams = +k;
+    renderSheet();
+  },
+  fadd() {
+    if (!F.sel || !(F.grams > 0)) return toast('Enter an amount');
+    logFood(F.date, F.slot, F.sel, F.grams);
+    save();
+    closeSheet();
+    render(true);
+    toast(`Added to ${SLOT_NAME[F.slot].toLowerCase()}`);
+  },
+  cbasis(k) {
+    document.querySelectorAll('[data-act=cbasis]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.k === k)));
+    const w = $('#servwrap')!;
+    w.hidden = k !== 'serv';
+    w.querySelector('input')!.required = k === 'serv';
+  },
+  fswap(k) {
+    logPlanMeal(F.date, F.slot, +k, SLOTS.indexOf(F.slot));
+    save();
+    closeSheet();
+    render(true);
+    toast(`${SLOT_NAME[F.slot]} logged`);
+  },
+  eqty(k) {
+    const hit = findEntry(F.edit);
+    if (!hit?.e.g) return;
+    resizeEntry(hit.e, hit.e.g * +k);
+    save();
+    renderSheet();
+    render(true);
+  },
+  eslot(k) {
+    const hit = findEntry(F.edit);
+    if (!hit) return;
+    hit.e.slot = k as Slot;
+    save();
+    closeSheet();
+    render(true);
+  },
+  edel() {
+    removeEntry(F.edit);
+    save();
+    closeSheet();
+    render(true);
+    toast('Removed');
+  },
+  eagain() {
+    const hit = findEntry(F.edit);
+    if (!hit) return;
+    dayLog(today()).e.push({ ...hit.e, id: uid(), t: Date.now() });
+    save();
+    closeSheet();
+    render(true);
+    toast('Logged again today');
+  },
+  closesheet() {
+    stopScan();
+    closeSheet();
+  },
+  sheetbg(_k, el, e) {
+    if (e.target === el) {
+      stopScan();
+      closeSheet();
+    }
+  },
+});
+
+forms({
+  customfood(f) {
+    const d = new FormData(f);
+    const per100 = $('#servwrap')!.hidden;
+    const serv = num(d.get('serv'));
+    if (!per100 && !(serv && serv > 0)) return toast('Enter the serving size in grams');
+    const mul = per100 ? 1 : 100 / serv!;
+    const v: NVec = NKEYS.map((k) => {
+      const x = num(d.get(k));
+      return x == null ? null : sig(x * mul);
+    });
+    const name = String(d.get('name') || '').trim();
+    if (!name || v[0] == null || v[1] == null) return toast('Name, energy and protein are needed');
+    const food: Food = { id: 'u-' + uid(), name, src: 'u', v, portions: serv ? [['1 serving', serv]] : [] };
+    S.myFoods.unshift(food);
+    save();
+    toast('Saved to your foods');
+    pick(food);
+  },
+  quick(f) {
+    const d = new FormData(f);
+    const kcal = num(d.get('kcal'));
+    if (kcal == null || kcal < 0) return toast('Enter the calories');
+    logQuick(F.date, F.slot, String(d.get('name') || '').trim(), kcal, num(d.get('protein')) ?? 0, num(d.get('carbs')) ?? 0, num(d.get('fat')) ?? 0);
+    save();
+    closeSheet();
+    render(true);
+    toast('Added');
+  },
+  async barcode(f) {
+    await findBarcode(String(new FormData(f).get('code') || ''));
+  },
+  resize(f) {
+    const g = num(new FormData(f).get('g'));
+    const hit = findEntry(F.edit);
+    if (!hit || !g || g <= 0) return toast('Enter an amount');
+    resizeEntry(hit.e, g);
+    save();
+    closeSheet();
+    render(true);
+    toast('Updated');
+  },
+});
+
+async function findBarcode(code: string) {
+  stopScan();
+  const clean = code.replace(/\D/g, '');
+  const known = S.myFoods.find((x) => x.id === 'o-' + clean);
+  if (known) return pick(known);
+  F.msg = 'Looking up...';
+  renderSheet();
+  try {
+    const food = await lookupBarcode(clean);
+    if (!food) {
+      F.msg = `No product found for ${clean}. Add it from the label instead.`;
+      return renderSheet();
+    }
+    S.myFoods.unshift(food);
+    save();
+    pick(food);
+  } catch {
+    F.msg = 'Could not reach Open Food Facts. Check your connection and try again.';
+    renderSheet();
+  }
+}
+
+// ---------- camera scanning (Chrome on Android supports BarcodeDetector) ----------
+let stream: MediaStream | null = null;
+let scanTimer: number | undefined;
+async function startScan() {
+  if (F.mode !== 'scan' || !canScan() || stream) return;
+  const video = $<HTMLVideoElement>('#scanv');
+  if (!video) return;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    video.srcObject = stream;
+    await video.play();
+    // @ts-expect-error BarcodeDetector is not in the TS DOM lib yet
+    const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+    const tick = async () => {
+      if (!stream) return;
+      try {
+        const codes = await det.detect(video);
+        if (codes.length) {
+          const code = codes[0].rawValue as string;
+          stopScan();
+          if ('vibrate' in navigator) navigator.vibrate(80);
+          return void findBarcode(code);
+        }
+      } catch {
+        /* keep trying */
+      }
+      scanTimer = window.setTimeout(tick, 250);
+    };
+    tick();
+  } catch {
+    F.msg = 'Camera permission was not granted. You can type the barcode instead.';
+    stopScan();
+    renderSheet();
+  }
+}
+function stopScan() {
+  clearTimeout(scanTimer);
+  stream?.getTracks().forEach((t) => t.stop());
+  stream = null;
+}
+document.addEventListener('keydown', (e) => e.key === 'Escape' && stopScan());
+document.addEventListener('visibilitychange', () => document.hidden && stopScan());

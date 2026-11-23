@@ -1,0 +1,44 @@
+export const $ = <T extends Element = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T | null;
+
+const ENT: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ENT[c]);
+
+export const pad = (n: number) => String(n).padStart(2, '0');
+export const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const parseDate = (s: string) => {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+export const addDays = (s: string, n: number) => {
+  const d = parseDate(s);
+  d.setDate(d.getDate() + n);
+  return iso(d);
+};
+export const today = () => iso(new Date());
+/** Monday = 0 */
+export const dowOf = (s: string) => (parseDate(s).getDay() + 6) % 7;
+export const weekStart = (s: string) => addDays(s, -dowOf(s));
+export const daysBetween = (a: string, b: string) => Math.round((parseDate(b).getTime() - parseDate(a).getTime()) / 864e5);
+
+export const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const DAYN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+export const nice = (s: string, year = false) => {
+  const d = parseDate(s);
+  return `${d.getDate()} ${MON[d.getMonth()]}${year ? ' ' + d.getFullYear() : ''}`;
+};
+
+export const fmt = (n: number) => Math.round(n).toLocaleString('en-AU');
+export const money = (n: number) => '$' + (Math.round(n * 100) / 100).toFixed(2);
+export const sum = <T>(a: readonly T[], f: (x: T) => number) => a.reduce((s, x) => s + f(x), 0);
+export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+/** 3 significant figures, keeps stored numbers small */
+export const sig = (x: number) => (x === 0 ? 0 : Number(x.toPrecision(3)));
+export const num = (v: unknown): number | null => {
+  const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+};
+
+export const tickSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+export const plusSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
