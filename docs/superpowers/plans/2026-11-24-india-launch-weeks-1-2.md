@@ -1,6 +1,6 @@
 # India launch, weeks 1 and 2: Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Turn the web app into an installable Android app built automatically on GitHub, fix the audit findings, and make food logging work for Indian food and Indian nutrient targets.
 
@@ -39,12 +39,12 @@
 - Produces: `checkCustomTargets(t: {kcal:number|null; protein:number|null; carbs:number|null; fat:number|null; fibre:number|null}, sex: Sex): string | null` in `nutrients.ts` (null means valid). `kcalFloor(sex: Sex): number`.
 - Produces: `writeState(s: State): Promise<boolean>` (false when both IndexedDB and localStorage failed).
 
-- [ ] Test `custom targets respect the calorie floor`: `checkCustomTargets({kcal:1000,...}, 'm')` returns a string containing `1500`; `{kcal:1500,...}` with sane macros returns `null`; female floor is `1200`.
-- [ ] Implement; settings form uses it.
-- [ ] `save()` shows a one-time toast "Could not save on this device. Download a backup from Settings." when `writeState` resolves false.
-- [ ] Global `error` and `unhandledrejection` listeners keep the last 20 errors in memory (`recentErrors()` exported from `app.ts`) and show one toast per session.
-- [ ] Upgrade `vite` to ^8, `vitest` to ^5; `npm audit` reports 0 vulnerabilities; tests and build pass.
-- [ ] Commit.
+- [x] Test `custom targets respect the calorie floor`: `checkCustomTargets({kcal:1000,...}, 'm')` returns a string containing `1500`; `{kcal:1500,...}` with sane macros returns `null`; female floor is `1200`.
+- [x] Implement; settings form uses it.
+- [x] `save()` shows a one-time toast "Could not save on this device. Download a backup from Settings." when `writeState` resolves false.
+- [x] Global `error` and `unhandledrejection` listeners keep the last 20 errors in memory (`recentErrors()` exported from `app.ts`) and show one toast per session.
+- [x] Upgrade `vite` to ^8, `vitest` to ^5; `npm audit` reports 0 vulnerabilities; tests and build pass.
+- [x] Commit.
 
 ### Task 2: Native platform layer
 
@@ -54,22 +54,22 @@
 - Produces: `isNative(): boolean`; `haptic(kind: 'tap'|'press'|'success'|'warning'): void` (no-op when unsupported or turned off); `backAction(s: {sheetOpen: boolean; tab: string}): 'closed-sheet'|'today'|'exit'` (pure decision: close the sheet, else go to Today from another tab, else leave the app); `initNative(): Promise<void>`.
 - Consumes: `sheet`, `closeSheet` from `app.ts`.
 
-- [ ] Test: `backAction({sheetOpen:true, tab:'meals'})` is `'closed-sheet'`; `{sheetOpen:false, tab:'meals'}` is `'today'`; `{sheetOpen:false, tab:'today'}` is `'exit'`. `haptic('tap')` does not throw in Node.
-- [ ] Implement with `@capacitor/app` backButton, `@capacitor/haptics` (fallback `navigator.vibrate`), `@capacitor/splash-screen` hide after first render.
-- [ ] `main.ts`: register the service worker only when `!isNative()`; `analytics.ts`: disabled when `isNative()`.
-- [ ] Haptics on: tick a set (`tap`), log food (`press`), protein target reached (`success`), delete entry (`warning`). Settings toggle `prefs.haptics` (default true).
-- [ ] Commit.
+- [x] Test: `backAction({sheetOpen:true, tab:'meals'})` is `'closed-sheet'`; `{sheetOpen:false, tab:'meals'}` is `'today'`; `{sheetOpen:false, tab:'today'}` is `'exit'`. `haptic('tap')` does not throw in Node.
+- [x] Implement with `@capacitor/app` backButton, `@capacitor/haptics` (fallback `navigator.vibrate`), `@capacitor/splash-screen` hide after first render.
+- [x] `main.ts`: register the service worker only when `!isNative()`; `analytics.ts`: disabled when `isNative()`.
+- [x] Haptics on: tick a set (`tap`), log food (`press`), protein target reached (`success`), delete entry (`warning`). Settings toggle `prefs.haptics` (default true).
+- [x] Commit.
 
 ### Task 3: Android project and automatic builds
 
 **Files:** Create `capacitor.config.ts`, `android/` (generated, committed), `.github/workflows/android.yml`. Modify `.gitignore`, `src/styles.css`, `index.html`, `README.md`.
 
-- [ ] `npx cap add android`; `AndroidManifest.xml` gets `android.permission.CAMERA` and `<uses-feature android:name="android.hardware.camera" android:required="false"/>`.
-- [ ] `capacitor.config.ts`: `appId 'com.cutto90.app'`, `appName 'Cut to 90'`, `webDir 'dist'`, `plugins.SystemBars.insetsHandling 'css'`, splash `launchAutoHide:false`.
-- [ ] CSS: header and bottom areas pad with `var(--safe-area-inset-top, env(safe-area-inset-top, 0px))` and the bottom equivalent; `viewport-fit=cover` in `index.html`.
-- [ ] Workflow `android.yml` on push and PR: Node 22, JDK 21, `npm ci`, `npm run build`, `npx cap sync android`, `./gradlew assembleDebug`, upload `app-debug.apk` as an artifact named `cut-to-90-debug-apk`. Release AAB job runs only when secret `ANDROID_KEYSTORE_BASE64` exists.
-- [ ] Verify: local `./gradlew assembleDebug` succeeds (Android SDK 36 command-line tools) and the workflow run is green.
-- [ ] Commit.
+- [x] `npx cap add android`; `AndroidManifest.xml` gets `android.permission.CAMERA` and `<uses-feature android:name="android.hardware.camera" android:required="false"/>`.
+- [x] `capacitor.config.ts`: `appId 'com.cutto90.app'`, `appName 'Cut to 90'`, `webDir 'dist'`, `plugins.SystemBars.insetsHandling 'css'`, splash `launchAutoHide:false`.
+- [x] CSS: header and bottom areas pad with `var(--safe-area-inset-top, env(safe-area-inset-top, 0px))` and the bottom equivalent; `viewport-fit=cover` in `index.html`.
+- [x] Workflow `android.yml` on push and PR: Node 22, JDK 21, `npm ci`, `npm run build`, `npx cap sync android`, `./gradlew assembleDebug`, upload `app-debug.apk` as an artifact named `cut-to-90-debug-apk`. Release AAB job runs only when secret `ANDROID_KEYSTORE_BASE64` exists.
+- [x] Verify: the workflow run is green and the APK targets API 36 (checked with aapt2). Local Gradle builds are blocked by Maven Central rate limits through this workspace's proxy, so GitHub Actions is the build of record.
+- [x] Commit.
 
 ### Task 4: Technique videos inside the app
 
@@ -77,10 +77,10 @@
 
 **Interfaces:** Produces `videoSrc(id: string, native: boolean, relayOrigin: string): string`.
 
-- [ ] Test: web returns `https://www.youtube-nocookie.com/embed/<id>?autoplay=1&playsinline=1&rel=0`; native returns `<relayOrigin>/yt.html?v=<id>`; ids with characters outside `[A-Za-z0-9_-]` return `''`.
-- [ ] `yt.html` validates `v` with the same pattern and embeds the player with `referrerpolicy="strict-origin-when-cross-origin"`; `vercel.json` serves `/yt.html` with `frame-ancestors *`.
-- [ ] Iframe gets `referrerpolicy="strict-origin-when-cross-origin"`. Relay origin from `VITE_RELAY_ORIGIN`, default `https://cut-to-90.vercel.app`.
-- [ ] Commit.
+- [x] Test: web returns `https://www.youtube-nocookie.com/embed/<id>?autoplay=1&playsinline=1&rel=0`; native returns `<relayOrigin>/yt.html?v=<id>`; ids with characters outside `[A-Za-z0-9_-]` return `''`.
+- [x] `yt.html` validates `v` with the same pattern and embeds the player with `referrerpolicy="strict-origin-when-cross-origin"`; `vercel.json` serves `/yt.html` with `frame-ancestors *`.
+- [x] Iframe gets `referrerpolicy="strict-origin-when-cross-origin"`. Relay origin from `VITE_RELAY_ORIGIN`, default `https://cut-to-90.vercel.app`.
+- [x] Commit.
 
 ### Task 5: Synonyms that expand instead of replace
 
@@ -88,9 +88,9 @@
 
 **Interfaces:** `tokens(q: string): string[][]` (each query word becomes its alternatives, stemmed). `search` matches a word if any alternative matches and scores the best one.
 
-- [ ] Tests: `search('dahi')` includes an INDB dish with "Dahi" in its name and a USDA yogurt in the top 10; `search('moong')` includes a mung bean food; `search('toor dal')` returns at least one result; `search('chole')` returns at least one result; existing ranking tests still pass.
-- [ ] `SYN` values become arrays; add moong→mung, toor/arhar/tuvar→pigeon peas, masoor→lentils, urad→black gram, jowar→sorghum, bajra→millet, ragi→finger millet, sooji/suji/rava→semolina, chole/chana/channa→chickpea, kurma→korma, anda→egg, murgh/murg→chicken, machli/macchi→fish, gosht→mutton.
-- [ ] Commit.
+- [x] Tests: `search('dahi')` includes an INDB dish with "Dahi" in its name and a USDA yogurt in the top 10; `search('moong')` includes a mung bean food; `search('toor dal')` returns at least one result; `search('chole')` returns at least one result; existing ranking tests still pass.
+- [x] `SYN` values become arrays; add moong→mung, toor/arhar/tuvar→pigeon peas, masoor→lentils, urad→black gram, jowar→sorghum, bajra→millet, ragi→finger millet, sooji/suji/rava→semolina, chole/chana/channa→chickpea, kurma→korma, anda→egg, murgh/murg→chicken, machli/macchi→fish, gosht→mutton.
+- [x] Commit.
 
 ### Task 6: Indian recipes from INDB
 
@@ -98,21 +98,21 @@
 
 **Interfaces:** `Food.src` gains `'i'` (label "Indian recipe (INDB)"); `Food.diet?: 'v'|'e'|'n'` and `Food.jain?: boolean`. Raw row becomes `[id, name, src, v, portions, tags?]` where `tags` is a string like `"v"`, `"vj"`, `"e"`, `"n"`.
 
-- [ ] `build_foods.py` takes an optional third input (INDB directory). Map columns: kcal←energy_kcal, protein←protein_g, carbs←carb_g, fat←fat_g, satfat←sfa_mg/1000, fibre←fibre_g, sodium, potassium, calcium, iron, magnesium, zinc, phosphorus, selenium←selenium_ug, vitA←vita_ug, vitC←vitc_mg, vitD←vitd2_ug+vitd3_ug, vitE←vite_mg, vitK←vitk1_ug+vitk2_ug, thiamin←vitb1_mg, riboflavin←vitb2_mg, niacin←vitb3_mg, vitB6←vitb6_mg, folate←folate_ug, cholesterol←cholesterol_mg; sugar, vitB12, epa, dha are null.
-- [ ] Portion: `"1 <servings_unit>"` with grams = unit_serving_energy_kcal / energy_kcal × 100, rounded; omitted when either is missing (default amount then 100 g).
-- [ ] Diet tag from `recipes.xlsx` ingredients: `n` if any ingredient is meat, poultry, fish or seafood; else `e` if egg; else `v`. `jain` true for `v` recipes with no onion, garlic, potato, carrot, radish, beetroot, ginger (fresh), sweet potato, yam or colocasia.
-- [ ] Source bonus `i: 8`. Staples add "Chapati/Roti", "Plain dosa", "Idli", "Poha", "Plain khitchdi (Plain khichri/khichdi)".
-- [ ] Tests: DB has ≥ 13,000 foods; `search('roti')[0].name` is `Chapati/Roti` with portion `1 roti`; `Chicken sandwich` diet `n`; `Egg sandwich (Ande ka sandwich)` diet `e`; `Plain dosa` diet `v`; `Potato parantha/paratha (Aloo ka parantha/paratha)` not Jain; a recipe without a serving defaults to 100 g.
-- [ ] Credits in About and README name INDB and its authors.
-- [ ] Commit.
+- [x] `build_foods.py` takes an optional third input (INDB directory). Map columns: kcal←energy_kcal, protein←protein_g, carbs←carb_g, fat←fat_g, satfat←sfa_mg/1000, fibre←fibre_g, sodium, potassium, calcium, iron, magnesium, zinc, phosphorus, selenium←selenium_ug, vitA←vita_ug, vitC←vitc_mg, vitD←vitd2_ug+vitd3_ug, vitE←vite_mg, vitK←vitk1_ug+vitk2_ug, thiamin←vitb1_mg, riboflavin←vitb2_mg, niacin←vitb3_mg, vitB6←vitb6_mg, folate←folate_ug, cholesterol←cholesterol_mg; sugar, vitB12, epa, dha are null.
+- [x] Portion: `"1 <servings_unit>"` with grams = unit_serving_energy_kcal / energy_kcal × 100, rounded; omitted when either is missing (default amount then 100 g).
+- [x] Diet tag from `recipes.xlsx` ingredients: `n` if any ingredient is meat, poultry, fish or seafood; else `e` if egg; else `v`. `jain` true for `v` recipes with no onion, garlic, potato, carrot, radish, beetroot, ginger (fresh), sweet potato, yam or colocasia.
+- [x] Source bonus `i: 8`. Staples add "Chapati/Roti", "Plain dosa", "Idli", "Poha", "Plain khitchdi (Plain khichri/khichdi)".
+- [x] Tests: DB has ≥ 13,000 foods; `search('roti')[0].name` is `Chapati/Roti` with portion `1 roti`; `Chicken sandwich` diet `n`; `Egg sandwich (Ande ka sandwich)` diet `e`; `Plain dosa` diet `v`; `Potato parantha/paratha (Aloo ka parantha/paratha)` not Jain; a recipe without a serving defaults to 100 g.
+- [x] Credits in About and README name INDB and its authors.
+- [x] Commit.
 
 ### Task 7: Indian nutrient targets
 
 **Files:** Modify `src/nutrients.ts`, `src/views/today.ts` (info text). Test `tests/core.test.ts`.
 
-- [ ] Tests: men 30: iron 19, zinc 17, calcium 1000, vitD 15, folate 300; women 30: iron 29, vitC 65; women 55: calcium 1200.
-- [ ] Implement with the Global Constraints values; info text names "ICMR-NIN 2020".
-- [ ] Commit.
+- [x] Tests: men 30: iron 19, zinc 17, calcium 1000, vitD 15, folate 300; women 30: iron 29, vitC 65; women 55: calcium 1200.
+- [x] Implement with the Global Constraints values; info text names "ICMR-NIN 2020".
+- [x] Commit.
 
 ### Task 8: Rupees, Indian dates and diet type
 
@@ -120,9 +120,9 @@
 
 **Interfaces:** `Profile.diet: 'veg'|'egg'|'nonveg'|'jain'` (missing in old saves; treated as `'nonveg'`). `money(n)` formats `₹1,234` with Indian digit grouping. `State.prefs.currency: 'INR'|'AUD'` (old saves with items keep `'AUD'`; new users `'INR'`).
 
-- [ ] Tests: `money(123456)` is `₹1,23,456`; `migrate` of a v2 save without `diet` or `currency` loads with `currency 'AUD'` and leaves the shop items unchanged; a fresh state has `currency 'INR'` and an empty shop list.
-- [ ] Onboarding and Settings get a four-way diet choice; times and dates use `en-IN`.
-- [ ] Commit.
+- [x] Tests: `money(123456)` is `₹1,23,456`; `migrate` of a v2 save without `diet` or `currency` loads with `currency 'AUD'` and leaves the shop items unchanged; a fresh state has `currency 'INR'` and an empty shop list.
+- [x] Onboarding and Settings get a four-way diet choice; times and dates use `en-IN`.
+- [x] Commit.
 
 ### Task 9 (next session): Indian meal plans and plan-based shopping list
 

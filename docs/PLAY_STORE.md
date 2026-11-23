@@ -1,5 +1,7 @@
 # Publishing Cut to 90 on Google Play
 
+> **Update, 24 November 2026:** the app now ships as a Capacitor Android app, not a Trusted Web Activity. Ignore the Bubblewrap and Digital Asset Links steps below; see `docs/ANDROID.md` for building and signing. The Play Console sections (Health apps declaration, Data safety, testers, release) still apply.
+
 Cut to 90 is a Progressive Web App. The quickest way onto Google Play is a **Trusted Web Activity (TWA)**: a small Android wrapper that opens the hosted app full screen in Chrome, with no browser bar. Updates ship by deploying the website; you only rebuild the Android package when the wrapper itself changes.
 
 Rules below were checked in November 2026. Play policies change, so re-read the linked Play Console pages before each step.
