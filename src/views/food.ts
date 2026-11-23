@@ -5,6 +5,8 @@ import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
 import { $, esc, fmt, num, sig, today, uid } from '../util';
 import { PLAN } from '../data/plan';
+import { logged } from '../feedback';
+import { haptic } from '../native';
 
 type Mode = 'search' | 'detail' | 'custom' | 'quick' | 'scan' | 'edit' | 'swap';
 const F = { mode: 'search' as Mode, slot: 'b' as Slot, date: '', q: '', sel: null as Food | null, grams: 100, edit: '', msg: '' };
@@ -46,7 +48,7 @@ function foodRow(f: Food, i: number) {
   const g = defaultGrams(f),
     v = forGrams(f, g),
     por = f.portions[0] ? esc(f.portions[0][0]) : '100 g';
-  return `<button class="ri" data-act="fpick" data-k="${i}"><b>${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</b><small><span class="tag">${SRC_LABEL[f.src]}</span>${por} · ${Math.round(val(v, 'protein'))} g protein</small><span class="num">${fmt(val(v, 'kcal'))}<small style="display:block;font-size:11px;font-weight:500">kcal</small></span></button>`;
+  return `<button class="ri" data-act="fpick" data-k="${i}"><b>${dietMark(f)}${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</b><small><span class="tag">${SRC_LABEL[f.src]}</span>${por} · ${Math.round(val(v, 'protein'))} g protein</small><span class="num">${fmt(val(v, 'kcal'))}<small style="display:block;font-size:11px;font-weight:500">kcal</small></span></button>`;
 }
 
 function resultsHtml() {
@@ -79,12 +81,20 @@ export function nutriKv(v: NVec) {
 }
 export const nutriHtml = (v: NVec) => nutriBoxes(v) + nutriKv(v);
 
+/** The Indian food-label mark: green dot for veg, red triangle for non-veg, brown dot for egg. */
+const DIET_LABEL = { v: 'Veg', e: 'Contains egg', n: 'Non-veg' } as const;
+function dietMark(f: Food) {
+  if (!f.diet) return '';
+  const label = DIET_LABEL[f.diet] + (f.jain ? ', Jain friendly' : '');
+  return `<i class="diet d${f.diet}" role="img" aria-label="${label}" title="${label}"></i>`;
+}
+
 function detailBody() {
   const f = F.sel!;
   const chips = [['100 g', 100] as [string, number], ...f.portions]
     .map(([l, g], i) => `<button class="chip" data-act="fpor" data-k="${g}" aria-pressed="${Math.abs(F.grams - g) < 0.01}">${esc(l)}${i ? ` <small>${fmt(g)} g</small>` : ''}</button>`)
     .join('');
-  return `<p style="margin-top:4px"><span class="tag">${SRC_LABEL[f.src]}</span><b>${esc(f.name)}</b>${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</p>
+  return `<p style="margin-top:4px"><span class="tag">${SRC_LABEL[f.src]}</span>${dietMark(f)}<b>${esc(f.name)}</b>${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</p>
   <label>Amount in grams<input id="fg" type="number" inputmode="decimal" min="1" step="1" value="${Math.round(F.grams * 10) / 10}"></label>
   <div class="chips" style="margin-top:8px" aria-label="Portions">${chips}</div>
   <div id="fprev">${nutriBoxes(forGrams(f, F.grams))}</div>
@@ -93,7 +103,8 @@ function detailBody() {
   <div class="row" style="justify-content:center;margin-top:4px"><button class="link" data-act="fmode" data-k="search">Back to search</button></div>
   <h3 style="font-size:19px;margin-top:8px">Vitamins and minerals</h3><div id="fmic">${nutriKv(forGrams(f, F.grams))}</div>
   ${f.src === 'r' ? '<p class="note">Home recipe estimate, worked out from USDA ingredients for a typical home version.</p>' : ''}
-  ${f.src === 'o' ? '<p class="note">From Open Food Facts, a crowd-sourced database. Check it against the label.</p>' : ''}`;
+  ${f.src === 'o' ? '<p class="note">From Open Food Facts, a crowd-sourced database. Check it against the label.</p>' : ''}
+  ${f.src === 'i' ? '<p class="note">Standard Indian recipe from the Indian Nutrient Databank. Home cooking varies, especially oil and ghee, so treat these as estimates. Vitamin B12 is not measured in this data.</p>' : ''}`;
 }
 
 const field = (name: string, label: string, opt = '') => `<label>${label}<input name="${name}" type="number" inputmode="decimal" step="any" min="0" ${opt}></label>`;
@@ -227,11 +238,11 @@ act({
   },
   fadd() {
     if (!F.sel || !(F.grams > 0)) return toast('Enter an amount');
-    logFood(F.date, F.slot, F.sel, F.grams);
-    save();
+    const { sel, grams, date, slot } = F;
     closeSheet();
+    logged(date, () => logFood(date, slot, sel, grams), `Added to ${SLOT_NAME[slot].toLowerCase()}`);
+    save();
     render(true);
-    toast(`Added to ${SLOT_NAME[F.slot].toLowerCase()}`);
   },
   cbasis(k) {
     document.querySelectorAll('[data-act=cbasis]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.k === k)));
@@ -240,11 +251,11 @@ act({
     w.querySelector('input')!.required = k === 'serv';
   },
   fswap(k) {
-    logPlanMeal(F.date, F.slot, +k, SLOTS.indexOf(F.slot));
-    save();
+    const { date, slot } = F;
     closeSheet();
+    logged(date, () => logPlanMeal(date, slot, +k, SLOTS.indexOf(slot)), `${SLOT_NAME[slot]} logged`);
+    save();
     render(true);
-    toast(`${SLOT_NAME[F.slot]} logged`);
   },
   eqty(k) {
     const hit = findEntry(F.edit);
@@ -264,6 +275,7 @@ act({
   },
   edel() {
     removeEntry(F.edit);
+    haptic('warning');
     save();
     closeSheet();
     render(true);
@@ -313,11 +325,11 @@ forms({
     const d = new FormData(f);
     const kcal = num(d.get('kcal'));
     if (kcal == null || kcal < 0) return toast('Enter the calories');
-    logQuick(F.date, F.slot, String(d.get('name') || '').trim(), kcal, num(d.get('protein')) ?? 0, num(d.get('carbs')) ?? 0, num(d.get('fat')) ?? 0);
-    save();
+    const { date, slot } = F;
     closeSheet();
+    logged(date, () => logQuick(date, slot, String(d.get('name') || '').trim(), kcal, num(d.get('protein')) ?? 0, num(d.get('carbs')) ?? 0, num(d.get('fat')) ?? 0), 'Added');
+    save();
     render(true);
-    toast('Added');
   },
   async barcode(f) {
     await findBarcode(String(new FormData(f).get('code') || ''));

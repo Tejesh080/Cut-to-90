@@ -16,14 +16,38 @@ export const forms = (a: Record<string, (f: HTMLFormElement) => void>) => Object
 
 // ---------- persistence ----------
 let saveTimer: number | undefined;
+let saveWarned = false;
+async function persist() {
+  const ok = await writeState(S);
+  if (!ok && !saveWarned) {
+    saveWarned = true;
+    toast('Could not save on this device. Download a backup from Settings.');
+  }
+  return ok;
+}
 export function save() {
   clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => void writeState(S), 250);
+  saveTimer = window.setTimeout(() => void persist(), 250);
 }
 export const flushSave = () => {
   clearTimeout(saveTimer);
-  return writeState(S);
+  return persist();
 };
+
+// ---------- errors ----------
+// Kept in memory so they can be attached to crash reports later (Sentry in the closed test).
+const errors: { t: number; msg: string }[] = [];
+let errorShown = false;
+export const recentErrors = () => errors.slice();
+export function reportError(e: unknown) {
+  const msg = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+  errors.push({ t: Date.now(), msg: msg.slice(0, 300) });
+  if (errors.length > 20) errors.shift();
+  if (!errorShown) {
+    errorShown = true;
+    toast('Something went wrong. Your data is safe; try that again.');
+  }
+}
 
 // ---------- routing and rendering ----------
 export const TABS = ['today', 'meals', 'train', 'progress', 'shop', 'settings', 'welcome'] as const;

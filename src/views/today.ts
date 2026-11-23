@@ -2,9 +2,10 @@ import { S, act, forms, go, render, save, toast, view } from '../app';
 import { dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planMeal, sessions, totals, avg7, wEntries } from '../logic';
 import { META, fmtAmount, microAmount, microTargets, val, type NVec } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
-import { DAYN, addDays, clamp, esc, fmt, nice, num, plusSvg, tickSvg, today, uid, weekStart } from '../util';
+import { DAYN, LOCALE, addDays, clamp, esc, fmt, nice, num, plusSvg, tickSvg, today, uid, weekStart } from '../util';
 import { PROG } from '../data/workouts';
 import { openLog, openEntry, openSwap } from './food';
+import { logged } from '../feedback';
 
 const PC: Record<Slot, string> = { b: '#ffc82e', l: '#e0352b', s: '#ffffff', d: '#22a159' };
 let fresh: Slot | null = null;
@@ -59,7 +60,7 @@ export function microCard(tot: NVec, open = false, title = 'Vitamins and mineral
     .join('');
   return `<details class="card" ${open ? 'open' : ''} style="margin-top:16px"><summary><span style="flex:1">${title}</span><small>${onTarget} of ${counted} at target</small></summary>
   <div class="micros">${rows}</div>
-  <p class="note" style="margin-top:10px">Targets are Australian and New Zealand Nutrient Reference Values for your age and sex. Green means you've hit it, yellow means under half. Quick adds and some barcode foods carry no vitamin data.</p></details>`;
+  <p class="note" style="margin-top:10px">Targets are ICMR-NIN 2020 values for Indian adults of your age and sex. Green means you've hit it, yellow means under half. Quick adds and some barcode foods carry no vitamin data.</p></details>`;
 }
 
 function slotCard(d: string, slot: Slot, i: number) {
@@ -109,7 +110,7 @@ function vToday() {
   const pct = cur ? clamp(((pr.startKg - cur) / (pr.startKg - pr.goalKg || 1)) * 100, 0, 100) : 0;
   const thisWeek = sessions().filter((s) => s.done && s.date >= weekStart(d)).length;
   const train = act0
-    ? `<h3>${PROG[act0.day].n} in progress</h3><p class="note">Started ${new Date(act0.t0).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}</p><a class="btn" href="#train">Continue workout</a>`
+    ? `<h3>${PROG[act0.day].n} in progress</h3><p class="note">Started ${new Date(act0.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}</p><a class="btn" href="#train">Continue workout</a>`
     : gym
       ? `<h3>Gym day: ${PROG[nd].n}</h3><p class="note">${PROG[nd].t}, ${PROG[nd].x.length} exercises, about an hour plus a 10 to 15 minute incline walk.</p><button class="btn" data-act="start" data-k="${nd}">Start ${PROG[nd].n}</button>`
       : `<h3>Rest day</h3><p class="note">Walk your 10,000 steps. Next session is ${PROG[nd].n}.</p><button class="ghost" data-act="start" data-k="${nd}">Train anyway</button>`;
@@ -157,11 +158,10 @@ act({
     const slot = k as Slot,
       d = today(),
       i = SLOTS.indexOf(slot);
-    logPlanMeal(d, slot, planDayFor(d), i);
+    logged(d, () => logPlanMeal(d, slot, planDayFor(d), i), `${SLOT_NAME[slot]} logged`);
     fresh = slot;
     save();
     render(true);
-    toast(`${SLOT_NAME[slot]} logged`);
   },
   plswap: (k) => openSwap(k as Slot),
   plhide(k) {

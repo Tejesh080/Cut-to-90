@@ -1,8 +1,10 @@
 import { S, act, go, render, save, toast, view } from '../app';
 import { lastSets, nextDay, sessions } from '../logic';
 import type { Session } from '../state';
-import { $, DAYS, dowOf, esc, fmt, nice, num, pad, sum, tickSvg, today, weekStart } from '../util';
+import { $, DAYS, LOCALE, dowOf, esc, fmt, nice, num, pad, sum, tickSvg, today, weekStart } from '../util';
 import { EX, ORDER, PROG, topOfRange, type Prescription } from '../data/workouts';
+import { haptic, isNative } from '../native';
+import { videoSrc } from '../video';
 
 const openEx = new Set<string>();
 const videoOn = new Set<string>();
@@ -31,7 +33,7 @@ function vTrain() {
 
 function vSession(s: Session) {
   const p = PROG[s.day];
-  return `<section class="wrap"><small>${nice(s.date)}, started ${new Date(s.t0).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}</small><h2 style="margin:0">${p.n}: ${p.t}</h2>
+  return `<section class="wrap"><small>${nice(s.date)}, started ${new Date(s.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}</small><h2 style="margin:0">${p.n}: ${p.t}</h2>
   ${p.x.map((x) => exCard(s, x)).join('')}
   <div class="ex"><div class="exh"><h3>Finisher: incline walk</h3><span class="tgt">10 to 15 min</span></div><p class="note">Treadmill at 10 to 12% incline, about 5 km/h. Easy enough to talk.</p></div>
   <div class="row" style="margin:18px 0"><button class="btn" data-act="finish">Finish workout</button><button class="ghost" data-act="discard">${discardArm ? 'Tap again to discard' : 'Discard'}</button></div></section>`;
@@ -39,8 +41,9 @@ function vSession(s: Session) {
 
 function player(k: string) {
   const e = EX[k];
-  if (videoOn.has(k))
-    return `<div class="player"><iframe src="https://www.youtube-nocookie.com/embed/${e.v}?autoplay=1&playsinline=1&rel=0&modestbranding=1" title="${esc(e.n)} technique video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
+  const src = videoSrc(e.v, isNative());
+  if (videoOn.has(k) && src)
+    return `<div class="player"><iframe src="${src}" title="${esc(e.n)} technique video" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
   const photo = photoOn.has(k);
   const label = photo ? 'Start position' : navigator.onLine ? 'Tap to play video' : 'Offline: tap for start and end positions';
   return `<button class="player ${photo ? 'photo' : ''}" data-act="vplay" data-k="${k}" aria-label="${photo ? 'Stop demo' : 'Play ' + esc(e.n) + ' video'}"><i class="f0" style="background-image:url(demos/${k}.jpg)"></i><i class="f1" style="background-image:url(demos/${k}.jpg)"></i><span class="ph">${label}</span>${photo ? '' : '<span class="pb"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg></span>'}</button>`;
@@ -166,6 +169,7 @@ act({
     x.ok = x.ok ? 0 : 1;
     const rx = PROG[s.day].x.find((e) => e[0] === ex)!;
     if (x.ok) {
+      haptic('tap');
       if (x.r === '' || x.r == null) {
         const t = topOfRange(rx[2]);
         if (t) x.r = t;
@@ -194,6 +198,7 @@ act({
     rest = null;
     drawRest();
     save();
+    haptic('success');
     toast(`${PROG[s.day].n} done: ${sets.length} set${sets.length === 1 ? '' : 's'}, ${fmt(sum(sets, (x) => (+x.kg || 0) * (+x.r || 0)))} kg moved`);
     render(true);
   },

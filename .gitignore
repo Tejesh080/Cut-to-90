@@ -3,4 +3,4 @@ dist/
 data/usda/
 *.log
 .DS_Store
-android/
+data/indb/

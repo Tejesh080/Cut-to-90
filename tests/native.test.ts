@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { backAction, haptic, isNative } from '../src/native';
+import { videoSrc } from '../src/video';
+
+describe('Android back button', () => {
+  it('closes an open sheet first', () => {
+    expect(backAction({ sheetOpen: true, tab: 'meals' })).toBe('closed-sheet');
+    expect(backAction({ sheetOpen: true, tab: 'today' })).toBe('closed-sheet');
+  });
+  it('returns to Today from any other tab', () => {
+    expect(backAction({ sheetOpen: false, tab: 'meals' })).toBe('today');
+    expect(backAction({ sheetOpen: false, tab: 'settings' })).toBe('today');
+  });
+  it('leaves the app from Today or onboarding', () => {
+    expect(backAction({ sheetOpen: false, tab: 'today' })).toBe('exit');
+    expect(backAction({ sheetOpen: false, tab: 'welcome' })).toBe('exit');
+  });
+});
+
+describe('platform helpers', () => {
+  it('is not native under Node', () => {
+    expect(isNative()).toBe(false);
+  });
+  it('haptics never throw where vibration is unsupported', () => {
+    expect(() => haptic('tap')).not.toThrow();
+    expect(() => haptic('success')).not.toThrow();
+  });
+});
+
+describe('technique videos', () => {
+  const relay = 'https://cut-to-90.vercel.app';
+  it('embeds YouTube directly on the web', () => {
+    expect(videoSrc('vcBig73ojpE', false, relay)).toBe('https://www.youtube-nocookie.com/embed/vcBig73ojpE?autoplay=1&playsinline=1&rel=0');
+  });
+  it('goes through the relay page inside the app', () => {
+    expect(videoSrc('-hyAJdSFzT4', true, relay)).toBe('https://cut-to-90.vercel.app/yt.html?v=-hyAJdSFzT4');
+  });
+  it('rejects anything that is not a YouTube id', () => {
+    expect(videoSrc('abc"><script>', false, relay)).toBe('');
+    expect(videoSrc('abc def', true, relay)).toBe('');
+    expect(videoSrc('', true, relay)).toBe('');
+  });
+});

@@ -4,20 +4,24 @@ import { sig } from './util';
 /**
  * A food with values per 100 g.
  * src: s = USDA SR Legacy, f = USDA FNDDS (dishes), r = home recipe built from USDA ingredients,
- *      u = user's own food from a label, o = Open Food Facts (barcode)
+ *      i = Indian recipe from the Indian Nutrient Databank, u = user's own food from a label, o = Open Food Facts (barcode)
+ * diet (Indian recipes only): v = veg, e = contains egg, n = non-veg. jain: veg with no onion, garlic, roots, mushroom or honey.
  */
 export interface Food {
   id: number | string;
   name: string;
-  src: 's' | 'f' | 'r' | 'u' | 'o';
+  src: 's' | 'f' | 'r' | 'i' | 'u' | 'o';
   v: NVec;
   portions: [string, number][];
   brand?: string;
+  diet?: 'v' | 'e' | 'n';
+  jain?: boolean;
 }
 
-export const SRC_LABEL: Record<Food['src'], string> = { s: 'USDA', f: 'USDA', r: 'Home recipe', u: 'My food', o: 'Barcode' };
+export const SRC_LABEL: Record<Food['src'], string> = { s: 'USDA', f: 'USDA', r: 'Home recipe', i: 'Indian recipe (INDB)', u: 'My food', o: 'Barcode' };
 
-interface Raw { v: number; n: string[]; f: [number, string, Food['src'], NVec, [string, number][]][] }
+type RawRow = [number | string, string, Food['src'], NVec, [string, number][], string?];
+interface Raw { v: number; n: string[]; f: RawRow[] }
 
 let foods: Food[] | null = null;
 let staple: boolean[] = [];
@@ -46,8 +50,15 @@ export function loadDB(url = 'foods.json'): Promise<Food[]> {
 
 export function setDB(raw: Raw): Food[] {
   if (raw.n.join() !== NKEYS.join()) throw new Error('foods.json nutrient columns do not match this app version');
-  foods = raw.f.map(([id, name, src, v, portions]) => ({ id, name, src, v, portions }));
-  hay = foods.map((f) => ' ' + norm(f.name) + ' ');
+  foods = raw.f.map(([id, name, src, v, portions, tags]) => {
+    const f: Food = { id, name, src, v, portions };
+    if (tags) {
+      f.diet = tags[0] as Food['diet'];
+      f.jain = tags.includes('j');
+    }
+    return f;
+  });
+  hay = foods.map((f) => ' ' + norm(f.name + (ALIASES[f.name] ? ' ' + ALIASES[f.name] : '')) + ' ');
   staple = foods.map((f) => STAPLES.has(f.name));
   byId = new Map(foods.map((f) => [f.id, f]));
   return foods;
@@ -58,18 +69,49 @@ export const getFood = (id: number | string) => byId.get(id) ?? null;
 export const norm = (s: string) =>
   s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9%]+/g, ' ').trim();
 
-/** Australian, British and Indian words mapped to the US terms USDA uses. */
-export const SYN: Record<string, string> = {
-  yoghurt: 'yogurt', dahi: 'yogurt', curd: 'yogurt', chapati: 'roti', chapathi: 'roti', chappati: 'roti', phulka: 'roti',
-  dahl: 'dal', dhal: 'dal', daal: 'dal', capsicum: 'peppers', aubergine: 'eggplant', brinjal: 'eggplant',
-  baingan: 'eggplant', courgette: 'zucchini', coriander: 'cilantro', mince: 'ground', minced: 'ground', prawn: 'shrimp',
-  prawns: 'shrimp', rockmelon: 'cantaloupe', beetroot: 'beets', silverbeet: 'chard', biscuit: 'cookie', biscuits: 'cookies',
-  lollies: 'candy', crisps: 'chips', chickpea: 'chickpeas', chana: 'chickpeas', chole: 'chole', rajma: 'rajma',
-  bhindi: 'okra', ladyfinger: 'okra', palak: 'spinach', aloo: 'potato', gobi: 'cauliflower', atta: 'flour whole',
-  maida: 'flour white', besan: 'chickpea flour', jeera: 'cumin', haldi: 'turmeric', paneer: 'paneer', ghee: 'ghee',
-  wholemeal: 'whole wheat', porridge: 'oatmeal', muesli: 'granola', rocket: 'arugula', spud: 'potato', spuds: 'potatoes',
-  snowpeas: 'snow peas', tomatoe: 'tomato', tinned: 'canned', tin: 'canned', icing: 'powdered', cornflour: 'cornstarch',
-  scone: 'biscuit', mandarin: 'tangerine', kumara: 'sweet potato', pawpaw: 'papaya', 'spring onion': 'green onion',
+/**
+ * Other names for a word: Australian and British words for the US terms USDA uses, and Indian names in their
+ * common spellings. A search word matches a food if the word itself or any of these alternatives matches.
+ */
+export const SYN: Record<string, string | string[]> = {
+  yoghurt: 'yogurt', dahi: ['yogurt', 'curd'], curd: ['yogurt', 'dahi'], chapati: 'roti', chapathi: 'roti', chappati: 'roti',
+  phulka: 'roti', roti: 'chapati', dahl: 'dal', dhal: 'dal', daal: 'dal', capsicum: 'peppers', aubergine: 'eggplant',
+  brinjal: 'eggplant', baingan: ['eggplant', 'brinjal'], courgette: 'zucchini', coriander: 'cilantro', mince: 'ground',
+  minced: 'ground', prawn: 'shrimp', prawns: 'shrimp', rockmelon: 'cantaloupe', beetroot: 'beets', silverbeet: 'chard',
+  biscuit: 'cookie', biscuits: 'cookies', lollies: 'candy', crisps: 'chips', chickpea: ['chickpeas', 'chana', 'channa'],
+  chana: ['chickpea', 'channa', 'bengal gram'], channa: ['chickpea', 'chana'], chole: ['channa', 'chana', 'chickpea'],
+  rajma: 'rajmah', rajmah: 'rajma', bhindi: ['okra', 'ladyfinger'], ladyfinger: 'okra', palak: 'spinach',
+  aloo: 'potato', alu: 'potato', gobi: 'cauliflower', gobhi: 'cauliflower', atta: ['whole wheat flour', 'flour whole'],
+  maida: ['refined flour', 'flour white'], besan: ['chickpea flour', 'bengal gram flour'], jeera: 'cumin', haldi: 'turmeric',
+  wholemeal: 'whole wheat', porridge: ['oatmeal', 'daliya'], muesli: 'granola', rocket: 'arugula', spud: 'potato',
+  spuds: 'potatoes', snowpeas: 'snow peas', tomatoe: 'tomato', tinned: 'canned', tin: 'canned', icing: 'powdered',
+  cornflour: 'cornstarch', scone: 'biscuit', mandarin: 'tangerine', kumara: 'sweet potato', pawpaw: 'papaya',
+  moong: ['mung', 'green gram'], mung: 'moong', toor: ['tuvar', 'arhar', 'pigeon peas', 'red gram'], tur: ['tuvar', 'arhar', 'pigeon peas'],
+  tuvar: ['toor', 'arhar', 'pigeon peas'], arhar: ['toor', 'tuvar', 'pigeon peas'], masoor: ['lentils', 'red lentil'],
+  urad: ['black gram', 'urd'], jowar: 'sorghum', bajra: ['pearl millet', 'millet'], ragi: ['finger millet', 'nachni'],
+  sooji: ['semolina', 'suji', 'rava'], suji: ['semolina', 'sooji', 'rava'], rava: ['semolina', 'suji', 'sooji'],
+  rawa: ['semolina', 'rava'], kurma: 'korma', anda: 'egg', ande: 'egg', murgh: 'chicken', murg: 'chicken',
+  machli: 'fish', macchi: 'fish', machhi: 'fish', gosht: 'mutton', keema: ['mince', 'ground'], paratha: 'parantha',
+  parantha: 'paratha', khichdi: ['khichri', 'khitchdi'], khichri: ['khichdi', 'khitchdi'], poori: 'puri', puri: 'poori',
+  chai: 'tea', chawal: 'rice', bhaat: 'rice', sabji: 'sabzi', subzi: 'sabzi', makhana: ['fox nut', 'lotus seed'],
+  'spring onion': 'green onion',
+};
+
+/** Extra search words for everyday foods, so Indian names find the plain food (not shown to the user). */
+export const ALIASES: Record<string, string> = {
+  'Yogurt, whole milk, plain': 'curd dahi',
+  'Yogurt, low fat milk, plain': 'curd dahi low fat',
+  'Tea, hot, with milk': 'chai',
+  'Hot tea (Garam Chai)': 'chai',
+  'Milk, whole': 'doodh',
+  'Rice, white, cooked, no added fat': 'chawal bhaat',
+  'Egg, whole, boiled or poached': 'anda',
+  "Wheat flour, whole-grain (Includes foods for USDA's Food Distribution Program)": 'atta',
+  'Lentils, from dried, no added fat': 'masoor dal',
+  'Mung beans, mature seeds, cooked, boiled, without salt': 'moong dal',
+  'Pigeon peas (red gram), mature seeds, cooked, boiled, without salt': 'toor dal arhar dal tuvar dal',
+  'Chickpeas, from dried, no added fat': 'chana kabuli chana',
+  'Peanuts, roasted, unsalted': 'moongphali groundnut',
 };
 
 /** Everyday foods that should beat mixed dishes when the search is a single word like 'rice' or 'egg'. */
@@ -144,40 +186,97 @@ export const STAPLES = new Set([
   "Sugar, white, granulated or lump",
   "Honey",
   "Cheese, paneer",
+  "Tea, hot, with milk",
+  "Yogurt, low fat milk, plain",
+  "Mung beans, mature seeds, cooked, boiled, without salt",
+  "Pigeon peas (red gram), mature seeds, cooked, boiled, without salt",
+  "Chickpeas, from dried, no added fat",
+  "Chapati/Roti",
+  "Plain dosa",
+  "Idli",
+  "Poha",
+  "Plain khitchdi (Plain khichri/khichdi)",
+  "Curd rice (Dahi bhaat/Dahi chawal/ Perugu annam/Daddojanam/Thayir saadam)",
 ]);
 
-const SRC_BONUS: Record<Food['src'], number> = { u: 22, o: 20, r: 6, f: 5, s: 0 };
+const SRC_BONUS: Record<Food['src'], number> = { u: 22, o: 20, i: 8, r: 6, f: 5, s: 0 };
 
 /** Matching is by word prefix, so a rough singular stem lets "eggs", "potatoes" and "berries" match too. */
 export const stem = (w: string) =>
   w.length <= 3 ? w : /ies$/.test(w) ? w.slice(0, -3) : /(oes|ches|shes)$/.test(w) ? w.slice(0, -2) : /[^s]s$/.test(w) ? w.slice(0, -1) : w;
 
-export function tokens(q: string): string[] {
-  const t = norm(q).split(' ').filter(Boolean);
-  return t.flatMap((w) => (SYN[w] ? norm(SYN[w]).split(' ') : [w])).map(stem);
+/** Each query word becomes its alternatives: the stemmed word plus its synonyms. A synonym may be a phrase. */
+export function tokens(q: string): string[][] {
+  return norm(q)
+    .split(' ')
+    .filter(Boolean)
+    .map((w) => {
+      const syn = SYN[w] ?? SYN[stem(w)] ?? [];
+      const alts = [stem(w), ...(Array.isArray(syn) ? syn : [syn]).map((x) => norm(x).split(' ').map(stem).join(' '))];
+      return [...new Set(alts)];
+    });
 }
 
-/** Ranked search across the database plus the user's own foods. Every token must match. */
+/** How well one word matches a food's text: 14 for a whole word, 10 for a word start, 2 inside a word, 0 for no match. */
+function wordScore(h: string, t: string) {
+  const at = h.indexOf(' ' + t);
+  if (at >= 0) return h.startsWith(' ' + t + ' ', at) ? 14 : 10;
+  return h.includes(t) ? 2 : 0;
+}
+
+/**
+ * Best score among a query word's alternatives; a phrase alternative needs all its words.
+ * A match through a synonym counts for 70% of a match on the word itself, so "rajma" prefers rajma curry over
+ * plain kidney beans. Returns [score, alternative, matched the word itself].
+ */
+function groupScore(h: string, alts: string[]): [number, string, boolean] {
+  let best: [number, string, boolean] = [0, '', false];
+  for (let i = 0; i < alts.length; i++) {
+    const a = alts[i];
+    const ws = a.split(' ');
+    let s = 0;
+    for (const w of ws) {
+      const x = wordScore(h, w);
+      if (!x) {
+        s = 0;
+        break;
+      }
+      s += x;
+    }
+    s = (s / ws.length) * (i === 0 ? 1 : 0.7);
+    if (s > best[0]) best = [s, a, i === 0];
+  }
+  return best;
+}
+
+/** Ranked search across the database plus the user's own foods. Every query word (or one of its alternatives) must match. */
 export function search(q: string, extra: Food[] = [], recentIds: (number | string)[] = [], limit = 40): Food[] {
   const qt = tokens(q);
   if (!qt.length) return [];
   const recent = new Map(recentIds.map((id, i) => [id, 30 - i]));
   const scored: [number, Food][] = [];
+  const plainQuery = !qt.some((g) => g.includes('with'));
   const scan = (f: Food, h: string, isStaple = false) => {
     let s = 0;
-    for (const t of qt) {
-      const at = h.indexOf(' ' + t);
-      if (at >= 0) {
-        s += 10;
-        if (h.startsWith(' ' + t + ' ', at)) s += 4; // whole word
-      } else if (h.includes(t)) s += 2;
-      else return;
+    let first = '';
+    let literal = true;
+    let firstLiteral = true;
+    for (let i = 0; i < qt.length; i++) {
+      const [x, alt, lit] = groupScore(h, qt[i]);
+      if (!x) return;
+      s += x;
+      literal &&= lit;
+      if (i === 0) {
+        first = alt;
+        firstLiteral = lit;
+      }
     }
-    if (h.startsWith(' ' + qt[0])) s += 8;
-    s += SRC_BONUS[f.src] + (recent.get(f.id) ?? 0) * 0.5 + (isStaple ? 14 : 0);
+    if (h.startsWith(' ' + first)) s += firstLiteral ? 8 : 4;
+    // The staple boost is for the food the user actually named, not for foods reached through a synonym.
+    s += SRC_BONUS[f.src] + (recent.get(f.id) ?? 0) * 0.5 + (isStaple && literal ? 14 : 0);
     s -= h.length / 18;
     if (/ (nfs|ns as to) /.test(h)) s -= 1;
-    if (!qt.includes('with') && / with /.test(h)) s -= 4; // prefer the plain food over mixed dishes
+    if (plainQuery && / with /.test(h)) s -= 4; // prefer the plain food over mixed dishes
     if (/ plain /.test(h)) s += 2;
     scored.push([s, f]);
   };
@@ -188,7 +287,7 @@ export function search(q: string, extra: Food[] = [], recentIds: (number | strin
   const out: Food[] = [];
   for (const [, f] of scored) {
     const key = f.name.toLowerCase();
-    if (seen.has(key)) continue; // SR and FNDDS sometimes share a name
+    if (seen.has(key)) continue; // SR, FNDDS and INDB sometimes share a name
     seen.add(key);
     out.push(f);
     if (out.length >= limit) break;

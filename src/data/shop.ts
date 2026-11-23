@@ -1,4 +1,7 @@
 export const STORES = ['ALDI', 'Coles', 'Woolworths', 'Other'] as const;
+/** Common places to buy groceries in India, offered when the list is in rupees. */
+export const STORES_IN = ['Local kirana', 'DMart', 'BigBasket', 'Blinkit', 'Zepto', 'Swiggy Instamart', 'Reliance Smart', 'Other'] as const;
+export const storesFor = (c: 'INR' | 'AUD'): readonly string[] => (c === 'INR' ? STORES_IN : STORES);
 
 /**
  * pack: shelf price of one pack (null when the line mixes several products).

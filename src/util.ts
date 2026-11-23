@@ -28,8 +28,22 @@ export const nice = (s: string, year = false) => {
   return `${d.getDate()} ${MON[d.getMonth()]}${year ? ' ' + d.getFullYear() : ''}`;
 };
 
-export const fmt = (n: number) => Math.round(n).toLocaleString('en-AU');
-export const money = (n: number) => '$' + (Math.round(n * 100) / 100).toFixed(2);
+export const LOCALE = 'en-IN';
+export const fmt = (n: number) => Math.round(n).toLocaleString(LOCALE);
+
+export type Currency = 'INR' | 'AUD';
+let currency: Currency = 'INR';
+export const setCurrency = (c: Currency) => {
+  currency = c;
+};
+export const currencySymbol = (c: Currency = currency) => (c === 'INR' ? '₹' : '$');
+/** ₹1,23,456 or ₹45.50 in rupees (Indian grouping, paise only when needed); $9.99 in dollars. */
+export function money(n: number, c: Currency = currency) {
+  const r = Math.round(n * 100) / 100;
+  if (c === 'AUD') return '$' + r.toFixed(2);
+  const whole = Number.isInteger(r);
+  return '₹' + r.toLocaleString('en-IN', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
+}
 export const sum = <T>(a: readonly T[], f: (x: T) => number) => a.reduce((s, x) => s + f(x), 0);
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

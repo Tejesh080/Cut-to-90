@@ -107,10 +107,11 @@ See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full checklist (hosting, Tr
 ## Data and credits
 
 - Food data: [USDA FoodData Central](https://fdc.nal.usda.gov/) SR Legacy and FNDDS 2021 to 2023 (public domain, CC0).
+- Indian dishes: [Indian Nutrient Databank](https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-) (Vijayakumar A, Dubasi HB, Awasthi A, Jaacks LM. Curr Dev Nutr 2024;8(7):103790). 848 of its 1,014 recipes; deep-fried dishes that count all the frying oil and dishes whose energy does not match their macros are left out. Permission for commercial use is being requested from the authors.
 - Barcode data: [Open Food Facts](https://world.openfoodfacts.org/) (Open Database Licence).
 - Exercise photos: [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) (public domain).
 - Technique videos are embedded from YouTube and belong to their creators.
-- Nutrient targets: NHMRC Nutrient Reference Values for Australia and New Zealand.
+- Nutrient targets: ICMR-NIN 2020 Nutrient Requirements for Indians (RDA and EAR); general adult values where ICMR-NIN gives none.
 - Fonts: Barlow and Barlow Condensed (SIL Open Font Licence), self-hosted.
 
 Cut to 90 gives general fitness and wellness information. It is not a medical device and not medical advice.
