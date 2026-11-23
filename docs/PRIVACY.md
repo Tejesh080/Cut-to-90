@@ -6,11 +6,15 @@ Cut to 90 is a fitness and nutrition tracker. It is built so that your informati
 
 ## What the app stores
 
-Your profile (sex, age, height, weights), daily targets, food log, custom foods, workout log, weigh-ins and shopping list are stored **only on your device**, in your browser's or app's local storage. There are no accounts. The developer runs no server that receives this data, and the app contains no analytics, advertising or tracking code.
+Your profile (sex, age, height, weights), daily targets, food log, custom foods, workout log, weigh-ins and shopping list are stored **only on your device**, in your browser's or app's local storage. There are no accounts and no advertising. The developer runs no server that receives this data.
+
+## Anonymous usage statistics
+
+The hosted app counts page views with Vercel Web Analytics so the developer can see how many people use each screen. It uses no cookies, collects no personal identifiers, and sends only the screen name (for example "today" or "train"), the page address, the referring site, and the browser, operating system, device type and country derived from the request. None of your food, weight or workout data is ever sent.
 
 ## Requests the app makes to other services
 
-- **Food database.** The app downloads its food database file from the same place the app is hosted. No personal information is sent.
+- **Hosting.** The app is hosted on Vercel, which serves the app files and the food database. Like any web host, Vercel receives standard request information such as your IP address to deliver the files.
 - **Barcode lookups.** When you scan or type a barcode, the barcode number is sent to Open Food Facts (openfoodfacts.org) to fetch the product's nutrition. Nothing else is sent. Open Food Facts' own privacy policy applies to that request.
 - **Technique videos.** When you tap a video, it is loaded from YouTube in privacy-enhanced mode (youtube-nocookie.com). YouTube's privacy policy applies to playback.
 

@@ -82,7 +82,7 @@ function vSettings() {
   <button class="switch" data-act="plantoggle" aria-pressed="${S.prefs.plan}"><i></i><span><b>Meal plan suggestions on Today</b></span></button>
   <p class="note" style="margin:12px 0 4px">Gym days</p>${dayChips(S.prefs.gymDays)}</div>
   <div class="card" style="margin-top:16px"><h3>Your data</h3>
-  <p class="note">Everything is stored on this device only. Nothing is sent to a server. Back up before changing phones or clearing browser data.</p>
+  <p class="note">Your log, weights and workouts are stored on this device only and never sent to a server. The app counts anonymous page views (no cookies, nothing from your log). Back up before changing phones or clearing browser data.</p>
   <div class="row"><button class="ghost" data-act="export">Download backup</button><label class="ghost" style="cursor:pointer;flex-direction:row;color:var(--ink);font-size:16px">Restore backup<input id="importf" type="file" accept="application/json,.json" hidden></label></div>
   <div class="row" style="margin-top:10px"><button class="ghost danger" data-act="wipe">${wipeArm ? 'Tap again to delete everything' : 'Delete all my data'}</button></div></div>
   <div class="card" style="margin-top:16px"><h3>About</h3>

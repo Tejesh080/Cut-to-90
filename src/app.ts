@@ -1,5 +1,6 @@
 import { writeState, type State } from './state';
 import { $, esc } from './util';
+import { trackView } from './analytics';
 
 /** The single app state object. Views read it, actions mutate it and call save() + render(). */
 export let S: State;
@@ -62,6 +63,7 @@ export function route() {
   tab = next;
   render(true);
   if (changed) window.scrollTo(0, 0);
+  trackView(tab);
 }
 export function go(t: Tab) {
   if (location.hash === '#' + t) route();

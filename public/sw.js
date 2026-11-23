@@ -18,7 +18,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // fonts, YouTube and Open Food Facts go straight to the network
+  if (url.origin !== self.location.origin) return; // YouTube and Open Food Facts go straight to the network
+  if (url.pathname.startsWith('/_vercel/')) return; // analytics: never cache
 
   if (req.mode === 'navigate') {
     // Network first for the page itself so updates arrive; fall back to the cached shell offline.

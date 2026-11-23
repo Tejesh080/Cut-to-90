@@ -55,6 +55,14 @@ window.addEventListener('online', () => render());
 window.addEventListener('offline', () => render());
 window.addEventListener('hashchange', route);
 
+const LIVE = import.meta.env.VITE_LIVE_URL as string | undefined;
+if (LIVE && /claude|anthropic/i.test(location.hostname)) {
+  const b = document.createElement('div');
+  b.className = 'preview-note';
+  b.innerHTML = `Preview inside Claude: videos, barcode scanning and installing work in the full app at <a href="${LIVE}" target="_blank" rel="noopener">${LIVE.replace('https://', '')}</a>`;
+  document.body.prepend(b);
+}
+
 (async () => {
   setState(await loadState());
   prune(today());

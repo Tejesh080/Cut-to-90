@@ -30,6 +30,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 .boot{padding:40px 20px;color:var(--mute)}
+.preview-note{background:var(--yel);color:#14161a;font-size:14px;font-weight:600;padding:8px max(4vw,16px);text-align:center}
+.preview-note a{color:#14161a}
 .wrap{max-width:1080px;margin:0 auto;padding:0 max(4vw,16px)}
 .top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
 .top .wrap{display:flex;align-items:center;gap:10px;height:56px}

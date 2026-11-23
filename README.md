@@ -1,6 +1,6 @@
 # Cut to 90
 
-A free, private, offline-first fat-loss app. Log any food and see its calories, macros and 20+ vitamins and minerals, follow a 4-day strength program with technique videos, and track your weight trend. No account, no ads, no server: your data stays on your phone.
+A free, private, offline-first fat-loss app. Log any food and see its calories, macros and 20+ vitamins and minerals, follow a 4-day strength program with technique videos, and track your weight trend. No account, no ads, no cookies: your data stays on your phone.
 
 <p>
 <img src="docs/screenshots/today.png" width="260" alt="Today screen: protein shown as plates on a barbell, meals logged by slot">
@@ -34,6 +34,8 @@ A free, private, offline-first fat-loss app. Log any food and see its calories, 
 **App quality**
 - Installable PWA that works offline after the first visit (service worker caches the app and food database).
 - Data stored in IndexedDB on the device; backup to a file and restore; delete everything from Settings.
+- Anonymous, cookie-free page-view counts with Vercel Web Analytics (screen names only).
+- Security headers and a strict content security policy (`vercel.json`).
 - Light and dark themes, 44 px touch targets, keyboard and screen reader labels.
 
 ## Do I need an AI API for nutrition?
