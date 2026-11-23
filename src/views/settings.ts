@@ -1,0 +1,212 @@
+import { S, act, flushSave, forms, go, render, save, setState, toast, view } from '../app';
+import { ACTIVITY, PACES, calcTargets, type Profile, type Sex } from '../nutrients';
+import { defaultState, isValidBackup, migrate } from '../state';
+import { $, DAYS, esc, fmt, num, today } from '../util';
+
+declare const __APP_VERSION__: string;
+const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+
+let sexPick: Sex = 'm';
+let wipeArm = false;
+
+function profileFields(p: Partial<Profile>) {
+  sexPick = p.sex ?? sexPick;
+  return `<div class="full"><small>Sex (for energy and nutrient targets)</small><div class="seg" role="group" style="margin-top:4px">${(['m', 'f'] as Sex[])
+    .map((s) => `<button type="button" data-act="psex" data-k="${s}" aria-pressed="${s === sexPick}">${s === 'm' ? 'Male' : 'Female'}</button>`)
+    .join('')}</div></div>
+  <label>Age<input name="age" type="number" inputmode="numeric" min="18" max="100" required value="${p.age ?? ''}" placeholder="30"></label>
+  <label>Height (cm)<input name="height" type="number" inputmode="decimal" step="any" min="120" max="230" required value="${p.heightCm ?? ''}" placeholder="175"></label>
+  <label>Current weight (kg)<input name="start" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.startKg ?? ''}" placeholder="90"></label>
+  <label>Goal weight (kg)<input name="goal" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.goalKg ?? ''}" placeholder="80"></label>
+  <label class="full">Activity<select name="activity">${ACTIVITY.map((a) => `<option value="${a.v}" ${a.v === (p.activity ?? 1.55) ? 'selected' : ''}>${a.label}: ${a.hint}</option>`).join('')}</select></label>
+  <label class="full">Pace<select name="pace">${PACES.map((x) => `<option value="${x}" ${x === (p.pace ?? 0.5) ? 'selected' : ''}>Lose ${x} kg a week${x === 0.5 ? ' (recommended)' : x === 1 ? ' (aggressive)' : ''}</option>`).join('')}</select></label>`;
+}
+
+function readProfile(f: HTMLFormElement): Profile | string {
+  const d = new FormData(f);
+  const age = num(d.get('age')),
+    h = num(d.get('height')),
+    s = num(d.get('start')),
+    g = num(d.get('goal'));
+  if (age == null || age < 18) return 'Cut to 90 is built for adults 18 and over.';
+  if (h == null || h < 120 || h > 230) return 'Enter your height in cm';
+  if (s == null || g == null || s < 35 || g < 35) return 'Enter your current and goal weight in kg';
+  if (g >= s) return 'Set a goal weight below your current weight';
+  if (g / (h / 100) ** 2 < 18.5) return 'That goal is below a healthy weight for your height. Please choose a higher goal.';
+  return { sex: sexPick, age, heightCm: h, startKg: s, goalKg: g, activity: num(d.get('activity')) ?? 1.55, pace: num(d.get('pace')) ?? 0.5 };
+}
+
+function targetPreview(p: Profile | string) {
+  if (typeof p === 'string') return `<p class="note">${esc(p)}</p>`;
+  const t = calcTargets(p);
+  return `<div class="nutri"><div><b>${fmt(t.kcal)}</b><small>kcal</small></div><div><b>${t.protein}</b><small>protein g</small></div><div><b>${t.carbs}</b><small>carbs g</small></div><div><b>${t.fat}</b><small>fat g</small></div></div>
+  <p class="note">Your body burns about ${fmt(t.tdee)} kcal a day (resting ${fmt(t.bmr)}). Eating ${fmt(t.kcal)} gives a steady ${p.pace} kg a week. Protein is set at 2 g per kg of goal weight to protect muscle.</p>`;
+}
+
+const dayChips = (days: number[]) =>
+  `<div class="chips wrapc">${DAYS.map((d, i) => `<button type="button" class="chip" data-act="tday" data-k="${i}" aria-pressed="${days.includes(i)}">${d}</button>`).join('')}</div>`;
+
+// ---------- welcome / onboarding ----------
+let wDays = [0, 1, 3, 4];
+let wPlan = true;
+function vWelcome() {
+  return `<section class="band"><div class="wrap"><p class="date">Free, private, works offline</p><h1>Cut to your goal weight, one plate at a time.</h1>
+  <p class="kc">Log any food with full vitamins and minerals, follow a 4-day strength plan with video demos, and watch your weight trend.</p></div></section>
+  <section class="wrap"><form data-form="welcome" class="card form" style="margin-top:4px">
+  <h3 class="full">About you</h3>${profileFields({})}
+  <div class="full" id="tprev"><p class="note">Fill in your details to see your daily targets.</p></div>
+  <h3 class="full" style="margin-top:6px">How do you want to eat?</h3>
+  <div class="full"><button type="button" class="switch" data-act="wplan" aria-pressed="${wPlan}"><i></i><span><b>Suggest meals from the high-protein plan</b><br><small>A budget week of meals you can tick off, swap or ignore. Turn off to just log what you eat.</small></span></button></div>
+  <h3 class="full" style="margin-top:6px">Gym days</h3><div class="full">${dayChips(wDays)}</div>
+  <p class="note full">Your data stays on this device. Cut to 90 is a general fitness and nutrition tool, not medical advice. If you're pregnant, have a medical condition or a history of disordered eating, talk to your doctor before dieting.</p>
+  <button class="btn wide full">Start</button></form></section>`;
+}
+view('welcome', vWelcome);
+
+// ---------- settings ----------
+function vSettings() {
+  const p = S.profile!,
+    T = S.targets;
+  return `<section class="wrap"><h2 style="margin-top:4px">Settings</h2>
+  <form data-form="profile" class="card form"><h3 class="full">Profile and targets</h3>${profileFields(p)}
+  <div class="full" id="tprev">${targetPreview(p)}</div><button class="btn blue full">Save and recalculate targets</button></form>
+  <form data-form="targets" class="card form" style="margin-top:16px"><h3 class="full">Custom daily targets</h3>
+  <p class="note full">Override the calculated numbers, for example to match a plan from your dietitian.</p>
+  <label>Energy (kcal)<input name="kcal" type="number" inputmode="numeric" min="1000" max="6000" value="${T.kcal}"></label>
+  <label>Protein (g)<input name="protein" type="number" inputmode="numeric" min="30" max="400" value="${T.protein}"></label>
+  <label>Carbs (g)<input name="carbs" type="number" inputmode="numeric" min="0" max="900" value="${T.carbs}"></label>
+  <label>Fat (g)<input name="fat" type="number" inputmode="numeric" min="20" max="300" value="${T.fat}"></label>
+  <label>Fibre (g)<input name="fibre" type="number" inputmode="numeric" min="10" max="80" value="${T.fibre}"></label>
+  <button class="btn blue full">Save targets</button>${T.custom ? '<p class="note full">Using your custom targets.</p>' : ''}</form>
+  <div class="card" style="margin-top:16px"><h3>Plan and training</h3>
+  <button class="switch" data-act="plantoggle" aria-pressed="${S.prefs.plan}"><i></i><span><b>Meal plan suggestions on Today</b></span></button>
+  <p class="note" style="margin:12px 0 4px">Gym days</p>${dayChips(S.prefs.gymDays)}</div>
+  <div class="card" style="margin-top:16px"><h3>Your data</h3>
+  <p class="note">Everything is stored on this device only. Nothing is sent to a server. Back up before changing phones or clearing browser data.</p>
+  <div class="row"><button class="ghost" data-act="export">Download backup</button><label class="ghost" style="cursor:pointer;flex-direction:row;color:var(--ink);font-size:16px">Restore backup<input id="importf" type="file" accept="application/json,.json" hidden></label></div>
+  <div class="row" style="margin-top:10px"><button class="ghost danger" data-act="wipe">${wipeArm ? 'Tap again to delete everything' : 'Delete all my data'}</button></div></div>
+  <div class="card" style="margin-top:16px"><h3>About</h3>
+  <p>Cut to 90 ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: Australian and New Zealand Nutrient Reference Values.</p>
+  <p class="note">General fitness and wellness information only. Not a medical device and not medical advice. <a href="privacy.html">Privacy policy</a></p></div></section>`;
+}
+view('settings', vSettings);
+
+// ---------- live target preview ----------
+document.addEventListener('input', (e) => {
+  const f = (e.target as HTMLElement).closest('form');
+  if (f && (f.dataset.form === 'welcome' || f.dataset.form === 'profile')) {
+    const el = $('#tprev');
+    if (el) el.innerHTML = targetPreview(readProfile(f));
+  }
+});
+
+act({
+  psex(k, el) {
+    sexPick = k as Sex;
+    el.parentElement!.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
+    const f = el.closest('form');
+    const t = $('#tprev');
+    if (f && t) t.innerHTML = targetPreview(readProfile(f));
+  },
+  wplan(_k, el) {
+    wPlan = !wPlan;
+    el.setAttribute('aria-pressed', String(wPlan));
+  },
+  tday(k, el) {
+    const list = S.profile ? S.prefs.gymDays : wDays;
+    const i = list.indexOf(+k);
+    if (i >= 0) list.splice(i, 1);
+    else list.push(+k);
+    list.sort();
+    el.setAttribute('aria-pressed', String(i < 0));
+    if (S.profile) save();
+  },
+  plantoggle() {
+    S.prefs.plan = !S.prefs.plan;
+    save();
+    render(true);
+  },
+  export() {
+    const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `cut-to-90-backup-${today()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('Backup downloaded');
+  },
+  wipe() {
+    if (!wipeArm) {
+      wipeArm = true;
+      render(true);
+      setTimeout(() => (wipeArm = false), 4000);
+      return;
+    }
+    wipeArm = false;
+    setState(defaultState());
+    void flushSave().then(() => {
+      toast('All data deleted');
+      go('welcome');
+    });
+  },
+});
+
+document.addEventListener('change', async (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t.id !== 'importf' || !t.files?.[0]) return;
+  try {
+    const d = JSON.parse(await t.files[0].text());
+    if (!isValidBackup(d)) throw new Error('bad');
+    setState(migrate(d));
+    await flushSave();
+    toast('Backup restored');
+    go('today');
+  } catch {
+    toast('That file is not a Cut to 90 backup');
+  }
+  t.value = '';
+});
+
+forms({
+  welcome(f) {
+    const p = readProfile(f);
+    if (typeof p === 'string') return toast(p);
+    S.profile = p;
+    const t = calcTargets(p);
+    S.targets = { kcal: t.kcal, protein: t.protein, carbs: t.carbs, fat: t.fat, fibre: t.fibre };
+    S.prefs = { plan: wPlan, gymDays: wDays.slice() };
+    S.weights[today()] ??= p.startKg;
+    save();
+    toast('You are set. Log your first meal.');
+    go('today');
+  },
+  profile(f) {
+    const p = readProfile(f);
+    if (typeof p === 'string') return toast(p);
+    S.profile = p;
+    const t = calcTargets(p);
+    S.targets = { kcal: t.kcal, protein: t.protein, carbs: t.carbs, fat: t.fat, fibre: t.fibre };
+    save();
+    render(true);
+    toast('Profile saved, targets updated');
+  },
+  targets(f) {
+    const d = new FormData(f);
+    const g = (k: string, lo: number, hi: number) => {
+      const v = num(d.get(k));
+      return v != null && v >= lo && v <= hi ? Math.round(v) : null;
+    };
+    const kcal = g('kcal', 1000, 6000),
+      protein = g('protein', 30, 400),
+      carbs = g('carbs', 0, 900),
+      fat = g('fat', 20, 300),
+      fibre = g('fibre', 10, 80);
+    if (kcal == null || protein == null || carbs == null || fat == null || fibre == null) return toast('Check the numbers: one is out of range');
+    S.targets = { kcal, protein, carbs, fat, fibre, custom: true };
+    save();
+    render(true);
+    toast('Targets saved');
+  },
+});

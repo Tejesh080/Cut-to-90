@@ -1,0 +1,56 @@
+import { S, act, render, save, toast, view } from '../app';
+import { logPlanMeal, planDayFor } from '../logic';
+import { add, val, zero } from '../nutrients';
+import { SLOTS, SLOT_NAME } from '../state';
+import { DAYS, esc, fmt, today } from '../util';
+import { PLAN } from '../data/plan';
+import { microCard, prepCard } from './today';
+
+let day = -1;
+
+function vMeals() {
+  const d = today(),
+    dow = planDayFor(d);
+  if (day < 0) day = dow;
+  const plan = PLAN[day];
+  const tot = plan.reduce((a, m) => add(a, m.v), zero());
+  const kcals = PLAN.map((p) => p.reduce((a, m) => a + val(m.v, 'kcal'), 0));
+  const prots = PLAN.map((p) => p.reduce((a, m) => a + val(m.v, 'protein'), 0));
+  return `<section class="wrap"><div class="row sb" style="margin-top:4px"><h2 style="margin:0">Meal plan</h2>
+  <button class="switch" data-act="plantoggle" aria-pressed="${S.prefs.plan}"><i></i><span><b>Suggest on Today</b></span></button></div>
+  <p class="note" style="margin-top:6px">A high-protein, budget week of meals. These are suggestions, not rules: log what you actually eat from Today, swap any meal for another, or turn suggestions off.</p>
+  <div class="chips" role="group" aria-label="Day">${DAYS.map((n, i) => `<button class="chip" data-act="mday" data-k="${i}" aria-pressed="${i === day}">${n}${i === dow ? ' (today)' : ''}</button>`).join('')}</div>
+  <div class="tot"><div class="stat"><b>${Math.round(val(tot, 'protein'))} g</b><small>protein</small></div><div class="stat"><b>${fmt(val(tot, 'kcal'))}</b><small>kcal</small></div><div class="stat"><b>${Math.round(val(tot, 'fibre'))} g</b><small>fibre</small></div><div class="stat"><b>${fmt(val(tot, 'sodium'))}</b><small>mg sodium</small></div></div>
+  <div class="slots">${plan
+    .map(
+      (m, i) => `<div class="meal"><div class="mt"><span class="sw" style="--c:${['#ffc82e', '#e0352b', '#ffffff', '#22a159'][i]}"></span><div><small>${SLOT_NAME[SLOTS[i]]}</small><br><b>${esc(m.name)}</b></div></div>
+    <div class="mn"><b>${Math.round(val(m.v, 'protein'))} g</b><br><small>${fmt(val(m.v, 'kcal'))} kcal</small></div><p>${esc(m.text)}</p>
+    <div><button class="ghost sm" data-act="mlog" data-k="${i}">Log to today</button></div></div>`,
+    )
+    .join('')}</div>
+  ${microCard(tot, false, 'Vitamins and minerals for this day')}
+  ${prepCard(d)}
+  <div class="card" style="margin-top:16px"><h3>About these numbers</h3>
+  <p>Every meal is calculated from USDA FoodData Central using cooked or drained weights for meat, fish, rice and dal, and dry weights for oats and flour. Across the week that's ${fmt(Math.min(...kcals))} to ${fmt(Math.max(...kcals))} kcal and ${Math.round(Math.min(...prots))} to ${Math.round(Math.max(...prots))} g protein a day, against your target of ${fmt(S.targets.kcal)} kcal.</p>
+  <p class="note">This is a general meal template, not medical or dietetic advice. Check pack labels, and talk to a GP or dietitian if hunger gets severe, your training suffers, or you have a medical condition.</p></div></section>`;
+}
+view('meals', vMeals);
+
+act({
+  mday(k) {
+    day = +k;
+    render(true);
+  },
+  plantoggle() {
+    S.prefs.plan = !S.prefs.plan;
+    save();
+    render(true);
+    toast(S.prefs.plan ? 'Plan suggestions on' : 'Plan suggestions off. Just log what you eat.');
+  },
+  mlog(k) {
+    const i = +k;
+    logPlanMeal(today(), SLOTS[i], day, i);
+    save();
+    toast(`${PLAN[day][i].name} logged to today's ${SLOT_NAME[SLOTS[i]].toLowerCase()}`);
+  },
+});

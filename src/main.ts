@@ -1,0 +1,70 @@
+import '@fontsource/barlow/400.css';
+import '@fontsource/barlow/500.css';
+import '@fontsource/barlow/600.css';
+import '@fontsource/barlow/700.css';
+import '@fontsource/barlow-condensed/600.css';
+import '@fontsource/barlow-condensed/700.css';
+import '@fontsource/barlow-condensed/800.css';
+import './styles.css';
+import { ACT, FORMS, S, flushSave, render, route, setState } from './app';
+import { prune } from './logic';
+import { loadDB } from './foods';
+import { loadState, requestPersist } from './state';
+import { today } from './util';
+import './views/today';
+import './views/food';
+import './views/meals';
+import './views/train';
+import './views/progress';
+import './views/shop';
+import './views/settings';
+
+document.addEventListener('click', (e) => {
+  const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+  if (!el || (el as HTMLButtonElement).disabled) return;
+  const fn = ACT[el.dataset.act!];
+  if (!fn) return;
+  if (el.tagName === 'A' || el.tagName === 'BUTTON') e.preventDefault();
+  fn(el.dataset.k ?? '', el, e);
+});
+document.addEventListener('submit', (e) => {
+  const f = e.target as HTMLFormElement;
+  const fn = FORMS[f.dataset.form ?? ''];
+  if (!fn) return;
+  e.preventDefault();
+  fn(f);
+});
+document.addEventListener('keydown', (e) => {
+  const el = e.target as HTMLElement;
+  if ((e.key === 'Enter' || e.key === ' ') && el.getAttribute?.('role') === 'button' && el.dataset.act) {
+    e.preventDefault();
+    el.click();
+  }
+});
+
+let lastDay = today();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) void flushSave();
+  else if (today() !== lastDay) {
+    lastDay = today();
+    render();
+  }
+});
+window.addEventListener('pagehide', () => void flushSave());
+window.addEventListener('online', () => render());
+window.addEventListener('offline', () => render());
+window.addEventListener('hashchange', route);
+
+(async () => {
+  setState(await loadState());
+  prune(today());
+  route();
+  requestPersist();
+  // Warm the food database in the background so search is instant later.
+  const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
+  idle(() => loadDB().catch(() => {}));
+  if (import.meta.env.PROD && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  void S;
+})();

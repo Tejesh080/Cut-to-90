@@ -1,0 +1,247 @@
+import { NKEYS, type NVec } from './nutrients';
+import { sig } from './util';
+
+/**
+ * A food with values per 100 g.
+ * src: s = USDA SR Legacy, f = USDA FNDDS (dishes), r = home recipe built from USDA ingredients,
+ *      u = user's own food from a label, o = Open Food Facts (barcode)
+ */
+export interface Food {
+  id: number | string;
+  name: string;
+  src: 's' | 'f' | 'r' | 'u' | 'o';
+  v: NVec;
+  portions: [string, number][];
+  brand?: string;
+}
+
+export const SRC_LABEL: Record<Food['src'], string> = { s: 'USDA', f: 'USDA', r: 'Home recipe', u: 'My food', o: 'Barcode' };
+
+interface Raw { v: number; n: string[]; f: [number, string, Food['src'], NVec, [string, number][]][] }
+
+let foods: Food[] | null = null;
+let staple: boolean[] = [];
+let hay: string[] = [];
+let byId = new Map<number | string, Food>();
+let loading: Promise<Food[]> | null = null;
+
+export const dbReady = () => foods !== null;
+
+export function loadDB(url = 'foods.json'): Promise<Food[]> {
+  if (foods) return Promise.resolve(foods);
+  if (!loading) {
+    loading = fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json() as Promise<Raw>;
+      })
+      .then((raw) => setDB(raw))
+      .catch((e) => {
+        loading = null;
+        throw e;
+      });
+  }
+  return loading;
+}
+
+export function setDB(raw: Raw): Food[] {
+  if (raw.n.join() !== NKEYS.join()) throw new Error('foods.json nutrient columns do not match this app version');
+  foods = raw.f.map(([id, name, src, v, portions]) => ({ id, name, src, v, portions }));
+  hay = foods.map((f) => ' ' + norm(f.name) + ' ');
+  staple = foods.map((f) => STAPLES.has(f.name));
+  byId = new Map(foods.map((f) => [f.id, f]));
+  return foods;
+}
+
+export const getFood = (id: number | string) => byId.get(id) ?? null;
+
+export const norm = (s: string) =>
+  s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9%]+/g, ' ').trim();
+
+/** Australian, British and Indian words mapped to the US terms USDA uses. */
+export const SYN: Record<string, string> = {
+  yoghurt: 'yogurt', dahi: 'yogurt', curd: 'yogurt', chapati: 'roti', chapathi: 'roti', chappati: 'roti', phulka: 'roti',
+  dahl: 'dal', dhal: 'dal', daal: 'dal', capsicum: 'peppers', aubergine: 'eggplant', brinjal: 'eggplant',
+  baingan: 'eggplant', courgette: 'zucchini', coriander: 'cilantro', mince: 'ground', minced: 'ground', prawn: 'shrimp',
+  prawns: 'shrimp', rockmelon: 'cantaloupe', beetroot: 'beets', silverbeet: 'chard', biscuit: 'cookie', biscuits: 'cookies',
+  lollies: 'candy', crisps: 'chips', chickpea: 'chickpeas', chana: 'chickpeas', chole: 'chole', rajma: 'rajma',
+  bhindi: 'okra', ladyfinger: 'okra', palak: 'spinach', aloo: 'potato', gobi: 'cauliflower', atta: 'flour whole',
+  maida: 'flour white', besan: 'chickpea flour', jeera: 'cumin', haldi: 'turmeric', paneer: 'paneer', ghee: 'ghee',
+  wholemeal: 'whole wheat', porridge: 'oatmeal', muesli: 'granola', rocket: 'arugula', spud: 'potato', spuds: 'potatoes',
+  snowpeas: 'snow peas', tomatoe: 'tomato', tinned: 'canned', tin: 'canned', icing: 'powdered', cornflour: 'cornstarch',
+  scone: 'biscuit', mandarin: 'tangerine', kumara: 'sweet potato', pawpaw: 'papaya', 'spring onion': 'green onion',
+};
+
+/** Everyday foods that should beat mixed dishes when the search is a single word like 'rice' or 'egg'. */
+export const STAPLES = new Set([
+  "Rice, white, cooked, no added fat",
+  "Rice, brown, cooked, no added fat",
+  "Egg, whole, boiled or poached",
+  "Egg, whole, fried no added fat",
+  "Egg omelet or scrambled egg, no added fat",
+  "Egg, whole, raw",
+  "Fish, tuna, canned",
+  "Fish, salmon, canned",
+  "Fish, salmon, baked or broiled",
+  "Potato, boiled, NFS",
+  "Potato, baked, peel eaten",
+  "Chicken breast, baked, broiled, or roasted, skin not eaten, from raw",
+  "Chicken thigh, baked, broiled, or roasted, skin not eaten, from raw",
+  "Nutritional powder mix, whey based, NFS",
+  "Oats, raw",
+  "Oatmeal, regular or quick, made with water, no added fat",
+  "Milk, low fat (1%)",
+  "Milk, whole",
+  "Milk, reduced fat (2%)",
+  "Milk, fat free (skim)",
+  "Banana, raw",
+  "Apple, raw",
+  "Orange, raw",
+  "Bread, whole wheat",
+  "Bread, white",
+  "Cheese, cottage, low fat",
+  "Yogurt, Greek, nonfat milk, plain",
+  "Yogurt, whole milk, plain",
+  "Lentils, from dried, no added fat",
+  "Chickpeas, from canned, no added fat",
+  "Kidney beans, from canned, no added fat",
+  "Beef, ground",
+  "Turkey, ground",
+  "Peanut butter, smooth style, without salt",
+  "Almonds, unsalted",
+  "Peanuts, roasted, unsalted",
+  "Cashews, unsalted",
+  "Olive oil",
+  "Butter, NFS",
+  "Ghee, clarified butter",
+  "Cheese, Cheddar",
+  "Tofu, raw, firm, prepared with calcium sulfate",
+  "Pasta, cooked",
+  "Quinoa, no added fat",
+  "Avocado, raw",
+  "Broccoli, fresh, cooked, no added fat",
+  "Cauliflower, fresh, cooked, no added fat",
+  "Corn, fresh, cooked, no added fat",
+  "Green peas, frozen, cooked, no added fat",
+  "Sweet potato, baked, no added fat",
+  "Spinach, raw",
+  "Tomatoes, raw",
+  "Onions, raw",
+  "Carrots, raw",
+  "Cucumber, raw",
+  "Peppers, raw, NFS",
+  "Mushrooms, raw",
+  "Lettuce, raw",
+  "Strawberries, raw",
+  "Blueberries, raw",
+  "Grapes, raw",
+  "Mango, raw",
+  "Watermelon, raw",
+  "Bread, chappatti or roti",
+  "Dal",
+  "Coffee, brewed",
+  "Tea, hot, leaf, black",
+  "Sugar, white, granulated or lump",
+  "Honey",
+  "Cheese, paneer",
+]);
+
+const SRC_BONUS: Record<Food['src'], number> = { u: 22, o: 20, r: 6, f: 5, s: 0 };
+
+/** Matching is by word prefix, so a rough singular stem lets "eggs", "potatoes" and "berries" match too. */
+export const stem = (w: string) =>
+  w.length <= 3 ? w : /ies$/.test(w) ? w.slice(0, -3) : /(oes|ches|shes)$/.test(w) ? w.slice(0, -2) : /[^s]s$/.test(w) ? w.slice(0, -1) : w;
+
+export function tokens(q: string): string[] {
+  const t = norm(q).split(' ').filter(Boolean);
+  return t.flatMap((w) => (SYN[w] ? norm(SYN[w]).split(' ') : [w])).map(stem);
+}
+
+/** Ranked search across the database plus the user's own foods. Every token must match. */
+export function search(q: string, extra: Food[] = [], recentIds: (number | string)[] = [], limit = 40): Food[] {
+  const qt = tokens(q);
+  if (!qt.length) return [];
+  const recent = new Map(recentIds.map((id, i) => [id, 30 - i]));
+  const scored: [number, Food][] = [];
+  const scan = (f: Food, h: string, isStaple = false) => {
+    let s = 0;
+    for (const t of qt) {
+      const at = h.indexOf(' ' + t);
+      if (at >= 0) {
+        s += 10;
+        if (h.startsWith(' ' + t + ' ', at)) s += 4; // whole word
+      } else if (h.includes(t)) s += 2;
+      else return;
+    }
+    if (h.startsWith(' ' + qt[0])) s += 8;
+    s += SRC_BONUS[f.src] + (recent.get(f.id) ?? 0) * 0.5 + (isStaple ? 14 : 0);
+    s -= h.length / 18;
+    if (/ (nfs|ns as to) /.test(h)) s -= 1;
+    if (!qt.includes('with') && / with /.test(h)) s -= 4; // prefer the plain food over mixed dishes
+    if (/ plain /.test(h)) s += 2;
+    scored.push([s, f]);
+  };
+  for (const f of extra) scan(f, ' ' + norm(f.name + ' ' + (f.brand ?? '')) + ' ');
+  if (foods) for (let i = 0; i < foods.length; i++) scan(foods[i], hay[i], staple[i]);
+  scored.sort((a, b) => b[0] - a[0]);
+  const seen = new Set<string>();
+  const out: Food[] = [];
+  for (const [, f] of scored) {
+    const key = f.name.toLowerCase();
+    if (seen.has(key)) continue; // SR and FNDDS sometimes share a name
+    seen.add(key);
+    out.push(f);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** Nutrients for `grams` of a food (values are per 100 g). */
+export const forGrams = (f: Pick<Food, 'v'>, grams: number): NVec => f.v.map((x) => (x == null ? null : sig((x * grams) / 100)));
+
+export function defaultGrams(f: Food) {
+  return f.portions[0]?.[1] ?? 100;
+}
+
+// ---------- Open Food Facts (barcode lookup) ----------
+const OFF_MAP: [string, (typeof NKEYS)[number], number][] = [
+  ['proteins', 'protein', 1], ['carbohydrates', 'carbs', 1], ['fat', 'fat', 1], ['saturated-fat', 'satfat', 1],
+  ['sugars', 'sugar', 1], ['fiber', 'fibre', 1], ['sodium', 'sodium', 1000], ['potassium', 'potassium', 1000],
+  ['calcium', 'calcium', 1000], ['iron', 'iron', 1000], ['magnesium', 'magnesium', 1000], ['zinc', 'zinc', 1000],
+  ['phosphorus', 'phosphorus', 1000], ['selenium', 'selenium', 1e6], ['vitamin-a', 'vitA', 1e6], ['vitamin-c', 'vitC', 1000],
+  ['vitamin-d', 'vitD', 1e6], ['vitamin-e', 'vitE', 1000], ['vitamin-k', 'vitK', 1e6], ['vitamin-b1', 'thiamin', 1000],
+  ['vitamin-b2', 'riboflavin', 1000], ['vitamin-pp', 'niacin', 1000], ['vitamin-b6', 'vitB6', 1000],
+  ['vitamin-b9', 'folate', 1e6], ['vitamin-b12', 'vitB12', 1e6], ['cholesterol', 'cholesterol', 1000],
+];
+
+export function fromOFF(code: string, p: Record<string, any>): Food | null {
+  const n = p.nutriments ?? {};
+  const kcal = n['energy-kcal_100g'] ?? (n['energy_100g'] != null ? n['energy_100g'] / 4.184 : null);
+  if (kcal == null || n['proteins_100g'] == null) return null;
+  const v: NVec = NKEYS.map(() => null);
+  v[0] = sig(+kcal);
+  for (const [k, key, mul] of OFF_MAP) {
+    const x = n[k + '_100g'];
+    if (x != null && Number.isFinite(+x)) v[NKEYS.indexOf(key)] = sig(+x * mul);
+  }
+  if (v[NKEYS.indexOf('sodium')] == null && n['salt_100g'] != null) v[NKEYS.indexOf('sodium')] = sig(+n['salt_100g'] * 400);
+  const portions: [string, number][] = [];
+  const sq = +p.serving_quantity;
+  if (sq > 0) portions.push([`1 serving${p.serving_size ? ' (' + String(p.serving_size).slice(0, 20) + ')' : ''}`, sq]);
+  const name = String(p.product_name || p.generic_name || 'Product ' + code).slice(0, 80);
+  const brand = Array.isArray(p.brands) ? p.brands[0] : String(p.brands || '').split(',')[0];
+  return { id: 'o-' + code, name, brand: brand || undefined, src: 'o', v, portions };
+}
+
+export async function lookupBarcode(code: string): Promise<Food | null> {
+  const clean = code.replace(/\D/g, '');
+  if (clean.length < 6) return null;
+  const r = await fetch(
+    `https://world.openfoodfacts.org/api/v2/product/${clean}.json?fields=product_name,generic_name,brands,serving_size,serving_quantity,nutriments`,
+  );
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const d = await r.json();
+  if (d.status !== 1 || !d.product) return null;
+  return fromOFF(clean, d.product);
+}

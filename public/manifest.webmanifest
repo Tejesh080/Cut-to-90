@@ -1,0 +1,22 @@
+{
+  "name": "Cut to 90: food, training and weight tracker",
+  "short_name": "Cut to 90",
+  "description": "Log any food with full micronutrients, follow a strength plan with video demos, and track your weight trend. Free, private, offline.",
+  "id": "./",
+  "start_url": "./#today",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#2147b8",
+  "categories": ["health", "fitness", "food"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Today", "url": "./#today", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Train", "url": "./#train", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
