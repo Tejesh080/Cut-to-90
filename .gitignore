@@ -3,3 +3,4 @@ dist/
 data/usda/
 *.log
 .DS_Store
+data/indb/

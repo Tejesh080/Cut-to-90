@@ -232,3 +232,9 @@ video.scan{width:100%;border-radius:12px;background:#000;aspect-ratio:4/3;object
 .steps i{flex:1;height:5px;border-radius:3px;background:var(--panel2)}
 .steps i.on{background:var(--band)}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}.stack td.n{text-align:start}}
+
+/* Indian veg / egg / non-veg mark, as on food packaging */
+.diet{display:inline-block;width:13px;height:13px;border:1.5px solid currentColor;border-radius:2px;margin-right:6px;vertical-align:-1px;position:relative;flex:none}
+.diet::after{content:"";position:absolute;inset:2.5px;border-radius:50%;background:currentColor}
+.diet.dv{color:#1f8a3a}.diet.de{color:#8a5a1f}
+.diet.dn{color:#c62828}.diet.dn::after{border-radius:0;background:none;inset:auto;left:50%;top:50%;transform:translate(-50%,-55%);width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:7px solid currentColor}

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { calcTargets, microTargets, bmr, I, checkCustomTargets, kcalFloor, type Profile } from '../src/nutrients';
-import { setDB, search, forGrams, fromOFF, tokens, getFood } from '../src/foods';
+import { setDB, search, forGrams, fromOFF, tokens, getFood, defaultGrams } from '../src/foods';
 import { avg7, weeklyRate, stalled, wEntries } from '../src/trend';
 import { migrate, defaultState } from '../src/state';
 import { weeklyCost, SHOP_TEMPLATE } from '../src/data/shop';
@@ -49,26 +49,51 @@ describe('targets', () => {
 });
 
 describe('food database', () => {
-  it('loads more than 12,000 foods', () => {
-    expect(raw.f.length).toBeGreaterThan(12000);
+  it('loads more than 13,000 foods including Indian dishes', () => {
+    expect(raw.f.length).toBeGreaterThan(13000);
+    expect(raw.f.filter((f: unknown[]) => f[2] === 'i').length).toBeGreaterThan(800);
   });
   it('maps Australian and Indian words to USDA terms', () => {
-    expect(tokens('Greek yoghurt')).toEqual(['greek', 'yogurt']);
-    expect(tokens('chapati')).toEqual(['roti']);
-    expect(tokens('beef mince')).toEqual(['beef', 'ground']);
-    expect(tokens('eggs')).toEqual(['egg']);
-    expect(tokens('potatoes berries')).toEqual(['potato', 'berr']);
+    // Each query word becomes its alternatives: the word itself plus its synonyms.
+    expect(tokens('Greek yoghurt')).toEqual([['greek'], ['yoghurt', 'yogurt']]);
+    expect(tokens('chapati')).toEqual([['chapati', 'roti']]);
+    expect(tokens('beef mince')).toEqual([['beef'], ['mince', 'ground']]);
+    expect(tokens('eggs')).toEqual([['egg']]);
+    expect(tokens('potatoes berries')).toEqual([['potato'], ['berr']]);
   });
   it('ranks sensible first results', () => {
-    expect(search('roti')[0].name).toMatch(/chappatti or roti/i);
+    expect(search('roti')[0].name).toBe('Chapati/Roti');
     expect(search('dal')[0].name).toBe('Dal');
     expect(search('banana')[0].name).toMatch(/^Banana/);
     expect(search('rice')[0].name).toMatch(/^Rice, (white|brown), cooked/);
     expect(search('eggs')[0].name).toMatch(/^Egg, whole/);
     expect(search('tuna')[0].name).toBe('Fish, tuna, canned');
     expect(search('greek yoghurt')[0].name).toMatch(/^Yogurt, Greek, .*plain/);
-    expect(search('rajma')[0].src).toBe('r');
+    expect(['r', 'i']).toContain(search('rajma')[0].src);
     expect(search('chicken breast').slice(0, 5).some((f) => /chicken breast/i.test(f.name))).toBe(true);
+  });
+  it('finds Indian foods by their everyday names', () => {
+    const top = (q: string, n = 10) => search(q).slice(0, n).map((f) => f.name);
+    expect(top('dahi').some((n) => /dahi/i.test(n))).toBe(true);
+    expect(top('dahi', 15).some((n) => /^Yogurt/.test(n))).toBe(true);
+    expect(top('moong').some((n) => /mung|moong/i.test(n))).toBe(true);
+    expect(search('toor dal').length).toBeGreaterThan(0);
+    expect(search('chole').length).toBeGreaterThan(0);
+    expect(search('idli')[0].name).toBe('Idli');
+    expect(search('idli')[0].portions[0][0]).toBe('1 idli');
+  });
+  it('tags Indian dishes as veg, egg or non-veg, and Jain', () => {
+    const byName = (n: string) => search(n, [], [], 80).find((f) => f.name === n)!;
+    expect(byName('Chicken sandwich').diet).toBe('n');
+    expect(byName('Egg sandwich (Ande ka sandwich)').diet).toBe('e');
+    expect(byName('Plain dosa').diet).toBe('v');
+    expect(byName('Plain dosa').jain).toBe(true);
+    expect(byName('Potato parantha/paratha (Aloo ka parantha/paratha)').jain).toBe(false);
+  });
+  it('defaults to 100 g when a dish has no serving size', () => {
+    const noServing = raw.f.find((f: unknown[]) => f[2] === 'i' && (f[4] as unknown[]).length === 0);
+    expect(noServing).toBeTruthy();
+    expect(defaultGrams(getFood(noServing[0])!)).toBe(100);
   });
   it('puts the user\'s own foods first', () => {
     const mine = { id: 'u-1', name: 'Amul paneer', src: 'u' as const, v: raw.f[0][3], portions: [] };
