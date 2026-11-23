@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { calcTargets, microTargets, bmr, I, checkCustomTargets, kcalFloor, type Profile } from '../src/nutrients';
+import { calcTargets, microTargets, bmr, I, checkCustomTargets, kcalFloor, dietOf, type Profile } from '../src/nutrients';
 import { setDB, search, forGrams, fromOFF, tokens, getFood, defaultGrams } from '../src/foods';
 import { avg7, weeklyRate, stalled, wEntries } from '../src/trend';
-import { migrate, defaultState } from '../src/state';
+import { migrate } from '../src/state';
 import { weeklyCost, SHOP_TEMPLATE } from '../src/data/shop';
 import { PLAN } from '../src/data/plan';
-import { addDays } from '../src/util';
+import { addDays, fmt, money } from '../src/util';
 
 const raw = JSON.parse(readFileSync(new URL('../public/foods.json', import.meta.url), 'utf8'));
 setDB(raw);
@@ -39,11 +39,22 @@ describe('targets', () => {
     expect(kcalFloor('m')).toBe(1500);
     expect(kcalFloor('f')).toBe(1200);
   });
+  it('uses ICMR-NIN 2020 values for Indian adults', () => {
+    const t = (p: Pick<Profile, 'sex' | 'age'>, k: string) => microTargets(p, 2000).find((m) => m.key === k)!.v;
+    const man = { sex: 'm' as const, age: 30 }, woman = { sex: 'f' as const, age: 30 };
+    expect(t(man, 'iron')).toBe(19);
+    expect(t(man, 'zinc')).toBe(17);
+    expect(t(man, 'calcium')).toBe(1000);
+    expect(t(man, 'vitD')).toBe(15);
+    expect(t(man, 'folate')).toBe(300);
+    expect(t(man, 'vitB12')).toBe(2.2);
+    expect(t(woman, 'iron')).toBe(29);
+    expect(t(woman, 'vitC')).toBe(65);
+    expect(t(woman, 'magnesium')).toBe(370);
+    expect(t({ sex: 'f', age: 55 }, 'calcium')).toBe(1200);
+    expect(t({ sex: 'f', age: 55 }, 'phosphorus')).toBe(1200);
+  });
   it('gives sex- and age-specific micronutrient targets', () => {
-    const iron = (p: Pick<Profile, 'sex' | 'age'>) => microTargets(p, 2000).find((m) => m.key === 'iron')!.v;
-    expect(iron({ sex: 'f', age: 30 })).toBe(18);
-    expect(iron({ sex: 'f', age: 55 })).toBe(8);
-    expect(iron({ sex: 'm', age: 30 })).toBe(8);
     expect(microTargets({ sex: 'm', age: 30 }, 2000).find((m) => m.key === 'sodium')!.kind).toBe('max');
   });
 });
@@ -146,15 +157,38 @@ describe('weight trend', () => {
 });
 
 describe('state', () => {
-  it('fills in missing keys from old saves', () => {
+  it('fills in missing keys from old saves and keeps them in dollars', () => {
     const s = migrate({ weights: { '2026-11-01': 100 } });
     expect(s.weights['2026-11-01']).toBe(100);
     expect(s.prefs.gymDays).toEqual([0, 1, 3, 4]);
+    expect(s.prefs.currency).toBe('AUD');
     expect(s.shop.items.length).toBe(SHOP_TEMPLATE.length);
   });
-  it('starts the shopping list at about $96 a week', () => {
-    const total = defaultState().shop.items.reduce((a, i) => a + weeklyCost(i), 0);
+  it('keeps an existing shopping list and profile unchanged', () => {
+    const items = [{ id: 'x', name: 'Eggs', qty: '12', store: 'ALDI', product: '', pack: 5, use: 1 }];
+    const s = migrate({ profile: { ...me }, shop: { items, have: {}, trim: false, checked: '2026-11-01' } });
+    expect(s.shop.items).toEqual(items);
+    expect(s.prefs.currency).toBe('AUD');
+    expect(s.profile!.diet).toBeUndefined();
+    expect(dietOf(s.profile!)).toBe('nonveg');
+  });
+  it('starts new users in rupees with an empty shopping list', () => {
+    const s = migrate(null);
+    expect(s.prefs.currency).toBe('INR');
+    expect(s.shop.items).toEqual([]);
+  });
+  it('the Adelaide starter list is about $96 a week', () => {
+    const total = SHOP_TEMPLATE.reduce((a, i) => a + weeklyCost(i), 0);
     expect(total).toBeGreaterThan(95.5);
     expect(total).toBeLessThan(97);
+  });
+});
+
+describe('formatting', () => {
+  it('shows rupees with Indian digit grouping', () => {
+    expect(money(123456, 'INR')).toBe('₹1,23,456');
+    expect(money(45.5, 'INR')).toBe('₹45.50');
+    expect(money(9.99, 'AUD')).toBe('$9.99');
+    expect(fmt(1234567)).toBe('12,34,567');
   });
 });

@@ -1,22 +1,25 @@
 import { S, act, forms, render, save, toast, view } from '../app';
-import { esc, money, nice, num, sum, tickSvg, today, uid } from '../util';
-import { PPD, SHOP_TEMPLATE, STORES, TRIM, weeklyCost, type ShopItem } from '../data/shop';
+import { currencySymbol, esc, money, nice, num, sum, tickSvg, today, uid } from '../util';
+import { PPD, SHOP_TEMPLATE, TRIM, storesFor, weeklyCost, type ShopItem } from '../data/shop';
 
 let editing: string | null = null;
 let adding = false;
 let resetArm = false;
 
-const total = () => sum(S.shop.items, weeklyCost) - (S.shop.trim ? sum(TRIM, (t) => t[1]) : 0);
+const aud = () => S.prefs.currency === 'AUD';
+const total = () => sum(S.shop.items, weeklyCost) - (aud() && S.shop.trim ? sum(TRIM, (t) => t[1]) : 0);
 
 function editor(it: ShopItem | null) {
-  const v = it ?? { id: '', name: '', qty: '', store: 'ALDI', product: '', pack: 0, use: 1 };
+  const STORES = storesFor(S.prefs.currency);
+  const v = it ?? { id: '', name: '', qty: '', store: STORES[0], product: '', pack: 0, use: 1 };
   const mixed = it != null && it.pack == null;
+  const cs = currencySymbol();
   return `<form class="edit" data-form="shopitem" data-k="${esc(v.id)}">
   <label>Item<input name="name" required maxlength="60" value="${esc(v.name)}"></label>
   <label>Store<select name="store">${STORES.map((s) => `<option ${s === v.store ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
   <label>Product or pack<input name="product" maxlength="80" value="${esc(v.product)}"></label>
   <label>Weekly amount<input name="qty" maxlength="40" value="${esc(v.qty)}" placeholder="e.g. 500 g"></label>
-  ${mixed ? `<label>Weekly cost ($)<input name="weekly" type="number" inputmode="decimal" step="any" min="0" value="${(v.weekly ?? 0).toFixed(2)}"></label>` : `<label>Pack price ($)<input name="pack" type="number" inputmode="decimal" step="any" min="0" value="${(v.pack ?? 0).toFixed(2)}" required></label>
+  ${mixed ? `<label>Weekly cost (${cs})<input name="weekly" type="number" inputmode="decimal" step="any" min="0" value="${(v.weekly ?? 0).toFixed(2)}"></label>` : `<label>Pack price (${cs})<input name="pack" type="number" inputmode="decimal" step="any" min="0" value="${(v.pack ?? 0).toFixed(2)}" required></label>
   <label>Packs per week<input name="use" type="number" inputmode="decimal" step="any" min="0" value="${v.use}" required></label>`}
   <div class="row" style="align-self:end"><button class="btn blue">Save</button>${it ? `<button type="button" class="ghost danger" data-act="sdel" data-k="${esc(it.id)}">Delete</button>` : `<button type="button" class="ghost" data-act="sadd">Cancel</button>`}</div></form>`;
 }
@@ -32,7 +35,8 @@ function row(it: ShopItem) {
 function vShop() {
   const items = S.shop.items,
     haveN = items.filter((i) => S.shop.have[i.id]).length;
-  const stores = [...STORES, ...new Set(items.map((i) => i.store).filter((s) => !(STORES as readonly string[]).includes(s)))];
+  const STORES = storesFor(S.prefs.currency);
+  const stores = [...STORES, ...new Set(items.map((i) => i.store).filter((s) => !STORES.includes(s)))];
   const groups = stores
     .map((s) => {
       const its = items.filter((i) => i.store === s);
@@ -41,15 +45,15 @@ function vShop() {
     })
     .join('');
   return `<section class="wrap"><div class="row sb" style="align-items:flex-end;margin-top:4px">
-  <div><small>Weekly shop, pro-rated</small><div class="money">${money(total())}</div><small>${haveN} of ${items.length} in the trolley. Template prices checked ${nice(S.shop.checked, true)}.</small></div>
-  <button class="switch" data-act="trim" aria-pressed="${S.shop.trim}"><i></i><span><b>Hardcore trim</b><br><small>Save ${money(sum(TRIM, (t) => t[1]))} a week</small></span></button></div>
-  ${S.shop.trim ? `<div class="card" style="margin-top:14px"><h3>Trim swaps</h3><ul class="list">${TRIM.map((t) => `<li><b>${t[0]}</b> (save ${money(t[1])})<br><small>${t[2]}</small></li>`).join('')}</ul></div>` : ''}
-  ${groups || '<p class="empty">Your list is empty.</p>'}
+  <div><small>Weekly shop, pro-rated</small><div class="money">${money(total())}</div><small>${haveN} of ${items.length} in the ${aud() ? 'trolley' : 'bag'}.${aud() ? ` Template prices checked ${nice(S.shop.checked, true)}.` : ''}</small></div>
+  ${aud() ? `<button class="switch" data-act="trim" aria-pressed="${S.shop.trim}"><i></i><span><b>Hardcore trim</b><br><small>Save ${money(sum(TRIM, (t) => t[1]))} a week</small></span></button>` : ''}</div>
+  ${aud() && S.shop.trim ? `<div class="card" style="margin-top:14px"><h3>Trim swaps</h3><ul class="list">${TRIM.map((t) => `<li><b>${t[0]}</b> (save ${money(t[1])})<br><small>${t[2]}</small></li>`).join('')}</ul></div>` : ''}
+  ${groups || `<div class="card" style="margin-top:14px"><h3>Your weekly groceries</h3><p class="note">Add what you buy each week with its price in ${aud() ? 'dollars' : 'rupees'}, and how many packs you use. The app adds up your weekly cost and lets you tick things off in the shop.</p></div>`}
   ${adding ? editor(null) : ''}
-  <div class="row" style="margin-top:14px"><button class="btn blue" data-act="sadd">${adding ? 'Close' : 'Add item'}</button><button class="ghost" data-act="sclear">New week: clear ticks</button><button class="ghost" data-act="sreset">${resetArm ? 'Tap again to reset' : 'Reset to starter list'}</button></div>
-  <p class="note" style="margin-top:10px">Prices change weekly and by store. Tap any price to update it; the weekly total recalculates. The starter list is for Adelaide stores.</p>
-  <div class="card" style="margin-top:16px"><h3>Best protein per dollar</h3><div class="scroll"><table class="stack"><thead><tr><th>Protein source</th><th class="n">g per $1</th><th class="n">$ per 30 g</th><th class="n">% kcal protein</th><th>Why</th></tr></thead><tbody>
-  ${PPD.map((r) => `<tr><td><b>${r[0]}</b></td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td>${r[4]}</td></tr>`).join('')}</tbody></table></div><p class="note">Based on the starter list prices in November 2026.</p></div></section>`;
+  <div class="row" style="margin-top:14px"><button class="btn blue" data-act="sadd">${adding ? 'Close' : 'Add item'}</button><button class="ghost" data-act="sclear">New week: clear ticks</button>${aud() ? `<button class="ghost" data-act="sreset">${resetArm ? 'Tap again to reset' : 'Reset to starter list'}</button>` : ''}</div>
+  <p class="note" style="margin-top:10px">Prices change weekly and by store. Tap any price to update it; the weekly total recalculates.${aud() ? ' The starter list is for Adelaide stores.' : ''}</p>
+  ${aud() ? `<div class="card" style="margin-top:16px"><h3>Best protein per dollar</h3><div class="scroll"><table class="stack"><thead><tr><th>Protein source</th><th class="n">g per $1</th><th class="n">$ per 30 g</th><th class="n">% kcal protein</th><th>Why</th></tr></thead><tbody>
+  ${PPD.map((r) => `<tr><td><b>${r[0]}</b></td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td>${r[4]}</td></tr>`).join('')}</tbody></table></div><p class="note">Based on the starter list prices in November 2026.</p></div>` : ''}</section>`;
 }
 view('shop', vShop);
 

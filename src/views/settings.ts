@@ -1,19 +1,24 @@
 import { S, act, flushSave, forms, go, render, save, setState, toast, view } from '../app';
-import { ACTIVITY, PACES, calcTargets, checkCustomTargets, kcalFloor, type Profile, type Sex } from '../nutrients';
+import { ACTIVITY, DIETS, PACES, calcTargets, checkCustomTargets, kcalFloor, type Diet, type Profile, type Sex } from '../nutrients';
 import { defaultState, isValidBackup, migrate } from '../state';
 import { haptic, setHaptics } from '../native';
-import { $, DAYS, esc, fmt, num, today } from '../util';
+import { $, DAYS, esc, fmt, num, setCurrency, today } from '../util';
 
 declare const __APP_VERSION__: string;
 const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
 
 let sexPick: Sex = 'm';
+let dietPick: Diet | null = null;
 let wipeArm = false;
 
 function profileFields(p: Partial<Profile>) {
   sexPick = p.sex ?? sexPick;
+  dietPick = p.diet ?? dietPick;
   return `<div class="full"><small>Sex (for energy and nutrient targets)</small><div class="seg" role="group" style="margin-top:4px">${(['m', 'f'] as Sex[])
     .map((s) => `<button type="button" data-act="psex" data-k="${s}" aria-pressed="${s === sexPick}">${s === 'm' ? 'Male' : 'Female'}</button>`)
+    .join('')}</div></div>
+  <div class="full"><small>What do you eat? (for meal suggestions)</small><div class="seg" role="group" style="margin-top:4px">${DIETS
+    .map((d) => `<button type="button" data-act="pdiet" data-k="${d.v}" aria-pressed="${d.v === dietPick}">${d.label}</button>`)
     .join('')}</div></div>
   <label>Age<input name="age" type="number" inputmode="numeric" min="18" max="100" required value="${p.age ?? ''}" placeholder="30"></label>
   <label>Height (cm)<input name="height" type="number" inputmode="decimal" step="any" min="120" max="230" required value="${p.heightCm ?? ''}" placeholder="175"></label>
@@ -34,7 +39,8 @@ function readProfile(f: HTMLFormElement): Profile | string {
   if (s == null || g == null || s < 35 || g < 35) return 'Enter your current and goal weight in kg';
   if (g >= s) return 'Set a goal weight below your current weight';
   if (g / (h / 100) ** 2 < 18.5) return 'That goal is below a healthy weight for your height. Please choose a higher goal.';
-  return { sex: sexPick, age, heightCm: h, startKg: s, goalKg: g, activity: num(d.get('activity')) ?? 1.55, pace: num(d.get('pace')) ?? 0.5 };
+  if (!dietPick) return 'Choose what you eat: veg, veg + egg, non-veg or Jain';
+  return { sex: sexPick, age, heightCm: h, startKg: s, goalKg: g, activity: num(d.get('activity')) ?? 1.55, pace: num(d.get('pace')) ?? 0.5, diet: dietPick };
 }
 
 function targetPreview(p: Profile | string) {
@@ -81,6 +87,7 @@ function vSettings() {
   <button class="btn blue full">Save targets</button>${T.custom ? '<p class="note full">Using your custom targets.</p>' : ''}</form>
   <div class="card" style="margin-top:16px"><h3>Plan and training</h3>
   <button class="switch" data-act="plantoggle" aria-pressed="${S.prefs.plan}"><i></i><span><b>Meal plan suggestions on Today</b></span></button>
+  <label style="margin-top:10px">Shopping list currency<select id="currency"><option value="INR" ${S.prefs.currency === 'INR' ? 'selected' : ''}>Indian rupees (₹)</option><option value="AUD" ${S.prefs.currency === 'AUD' ? 'selected' : ''}>Australian dollars ($)</option></select></label>
   <button class="switch" data-act="haptoggle" aria-pressed="${S.prefs.haptics !== false}"><i></i><span><b>Vibration feedback</b><br><small>A small buzz when you log food, tick a set or hit your protein</small></span></button>
   <p class="note" style="margin:12px 0 4px">Gym days</p>${dayChips(S.prefs.gymDays)}</div>
   <div class="card" style="margin-top:16px"><h3>Your data</h3>
@@ -88,7 +95,7 @@ function vSettings() {
   <div class="row"><button class="ghost" data-act="export">Download backup</button><label class="ghost" style="cursor:pointer;flex-direction:row;color:var(--ink);font-size:16px">Restore backup<input id="importf" type="file" accept="application/json,.json" hidden></label></div>
   <div class="row" style="margin-top:10px"><button class="ghost danger" data-act="wipe">${wipeArm ? 'Tap again to delete everything' : 'Delete all my data'}</button></div></div>
   <div class="card" style="margin-top:16px"><h3>About</h3>
-  <p>Cut to 90 ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: Australian and New Zealand Nutrient Reference Values.</p>
+  <p>Cut to 90 ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020.</p>
   <p class="note">General fitness and wellness information only. Not a medical device and not medical advice. <a href="privacy.html">Privacy policy</a></p></div></section>`;
 }
 view('settings', vSettings);
@@ -103,6 +110,19 @@ document.addEventListener('input', (e) => {
 });
 
 act({
+  pdiet(k, el) {
+    dietPick = k as Diet;
+    el.parentElement!.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
+    // The current meal plan includes meat and fish. Until the Indian veg, egg and Jain plans arrive, don't
+    // suggest it to people who don't eat meat during onboarding.
+    if (!S.profile) {
+      wPlan = k === 'nonveg';
+      document.querySelector('[data-act=wplan]')?.setAttribute('aria-pressed', String(wPlan));
+    }
+    const f = el.closest('form');
+    const t = $('#tprev');
+    if (f && t) t.innerHTML = targetPreview(readProfile(f));
+  },
   psex(k, el) {
     sexPick = k as Sex;
     el.parentElement!.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
@@ -164,11 +184,19 @@ act({
 
 document.addEventListener('change', async (e) => {
   const t = e.target as HTMLInputElement;
+  if (t.id === 'currency') {
+    S.prefs.currency = t.value === 'AUD' ? 'AUD' : 'INR';
+    setCurrency(S.prefs.currency);
+    save();
+    toast(S.prefs.currency === 'INR' ? 'Prices now in rupees' : 'Prices now in dollars');
+    return;
+  }
   if (t.id !== 'importf' || !t.files?.[0]) return;
   try {
     const d = JSON.parse(await t.files[0].text());
     if (!isValidBackup(d)) throw new Error('bad');
     setState(migrate(d));
+    setCurrency(S.prefs.currency);
     await flushSave();
     toast('Backup restored');
     go('today');

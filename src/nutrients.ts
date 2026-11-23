@@ -33,6 +33,13 @@ export const val = (v: NVec, k: NKey) => v[I[k]] ?? 0;
 export const omega3mg = (v: NVec) => (val(v, 'epa') + val(v, 'dha')) * 1000;
 
 export type Sex = 'm' | 'f';
+export type Diet = 'veg' | 'egg' | 'nonveg' | 'jain';
+export const DIETS: { v: Diet; label: string }[] = [
+  { v: 'veg', label: 'Veg' },
+  { v: 'egg', label: 'Veg + egg' },
+  { v: 'nonveg', label: 'Non-veg' },
+  { v: 'jain', label: 'Jain' },
+];
 export interface Profile {
   sex: Sex;
   age: number;
@@ -41,7 +48,10 @@ export interface Profile {
   goalKg: number;
   activity: number; // multiplier
   pace: number; // kg per week
+  diet?: Diet; // missing in saves from before version 3
 }
+/** The user's diet, treating saves from before the diet question as non-veg (no filtering). */
+export const dietOf = (p: Pick<Profile, 'diet'>): Diet => p.diet ?? 'nonveg';
 
 export const ACTIVITY = [
   { v: 1.2, label: 'Mostly sitting', hint: 'Desk job, little exercise' },
@@ -97,33 +107,36 @@ export function calcTargets(p: Profile, kg = p.startKg): Targets & { bmr: number
 export interface MicroTarget { key: NKey | 'omega3'; v: number; kind: 'min' | 'max' | 'info' }
 
 /**
- * Australian and New Zealand Nutrient Reference Values (NHMRC): RDI where set, otherwise AI.
- * Sodium uses the suggested dietary target as a ceiling; saturated fat is capped at 10% of energy.
+ * Daily targets for Indian adults from ICMR-NIN 2020 (Nutrient Requirements for Indians, RDA and EAR).
+ * ICMR-NIN gives no figure in its summary for fibre, potassium, selenium, vitamins E and K or omega-3, so those
+ * keep general adult values (NHMRC adequate intakes). Phosphorus is set equal to calcium, as ICMR-NIN advises.
+ * Calcium rises to 1200 mg for women from 50 (ICMR-NIN's post-menopausal figure). Sodium follows the
+ * ICMR-NIN and WHO advice of under 5 g salt a day; saturated fat is capped at 10% of energy.
  */
 export function microTargets(p: Pick<Profile, 'sex' | 'age'>, kcal: number): MicroTarget[] {
   const m = p.sex === 'm';
   const a = p.age;
-  const old = a >= 51;
+  const calcium = !m && a >= 50 ? 1200 : 1000;
   const t: [NKey | 'omega3', number, MicroTarget['kind']][] = [
     ['fibre', m ? 30 : 25, 'min'],
     ['potassium', m ? 3800 : 2800, 'min'],
-    ['calcium', (m && a > 70) || (!m && old) ? 1300 : 1000, 'min'],
-    ['iron', !m && !old ? 18 : 8, 'min'],
-    ['magnesium', m ? (a < 31 ? 400 : 420) : a < 31 ? 310 : 320, 'min'],
-    ['zinc', m ? 14 : 8, 'min'],
-    ['phosphorus', 1000, 'min'],
+    ['calcium', calcium, 'min'],
+    ['iron', m ? 19 : 29, 'min'],
+    ['magnesium', m ? 440 : 370, 'min'],
+    ['zinc', m ? 17 : 13, 'min'],
+    ['phosphorus', calcium, 'min'],
     ['selenium', m ? 70 : 60, 'min'],
-    ['vitA', m ? 900 : 700, 'min'],
-    ['vitC', 45, 'min'],
-    ['vitD', a > 70 ? 15 : old ? 10 : 5, 'min'],
+    ['vitA', m ? 1000 : 840, 'min'],
+    ['vitC', m ? 80 : 65, 'min'],
+    ['vitD', 15, 'min'],
     ['vitE', m ? 10 : 7, 'min'],
     ['vitK', m ? 70 : 60, 'min'],
-    ['thiamin', m ? 1.2 : 1.1, 'min'],
-    ['riboflavin', m ? (a > 70 ? 1.6 : 1.3) : a > 70 ? 1.3 : 1.1, 'min'],
-    ['niacin', m ? 16 : 14, 'min'],
-    ['vitB6', old ? (m ? 1.7 : 1.5) : 1.3, 'min'],
-    ['folate', 400, 'min'],
-    ['vitB12', 2.4, 'min'],
+    ['thiamin', m ? 1.8 : 1.7, 'min'],
+    ['riboflavin', m ? 2.5 : 2.4, 'min'],
+    ['niacin', m ? 18 : 14, 'min'],
+    ['vitB6', m ? 2.4 : 1.9, 'min'],
+    ['folate', m ? 300 : 220, 'min'],
+    ['vitB12', 2.2, 'min'],
     ['omega3', m ? 160 : 90, 'min'],
     ['sodium', 2000, 'max'],
     ['satfat', Math.round((kcal * 0.1) / 9), 'max'],
@@ -139,7 +152,7 @@ export function microAmount(v: NVec, key: NKey | 'omega3') {
 
 export function fmtAmount(x: number, unit: string) {
   if (x === 0) return '0';
-  if (unit === 'kcal' || (unit === 'mg' && x >= 100)) return Math.round(x).toLocaleString('en-AU');
+  if (unit === 'kcal' || (unit === 'mg' && x >= 100)) return Math.round(x).toLocaleString('en-IN');
   if (x >= 100) return Math.round(x).toString();
   if (x >= 10) return x.toFixed(0);
   if (x >= 1) return x.toFixed(1);

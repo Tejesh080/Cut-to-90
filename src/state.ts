@@ -24,7 +24,7 @@ export interface State {
   v: 2;
   profile: Profile | null;
   targets: Targets;
-  prefs: { plan: boolean; gymDays: number[]; haptics: boolean };
+  prefs: { plan: boolean; gymDays: number[]; haptics: boolean; currency: 'INR' | 'AUD' };
   days: Record<string, DayLog>;
   weights: Record<string, number>;
   myFoods: Food[];
@@ -39,12 +39,12 @@ export const defaultState = (): State => ({
   v: 2,
   profile: null,
   targets: { kcal: 2200, protein: 160, carbs: 220, fat: 60, fibre: 30 },
-  prefs: { plan: true, gymDays: [0, 1, 3, 4], haptics: true },
+  prefs: { plan: true, gymDays: [0, 1, 3, 4], haptics: true, currency: 'INR' },
   days: {},
   weights: {},
   myFoods: [],
   recent: [],
-  shop: { items: SHOP_TEMPLATE.map((i) => ({ ...i })), have: {}, trim: false, checked: '2026-11-24' },
+  shop: { items: [], have: {}, trim: false, checked: '2026-11-24' },
   lifts: {},
   active: null,
   prep: {},
@@ -55,13 +55,16 @@ export function migrate(raw: unknown): State {
   const d = defaultState();
   if (!raw || typeof raw !== 'object') return d;
   const r = raw as Partial<State>;
+  // Saves from before version 3 came from the Adelaide app: keep them in dollars with the Adelaide starter list.
+  const legacy = r.prefs?.currency == null;
+  const items = Array.isArray(r.shop?.items) ? r.shop!.items : legacy ? SHOP_TEMPLATE.map((i) => ({ ...i })) : d.shop.items;
   return {
     ...d,
     ...r,
     v: 2,
     targets: { ...d.targets, ...(r.targets ?? {}) },
-    prefs: { ...d.prefs, ...(r.prefs ?? {}) },
-    shop: { ...d.shop, ...(r.shop ?? {}), items: Array.isArray(r.shop?.items) ? r.shop!.items : d.shop.items },
+    prefs: { ...d.prefs, ...(r.prefs ?? {}), currency: r.prefs?.currency ?? (legacy ? 'AUD' : 'INR') },
+    shop: { ...d.shop, ...(r.shop ?? {}), items },
     days: r.days && typeof r.days === 'object' ? r.days : {},
     weights: r.weights && typeof r.weights === 'object' ? r.weights : {},
     myFoods: Array.isArray(r.myFoods) ? r.myFoods : [],

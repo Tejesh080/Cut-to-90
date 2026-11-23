@@ -11,7 +11,7 @@ import { initNative, isNative, setHaptics } from './native';
 import { prune } from './logic';
 import { loadDB } from './foods';
 import { loadState, requestPersist } from './state';
-import { today } from './util';
+import { setCurrency, today } from './util';
 import './views/today';
 import './views/food';
 import './views/meals';
@@ -76,6 +76,7 @@ if (LIVE && /claude|anthropic/i.test(location.hostname)) {
   setState(await loadState());
   prune(today());
   setHaptics(S.prefs.haptics !== false);
+  setCurrency(S.prefs.currency);
   route();
   requestPersist();
   void initNative({

@@ -1,6 +1,6 @@
 // Offline support: the app shell and food database are cached on first visit.
 // Bump VERSION on each release so old caches are cleared.
-const VERSION = 'c90-2.0.0';
+const VERSION = 'c90-3.0.0';
 const CORE = ['./', './index.html', './foods.json', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

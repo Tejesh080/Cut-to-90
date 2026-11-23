@@ -1,7 +1,7 @@
 {
   "name": "cut-to-90",
   "private": true,
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Free, offline-first fat-loss tracker: flexible food logging with full micronutrients, a strength program with video demos, weight trends and a budget shopping list.",
   "type": "module",
   "scripts": {
@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "data": "python3 scripts/build_foods.py data/usda/sr_legacy data/usda/fndds public/foods.json && python3 scripts/build_plan.py public/foods.json src/data/plan.json"
+    "data": "python3 scripts/build_foods.py data/usda/sr_legacy data/usda/fndds public/foods.json && python3 scripts/build_indb.py data/indb public/foods.json && python3 scripts/build_plan.py public/foods.json src/data/plan.json",
+    "android": "npm run build && npx cap sync android"
   },
   "engines": {
     "node": ">=20"

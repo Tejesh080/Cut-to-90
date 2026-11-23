@@ -1,7 +1,7 @@
 import { S, act, go, render, save, toast, view } from '../app';
 import { lastSets, nextDay, sessions } from '../logic';
 import type { Session } from '../state';
-import { $, DAYS, dowOf, esc, fmt, nice, num, pad, sum, tickSvg, today, weekStart } from '../util';
+import { $, DAYS, LOCALE, dowOf, esc, fmt, nice, num, pad, sum, tickSvg, today, weekStart } from '../util';
 import { EX, ORDER, PROG, topOfRange, type Prescription } from '../data/workouts';
 import { haptic, isNative } from '../native';
 import { videoSrc } from '../video';
@@ -33,7 +33,7 @@ function vTrain() {
 
 function vSession(s: Session) {
   const p = PROG[s.day];
-  return `<section class="wrap"><small>${nice(s.date)}, started ${new Date(s.t0).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}</small><h2 style="margin:0">${p.n}: ${p.t}</h2>
+  return `<section class="wrap"><small>${nice(s.date)}, started ${new Date(s.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}</small><h2 style="margin:0">${p.n}: ${p.t}</h2>
   ${p.x.map((x) => exCard(s, x)).join('')}
   <div class="ex"><div class="exh"><h3>Finisher: incline walk</h3><span class="tgt">10 to 15 min</span></div><p class="note">Treadmill at 10 to 12% incline, about 5 km/h. Easy enough to talk.</p></div>
   <div class="row" style="margin:18px 0"><button class="btn" data-act="finish">Finish workout</button><button class="ghost" data-act="discard">${discardArm ? 'Tap again to discard' : 'Discard'}</button></div></section>`;
