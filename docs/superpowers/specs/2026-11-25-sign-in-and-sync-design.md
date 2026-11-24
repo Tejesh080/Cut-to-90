@@ -1,6 +1,6 @@
 # Google sign-in and cloud sync: design
 
-Status: draft for review, 25 November 2026. Nothing has been created in Supabase or Google Cloud yet.
+Status: approved and partly built, 25 November 2026. Built: the database (`supabase/migrations/20261125000000_sync.sql`, PR #10) and the phone-side sync engine (`src/sync/`, PR #11). Not built yet: the Supabase connection in the app, Google sign-in, Settings. Sections 6 to 8 describe what was built.
 Implements phase 2 of `2026-11-24-india-launch-design.md`. AI logging and the paid tier are out of scope (moved to after the first launch on 25 November 2026).
 
 ## 1. Why
@@ -29,7 +29,7 @@ Anti-goals (would be a failure even if it works)
 
 | # | Decision | Options | Recommendation |
 |---|---|---|---|
-| D1 | Where the Supabase project lives | A: new project in the existing Pro organization. B: new free organization. C: new Pro organization. See section 4. | **B now, upgrade it to Pro before public launch.** Keeps Cut to 90 separate from the unrelated product in the existing organization. |
+| D1 | Where the Supabase project lives | A: new project in the existing Pro organization. B: new free organization. C: new Pro organization. See section 4. | **Decided 25 November 2026: B**, a free organization, upgraded to Pro in place when the free limits are reached or before public launch. Keeps Cut to 90 separate from the unrelated product in the existing organization. |
 | D2 | What sign-out does on a phone | Keep the data on the phone, or remove it | **Ask every time**, defaulting to keep. Shared family phones are common. |
 | D3 | First sign-in when both the phone and the account already have data | Merge, or replace the phone's data with the account's | **Merge by default**, with replace as a second choice. |
 | D4 | Which data syncs | Everything, or skip some | Everything except the in-progress workout timer and the recent-foods list, which stay per phone. |
@@ -69,42 +69,48 @@ Phone or browser                                   Supabase (Mumbai)
 - Web: Supabase's normal Google OAuth redirect.
 - Google Cloud setup: one Web OAuth client (used by Supabase) and one Android OAuth client registered with the SHA-1 fingerprints of the upload key and of Google Play's app signing key. So the final app id and upload key must exist first.
 
-## 6. Data model
+## 6. Data model (as built)
 
-Every table has `user_id uuid not null default auth.uid() references auth.users on delete cascade`, plus:
-- `rev bigint not null`: set by a trigger from a single sequence on every insert or update. The server orders all changes; phone clocks are never used for ordering.
-- `updated_at timestamptz not null default now()` (for people reading the data, not for sync).
-- `deleted_at timestamptz`: a tombstone instead of a hard delete, so other phones learn about deletions.
+One table, `public.sync_records`, holds every synced record for every user as JSON, keyed by `(user_id, kind, id)`. This replaced the first draft's table per data type: there is one security rule and one push and pull path to get right, and changes to the app's saved data need no database migration.
 
-| Table | Key | Holds | From `State` |
-|---|---|---|---|
-| `profiles` | `user_id` | `profile`, `targets`, `prefs` (jsonb) | `profile`, `targets`, `prefs` |
-| `food_entries` | `(user_id, id)` | `day date`, `slot`, `name`, `fid`, `g`, `v jsonb` (29 values, nulls kept), `x jsonb`, `plan`, `t` | `days[d].e[]` |
-| `day_meta` | `(user_id, day)` | `steps`, `hide jsonb` | `days[d].steps`, `days[d].hide` |
-| `weights` | `(user_id, day)` | `kg` | `weights` |
-| `workout_sessions` | `(user_id, id)` | `program_day`, `date`, `sets jsonb`, `t0`, `t1`, `done` | `lifts` (finished sessions only) |
-| `custom_foods` | `(user_id, id)` | `food jsonb` | `myFoods` |
-| `shop` | `user_id` | `items jsonb`, `have jsonb`, `trim`, `checked` | `shop` |
-| `prep_done` | `(user_id, week)` | `done jsonb` | `prep` |
-| `entitlements` | `user_id` | for the later paid tier; written only by the server | (none yet) |
+| Column | Meaning |
+|---|---|
+| `user_id` | The owner; `references auth.users on delete cascade`, so deleting the user deletes their data. |
+| `kind`, `id` | Which record. Kinds and ids below. |
+| `data jsonb` | The record; `null` once deleted. At most 64 kB. |
+| `rev bigint` | Set by a trigger from one sequence on every write. The server orders all changes; phone clocks are never used. |
+| `updated_at` | For people reading the data, not used by sync. |
+| `deleted_at` | Tombstone, so other phones learn about deletions. |
 
-Kept on the phone only: `recent` (recent foods), `active` (the workout in progress).
+| Kind | Id | Data (from `State`) |
+|---|---|---|
+| `profile` | `profile`, `targets`, `prefs` | `{ value }` for each, so the three merge separately |
+| `entry` | the entry's id | the food entry plus its `day` |
+| `day` | the date | `steps`, `hide` |
+| `weight` | the date | `kg` |
+| `session` | the session id | a finished workout (unfinished ones stay on the phone) |
+| `food` | the food id | one of the user's own foods |
+| `shop` | `shop` | the shopping list |
+| `prep` | the week | that week's prep ticks |
 
-New record ids switch to `crypto.randomUUID()`. Existing ids (time plus 5 random characters) are kept as they are; they are unique per user in practice and the key includes `user_id`.
+Kept on the phone only: `recent` (recent foods) and `active` (the workout in progress). The mapping lives in `src/sync/records.ts`.
 
-## 7. Row level security
+Existing record ids (time plus 5 random characters) are kept; the key includes `user_id`, so they only need to be unique per user. The later paid tier will add an `entitlements` table written only by the server.
 
-- RLS on for every table.
-- User tables: one policy for all operations: `using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()))`.
-- `entitlements`: users may only select their own row. Writes happen in Edge Functions with the service role key, which lives only in Supabase.
-- `sync_push` and `sync_pull` are `security invoker` functions, so RLS applies inside them too.
-- Tests: a second test user must get zero rows and fail every write against the first user's data (run against a local Supabase stack in CI).
+## 7. Row level security (as built)
+
+- RLS is on. Signed-in users can select only their own rows (`user_id = (select auth.uid())`).
+- Nobody writes to the table directly. `sync_push` is a `security definer` function that always writes the caller's own `auth.uid()`, refuses signed-out callers, and takes a per-user lock. This is stricter than the first draft, where clients wrote under RLS.
+- `sync_pull` is `security invoker`, so RLS applies inside it too.
+- `delete_my_account()` is a `security definer` function that deletes the caller from `auth.users`; their records go by cascade. It replaces the Edge Function planned in the first draft.
+- Signed-out (`anon`) requests can neither call the functions nor read the table.
+- Tests (`tests/db.test.ts`) run the real migration in PGlite, an in-process Postgres, with stand-ins for Supabase's roles and `auth.uid()`, on every pull request.
 
 ## 8. Sync protocol
 
-**Outbox.** Every local change also writes an operation to the `outbox` store in IndexedDB in the same transaction as the state save: `{ op_id, table, key, kind: 'upsert' | 'delete', payload }`. Repeated edits to the same record collapse into one operation.
+**Finding changes.** No screen code reports changes. Before each sync the engine splits the save into records and compares each with a small hash of what was last synced; new, changed and removed records become operations in an outbox, at most one per record. The outbox, the hashes and the cursor are saved with the app's data (`SyncMeta` in `src/sync/engine.ts`).
 
-**Push.** `sync_push(ops)` upserts by primary key in one transaction and returns the new `rev` for each record. Sending the same batch twice gives the same result, so a retry after a dropped connection can never create duplicates. Operations leave the outbox only after the server's reply arrives.
+**Push.** `sync_push(ops)` saves up to 500 operations in one transaction, one batch at a time per user, and returns each record's final state. Sending the same batch twice gives the same result, so a retry after a dropped connection can never create duplicates. Operations leave the outbox only after the server's reply arrives; a change made while a push is in flight stays queued.
 
 **Pull.** `sync_pull(after_rev, limit 500)` returns every row, tombstones included, with `rev > after_rev`, in `rev` order, with the next cursor. The phone stores the cursor only after the batch is applied and saved.
 
@@ -114,7 +120,8 @@ New record ids switch to `crypto.randomUUID()`. Existing ids (time plus 5 random
 - Two phones edit the same record: the edit the server receives last wins. Records are small (one food entry, one day's weight), so this rarely loses anything meaningful.
 - A pulled change for a record that still has a pending local operation is skipped; the local operation is pushed next and wins.
 - Delete versus edit: the delete wins, and the edit is dropped. A deleted entry never comes back by surprise.
-- `profiles`: merged field by field (profile, targets, prefs), last received wins per field.
+- Profile, targets and prefs are separate records, so they merge separately; last received wins for each.
+- A new phone downloads the account's records before uploading anything, so its empty defaults never overwrite real data.
 
 ## 9. First sign-in and migration
 
@@ -129,7 +136,7 @@ New record ids switch to `crypto.randomUUID()`. Existing ids (time plus 5 random
 
 - **Sign-out:** push any pending changes first (warn if offline), then ask whether to keep the data on this phone (default) or remove it.
 - **Reinstall or new phone:** sign in, and the account's data comes back through a normal pull.
-- **Delete account in the app:** confirm twice, then call the `delete-account` Edge Function, which checks the user's token and deletes the auth user; `on delete cascade` removes every row. Then ask whether to also clear this phone.
+- **Delete account in the app:** confirm twice, then call `delete_my_account()`, which deletes the signed-in user; `on delete cascade` removes every row. Then ask whether to also clear this phone.
 - **Delete account on the web:** a page on the website where the user signs in with Google and deletes their account the same way. Google Play needs this link in the listing.
 - Backups: Supabase keeps daily backups for 7 days on Pro, so a deleted account is fully gone after at most 7 days. The privacy policy must say so.
 
@@ -161,8 +168,8 @@ Manual, on two real phones (one low-end), before the closed test
 
 ## 13. Build order (each step its own pull request)
 
-1. Supabase project (after D1), tables, RLS, `sync_push` and `sync_pull`, RLS tests. Migrations in `supabase/migrations/`.
-2. Sync engine with the outbox, behind a hidden setting, with unit tests.
+1. Done (#10): tables, RLS, `sync_push`, `sync_pull`, `delete_my_account`, tests. Migrations in `supabase/migrations/`. Waiting: the Supabase project itself (free organization, Mumbai).
+2. Done (#11): the sync engine and its tests, not yet wired into the app.
 3. Google sign-in (Android and web) and the first-sign-in flow.
 4. Sign-out, account deletion (Edge Function and web page), Settings status line.
 5. Privacy policy and Data safety updates, then the two-phone test run above.
