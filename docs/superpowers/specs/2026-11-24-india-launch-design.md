@@ -2,6 +2,8 @@
 
 Approved by Shivam on 24 November 2026 (chat). Supersedes the Bubblewrap/TWA plan in `docs/PLAY_STORE.md`.
 
+**Change on 25 November 2026 (Shivam's decision):** AI logging and the ₹30 a month paid tier move to after the first launch. Version 1 is free and offline-first, with optional Google sign-in and sync. Australia stays a future market. Release steps are in `docs/RELEASE_CHECKLIST.md`.
+
 ## Intent
 
 Ship the existing app as a free Android app on the Indian Google Play Store, with an optional ₹30 a month paid tier. Users in India should be able to log ordinary Indian home food quickly and accurately, see protein and micronutrients against Indian targets, follow workouts, and keep their data across phones.
@@ -12,9 +14,9 @@ Ship the existing app as a free Android app on the Indian Google Play Store, wit
 - Indian foods and dishes searchable by their everyday names, with Indian portions (roti, katori, glass).
 - Diet type (veg, egg, non-veg, Jain) shapes suggestions.
 - Google sign-in with cloud backup and sync (Supabase, Mumbai region).
-- AI logging from text and meal photos (DeepSeek via a Supabase Edge Function), paid tier only, with a daily cap.
+- AI logging from text and meal photos (DeepSeek via a Supabase Edge Function), paid tier only, with a daily cap. (Moved to after the first launch.)
 - Haptics, animations, icon, splash and store assets.
-- ₹30 a month subscription through Google Play Billing.
+- ₹30 a month subscription through Google Play Billing. (Moved to after the first launch.)
 
 ## Non-goals for version 1
 
@@ -46,9 +48,9 @@ iPhone, Australia, phone-number sign-in, Health Connect, Indian languages, live 
 1. Week 1: Android foundation (Capacitor, CI-built APK, audit fixes, video fix).
 2. Week 2: India (INDB foods and recipes, portions, synonyms, ICMR-NIN targets, rupees, diet type, Indian meal plans).
 3. Week 3: Accounts and sync (Google sign-in, Supabase tables with row-level security, deletion).
-4. Week 4: AI logging (Edge Function, quota, confirm screen).
+4. Week 4: AI logging (Edge Function, quota, confirm screen). Moved to after the first launch.
 5. Week 5: Feel (haptics, motion, icon, splash, illustrations, low-end performance).
-6. Week 6: Paid tier and store prep (Play Billing, listing, policy, declarations).
+6. Week 6: Store prep (listing, policy, declarations). The paid tier and Play Billing moved to after the first launch.
 7. Weeks 7 to 8: Closed test with 12 testers, Sentry.
 8. Launch: production access, staged rollout in India.
 

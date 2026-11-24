@@ -1,0 +1,110 @@
+# Google Play release checklist (India, first release)
+
+Last checked against Google Play's help pages on 25 November 2026. Rules change; re-check anything marked with a date before relying on it.
+
+Who does what: **Owner** = Shivam (accounts, money, decisions, sending things as himself). **Claude** = code, GitHub, drafts and checks. **Factory** = feature work in pull requests.
+
+The longest wait is the closed test: 12 testers opted in for 14 days in a row, then Google's review. So the plan is to get a Play-signed build into a closed test as early as possible, and keep improving the app while that clock runs.
+
+## 1. Decisions (Owner)
+
+- [ ] Public app name. "Cut to 90" can stay the project name; the store name should suit people with any goal weight.
+- [ ] Final application id (for example `in.<yourname>.<appname>`). It can never change after the first upload. Today's `com.cutto90.app` is a placeholder.
+- [ ] Play Console account type: **personal** (needs the 12 tester, 14 day closed test) or **organisation** (needs a D-U-N-S number; no tester rule).
+- [ ] Support email address shown on the store listing.
+- [ ] Hosting plan for the privacy policy and video relay page. Vercel's free Hobby plan is for non-commercial use only; fine while the app is free, but move to Vercel Pro or another host before charging.
+
+## 2. Accounts (Owner)
+
+- [ ] Create the Google Play developer account (US$25 once) and finish identity verification.
+- [ ] Register the app's package name in Play Console. Google now requires Play apps to be registered there under Android developer verification (announced June 2026).
+- [ ] Payments profile, only needed later for the paid tier.
+
+## 3. Build and signing
+
+- [x] Targets Android 16 (API level 36). Required for new apps from 31 August 2026. (`android/variables.gradle`)
+- [ ] Change the application id once decided: `capacitor.config.ts` (`appId`), `android/app/build.gradle` (`namespace`, `applicationId`) and move `android/app/src/main/java/com/cutto90/app/MainActivity.java` to the new package path. (Claude)
+- [ ] Create the upload key on your own PC and add the four GitHub secrets, following `docs/ANDROID.md`. (Owner)
+- [ ] Confirm the next push to `main` produces the signed `cut-to-90-release-aab` artifact. (Claude)
+- [ ] Use Play App Signing (the default for new apps).
+- [ ] Raise `versionCode` by one for every upload; keep `versionName` in step with `package.json`. (Claude)
+- [ ] After the first upload, check Play Console's app bundle explorer and pre-launch report for warnings (for example 16 KB memory page support). (Owner shares, Claude fixes)
+- [ ] Confirm the release build has WebView debugging off (Capacitor turns it off for non-debug builds) and no test data. (Claude)
+
+## 4. Store listing (Claude drafts, Owner submits)
+
+- [ ] App name (up to 30 characters), short description (up to 80), full description (up to 4,000). No medical claims.
+- [ ] App icon 512 x 512 (exists: `public/icons/icon-512.png`).
+- [ ] Feature graphic 1024 x 500.
+- [ ] At least 2 phone screenshots of the current app (the ones in `docs/screenshots/` are from an older version).
+- [ ] Category: Health and Fitness. Countries: India only. Price: free.
+- [ ] Privacy policy URL (today: `https://cut-to-90.vercel.app/privacy.html`).
+
+## 5. App content declarations (Claude drafts the answers, Owner submits)
+
+- [ ] **Privacy policy** in the listing and inside the app (in the app already, under Settings).
+- [ ] **Data safety form**. Today the developer collects no personal data: everything stays on the phone; barcode numbers go to Open Food Facts and videos load from YouTube. This changes completely once sign-in ships (see `docs/superpowers/specs/2026-11-25-sign-in-and-sync-design.md`, section 11).
+- [ ] **Account deletion questions**. Today: the app has no accounts. Once sign-in ships, deletion must be possible inside the app and through a web link given in the form.
+- [ ] **Health apps declaration**. Every app must complete it. Select "Nutrition and weight management" and "Activity and fitness". No Health Connect access.
+- [ ] **Content rating** questionnaire.
+- [ ] **Target audience**: 18 and over (onboarding already blocks under-18s).
+- [ ] Ads: none. App access: no sign-in needed (until sign-in ships, then describe how a reviewer can test it).
+- [ ] Keep the "not medical advice" wording already in the app (Settings and the meal plan screen) and add a line to the full description.
+
+## 6. Real-phone tests (Owner runs, Claude fixes)
+
+Use at least two phones: your S23 and a low-end Android phone (2 to 3 GB of RAM, Android 9 to 11 if possible). Install from the Play internal or closed test track, not from a debug APK, because a debug APK and the Play build have different signatures and cannot update each other.
+
+First run
+- [ ] Fresh install, onboarding for each diet (veg, veg + egg, non-veg, Jain), and the calorie floor (a small woman's target never goes below 1,200 kcal).
+- [ ] Settings, Download backup works and the file opens.
+
+Logging
+- [ ] Search "dal", "roti", "paneer", "poha", "chai": sensible Indian results first.
+- [ ] Barcode scan of an Indian packet (camera permission prompt, then the product).
+- [ ] Quick add, then the vitamins card shows "at least" for missing data.
+- [ ] Today, "Ate this" on a plan meal; Swap; Not today.
+- [ ] Edit an entry's grams; delete an entry.
+
+Plans and training
+- [ ] Meals screen for each diet at a low (1,200) and high (2,600) kcal target: portions look like real food.
+- [ ] A technique video plays (it loads through the website's relay page).
+- [ ] Start and finish a workout; rest timer; haptics on and off.
+
+Phone behaviour
+- [ ] Back button: closes a sheet, then goes to Today, then exits.
+- [ ] Airplane mode for a whole day of logging; everything still works.
+- [ ] Kill the app and reopen; restart the phone; data is all there.
+- [ ] Largest system font size and display size: no cut-off buttons.
+- [ ] Notch and gesture bar: nothing hidden behind them (Android 15 and later draw edge to edge).
+- [ ] Low-end phone: app opens in under 3 seconds and search feels instant.
+- [ ] **Update test**: install version N from the test track, log data, then update to N+1 from the track. All data must survive. Repeat before every release.
+
+## 7. Closed test (Owner, with Claude's help)
+
+- [ ] Recruit 15 to 20 testers (Google needs at least 12 opted in for 14 days in a row; spares cover drop-outs). Family, friends, gym mates, colleagues.
+- [ ] Create a closed testing track, upload the signed bundle, add testers by email list or Google Group, share the opt-in link.
+- [ ] Ask testers to actually use the app every few days and send feedback; Google asks about your testing when you apply for production.
+- [ ] Watch Play Console's crash and ANR reports during the test.
+- [ ] After 14 full days with 12 or more opted in, apply for production access and answer the questions.
+
+## 8. Production
+
+- [ ] Staged rollout in India (for example 20%, then 50%, then 100% over a week).
+- [ ] Watch crashes, reviews and support email daily for the first two weeks.
+
+## Launch blockers as of 25 November 2026
+
+| Blocker | Status | Who |
+|---|---|---|
+| INDB permission for the 848 Indian recipes | Email drafted, not yet sent | Owner sends |
+| App name and application id | Not decided | Owner |
+| Play Console account | Not created | Owner |
+| Upload key and GitHub secrets | Not created | Owner |
+| Testers | Not recruited | Owner |
+| Sign-in and sync | Design in review; not built | Claude after the Supabase decision |
+| Privacy policy and Data safety for sign-in | Waits for sign-in | Claude drafts |
+
+## Roadmap change (25 November 2026)
+
+Decided by the owner: **AI food logging and the ₹30 a month paid tier move to after the first launch.** The first release is free, works offline, and adds optional Google sign-in with backup and sync. Australia stays a future market; the app keeps its Australian prices, Adelaide shopping list and Adelaide meal plan for that.
