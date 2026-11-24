@@ -1,11 +1,12 @@
 import { S, act, forms, go, render, save, toast, view } from '../app';
-import { dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, sessions, totals, avg7, wEntries } from '../logic';
-import { META, dietOf, fmtAmount, microAmount, microTargets, val, type NVec } from '../nutrients';
+import { dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, sessions, totals, avg7, wEntries } from '../logic';
+import { dietOf, val } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
 import { DAYN, LOCALE, addDays, clamp, esc, fmt, nice, num, plusSvg, tickSvg, today, uid, weekStart } from '../util';
 import { prepFor } from '../data/plan';
 import { PROG } from '../data/workouts';
 import { openLog, openEntry, openSwap } from './food';
+import { mbar, microCard } from './micro';
 import { logged } from '../feedback';
 
 const PC: Record<Slot, string> = { b: '#ffc82e', l: '#e0352b', s: '#ffffff', d: '#22a159' };
@@ -30,38 +31,6 @@ function barbell(eaten: Record<Slot, number>, ghost: Record<Slot, number>) {
     xr += w + 3;
   }
   return `<svg viewBox="0 0 600 170" role="img" aria-label="Barbell with one plate per meal eaten, sized by its protein"><rect x="6" y="80" width="588" height="10" rx="3" class="shaft"/><rect x="18" y="75" width="152" height="20" rx="4" class="sleeve"/><rect x="430" y="75" width="152" height="20" rx="4" class="sleeve"/><rect x="166" y="62" width="8" height="46" rx="2" class="collar"/><rect x="426" y="62" width="8" height="46" rx="2" class="collar"/>${L}${R}</svg>`;
-}
-
-const mbar = (label: string, x: number, t: number) =>
-  `<div class="mbar"><small><span>${label}</span><span>${Math.round(x)} / ${t} g</span></small><i><b style="width:${clamp((x / (t || 1)) * 100, 0, 100).toFixed(0)}%"></b></i></div>`;
-
-export function microCard(tot: NVec, open = false, title = 'Vitamins and minerals') {
-  const p = S.profile;
-  if (!p) return '';
-  const list = microTargets(p, S.targets.kcal);
-  let onTarget = 0,
-    counted = 0;
-  const rows = list
-    .map((m) => {
-      const x = microAmount(tot, m.key);
-      const meta = META[m.key];
-      if (m.kind === 'info') return `<div class="mi"><span>${meta.label}</span><small>${fmtAmount(x, meta.unit)} ${meta.unit}</small></div>`;
-      const pct = (x / m.v) * 100;
-      let cls = '';
-      if (m.kind === 'min') {
-        counted++;
-        if (pct >= 100) {
-          cls = 'ok';
-          onTarget++;
-        } else if (pct < 50) cls = 'low';
-      } else if (pct > 100) cls = 'over';
-      const label = m.kind === 'max' ? `${fmtAmount(x, meta.unit)} of max ${fmtAmount(m.v, meta.unit)} ${meta.unit}` : `${fmtAmount(x, meta.unit)} / ${fmtAmount(m.v, meta.unit)} ${meta.unit}`;
-      return `<div class="mi ${cls}"><span>${meta.label}</span><small>${label}</small><i><b style="width:${clamp(pct, 0, 100).toFixed(0)}%"></b></i></div>`;
-    })
-    .join('');
-  return `<details class="card" ${open ? 'open' : ''} style="margin-top:16px"><summary><span style="flex:1">${title}</span><small>${onTarget} of ${counted} at target</small></summary>
-  <div class="micros">${rows}</div>
-  <p class="note" style="margin-top:10px">Targets are ICMR-NIN 2020 values for Indian adults of your age and sex. Green means you've hit it, yellow means under half. Quick adds and some barcode foods carry no vitamin data.</p></details>`;
 }
 
 function slotCard(d: string, slot: Slot, i: number) {
@@ -91,6 +60,7 @@ function vToday() {
     dow = planDayFor(d),
     T = S.targets,
     tot = dayTotals(d),
+    gaps = dayGaps(d),
     L = peekDay(d);
   const p = val(tot, 'protein'),
     k = val(tot, 'kcal'),
@@ -118,10 +88,10 @@ function vToday() {
   const html = `<section class="band"><div class="wrap hero">
   <div><p class="date">${DAYN[dow]} ${nice(d)}</p><h1>${Math.round(p)} g <span>of ${T.protein} g protein</span></h1>
   <p class="kc"><b>${fmt(Math.abs(left))}</b> kcal ${left >= 0 ? 'left' : 'over'} · ${fmt(k)} of ${fmt(T.kcal)} eaten</p>
-  <div class="mbars">${mbar('Carbs', val(tot, 'carbs'), T.carbs)}${mbar('Fat', val(tot, 'fat'), T.fat)}${mbar('Fibre', val(tot, 'fibre'), T.fibre)}</div></div>
+  <div class="mbars">${mbar('Carbs', val(tot, 'carbs'), T.carbs, gaps.has('carbs'))}${mbar('Fat', val(tot, 'fat'), T.fat, gaps.has('fat'))}${mbar('Fibre', val(tot, 'fibre'), T.fibre, gaps.has('fibre'))}</div></div>
   <div class="bar">${barbell(eaten, ghost)}<div class="legend">${SLOTS.map((s) => `<span><i style="--c:${PC[s]}"></i>${SLOT_NAME[s]}</span>`).join('')}</div></div></div></section>
   <section class="wrap"><div class="slots">${SLOTS.map((s, i) => slotCard(d, s, i)).join('')}</div>
-  ${microCard(tot)}
+  ${microCard(tot, false, undefined, gaps)}
   <div class="grid2"><div class="card">${train}<p class="note" style="margin-top:12px">${thisWeek} of ${S.prefs.gymDays.length} sessions done this week</p></div>
   <div class="card"><h3>Daily habits</h3>
    <div class="check ${L?.steps ? 'done' : ''}" style="margin:8px 0 14px"><button class="chk" data-act="steps" aria-pressed="${!!L?.steps}" aria-label="10,000 steps done">${tickSvg}</button><span>10,000 steps</span></div>

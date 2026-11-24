@@ -105,7 +105,7 @@ body.resting .fab{display:none}
 .mi small{white-space:nowrap}
 .mi i{grid-column:1/-1;display:block;height:7px;border-radius:4px;background:var(--panel2);overflow:hidden}
 .mi i b{display:block;height:100%;border-radius:4px;background:var(--blue)}
-.mi.ok i b{background:var(--grnbg)}.mi.low i b{background:var(--yel)}.mi.over i b{background:var(--redbg)}
+.mi.ok i b{background:var(--grnbg)}.mi.low i b{background:var(--yel)}.mi.over i b{background:var(--redbg)}.mi.part i b{opacity:.5}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scroll-snap-type:x mandatory}
 .chips.wrapc{flex-wrap:wrap;overflow:visible}
 .chip{flex:none;min-height:44px;min-width:52px;padding:0 14px;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;scroll-snap-align:start}

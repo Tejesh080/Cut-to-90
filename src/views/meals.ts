@@ -1,9 +1,10 @@
 import { S, act, render, save, toast, view } from '../app';
 import { activePlan, logPlanMeal, planDayFor, scaledPlanDay } from '../logic';
-import { DIETS, add, dietOf, val, zero } from '../nutrients';
+import { DIETS, add, dietOf, nutrientGaps, val, zero } from '../nutrients';
 import { SLOTS, SLOT_NAME } from '../state';
 import { DAYS, esc, fmt, today } from '../util';
-import { microCard, prepCard } from './today';
+import { prepCard } from './today';
+import { microCard } from './micro';
 import { logged } from '../feedback';
 
 let day = -1;
@@ -38,7 +39,7 @@ function vMeals() {
     <div><button class="ghost sm" data-act="mlog" data-k="${i}">Log to today</button></div></div>`,
     )
     .join('')}</div>
-  ${microCard(tot, false, 'Vitamins and minerals for this day')}
+  ${microCard(tot, false, 'Vitamins and minerals for this day', nutrientGaps(plan))}
   ${prepCard(d)}
   <div class="card" style="margin-top:16px"><h3>About these numbers</h3>
   <p>${about}</p>
