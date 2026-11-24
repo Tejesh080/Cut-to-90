@@ -1,10 +1,9 @@
 import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetView, toast } from '../app';
 import { SRC_LABEL, dbReady, defaultGrams, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
-import { activePlan, dayLog, findEntry, logFood, logPlanMeal, logQuick, planDayFor, planFactor, removeEntry, resizeEntry } from '../logic';
+import { activePlan, dayLog, findEntry, logFood, logPlanMeal, logQuick, planDayFor, removeEntry, resizeEntry, scaledPlanDay } from '../logic';
 import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
 import { $, esc, fmt, num, sig, today, uid } from '../util';
-import { scalePlanMeal } from '../data/plan';
 import { logged } from '../feedback';
 import { haptic } from '../native';
 
@@ -154,7 +153,7 @@ function swapBody() {
     dow = planDayFor(F.date);
   const seen = new Set<string>();
   const rows = activePlan()
-    .map((day, d) => ({ m: scalePlanMeal(day[i], planFactor(d)), d }))
+    .map((_day, d) => ({ m: scaledPlanDay(d)[i], d }))
     .filter(({ m }) => (seen.has(m.name) ? false : (seen.add(m.name), true)))
     .map(
       ({ m, d }) =>
@@ -255,7 +254,7 @@ act({
     const { date, slot } = F;
     const d = +k;
     closeSheet();
-    logged(date, () => logPlanMeal(date, slot, d, SLOTS.indexOf(slot), planFactor(d)), `${SLOT_NAME[slot]} logged`);
+    logged(date, () => logPlanMeal(date, slot, d, SLOTS.indexOf(slot)), `${SLOT_NAME[slot]} logged`);
     save();
     render(true);
   },

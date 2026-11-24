@@ -3,7 +3,7 @@ import { forGrams, type Food } from './foods';
 import { add, dietOf, zero, type NVec } from './nutrients';
 import type { DayLog, Entry, Session, Slot, State } from './state';
 import { addDays, parseDate, sum, uid } from './util';
-import { planFactorFor, planFor, scalePlanMeal, type PlanMeal } from './data/plan';
+import { planFactorFor, planFor, scalePlanDay, scalePlanMeal, type PlanMeal } from './data/plan';
 import { ORDER } from './data/workouts';
 
 // ---------- food log ----------
@@ -32,8 +32,16 @@ export function planFactor(day: number, s: Pick<State, 'profile' | 'prefs' | 'ta
   return planFactorFor(activePlan(s)[day], s.targets.kcal, s.prefs.currency);
 }
 
-export function logPlanMeal(date: string, slot: Slot, day: number, idx: number, factor = planFactor(day)): Entry {
-  const m = scalePlanMeal(activePlan()[day][idx], factor);
+/** Scaled, practically rounded and calorie-balanced meals for a single plan day. */
+export function scaledPlanDay(day: number, s: Pick<State, 'profile' | 'prefs' | 'targets'> = S): PlanMeal[] {
+  return scalePlanDay(activePlan(s)[day], s.targets.kcal, s.prefs.currency);
+}
+
+export function logPlanMeal(date: string, slot: Slot, day: number, idx: number, factor?: number): Entry {
+  const m =
+    factor === undefined || Math.abs(factor - planFactor(day)) < 1e-6
+      ? scaledPlanDay(day)[idx]
+      : scalePlanMeal(activePlan()[day][idx], factor);
   const grams = sum(m.items, (x) => x[1]);
   const e: Entry = { id: uid(), slot, name: m.name, fid: null, g: grams, v: m.v, plan: `${day}-${idx}`, t: Date.now() };
   dayLog(date).e.push(e);
@@ -80,8 +88,7 @@ export function rememberFood(f: Food) {
 
 export const planDayFor = (date: string) => (parseDate(date).getDay() + 6) % 7;
 export const planMeal = (date: string, slotIdx: number, s: Pick<State, 'profile' | 'prefs' | 'targets'> = S): PlanMeal => {
-  const day = planDayFor(date);
-  return scalePlanMeal(activePlan(s)[day][slotIdx], planFactor(day, s));
+  return scaledPlanDay(planDayFor(date), s)[slotIdx];
 };
 
 /** Drop food logs older than ~13 months to keep storage small (weights and workouts are kept). */
