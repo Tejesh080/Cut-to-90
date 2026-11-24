@@ -4,7 +4,9 @@ Fat-loss tracker for Indian users: food logging with full micronutrients, a stre
 
 Read before larger changes:
 - `docs/superpowers/specs/2026-11-24-india-launch-design.md` (goals, non-goals, constraints, phases)
-- `docs/superpowers/plans/2026-11-24-india-launch-weeks-1-2.md` (what is done; Task 9 is next)
+- `docs/superpowers/plans/2026-11-24-india-launch-weeks-1-2.md` (weeks 1 to 2, done)
+- `docs/superpowers/specs/2026-11-25-sign-in-and-sync-design.md` (Google sign-in and cloud sync)
+- `docs/RELEASE_CHECKLIST.md` (Google Play release steps and real-phone tests)
 - `docs/ANDROID.md` (building, installing and signing the Android app)
 
 ## Commands
@@ -57,7 +59,9 @@ Several people and agents work on this repo in parallel.
 
 ## Coming next
 
-1. Indian meal plans for veg, veg + egg, non-veg and Jain, scaled to each user's calorie target, with a plan-based shopping list in rupees (plan Task 9).
-2. Google sign-in and cloud sync with Supabase (Mumbai region), row-level security, and account deletion in the app and on the web.
-3. AI food logging from text and photos through a Supabase Edge Function calling DeepSeek, with a daily cap per user.
-4. Haptics and motion polish, store assets, Google Play Billing for the paid tier, then a 14-day closed test with 12 testers.
+Before the first launch (free app, India):
+1. Google sign-in and cloud sync with Supabase (Mumbai region), row-level security, and account deletion in the app and on the web. Design: `docs/superpowers/specs/2026-11-25-sign-in-and-sync-design.md`.
+2. Google Play release preparation from `docs/RELEASE_CHECKLIST.md`: app name and id, signing, store listing, declarations, real-phone tests, then a 14-day closed test with at least 12 testers.
+3. Haptics and motion polish, and store assets.
+
+After the first launch: AI food logging (Supabase Edge Function calling DeepSeek, with a daily cap), the ₹30 a month tier with Google Play Billing, a plan-based shopping list in rupees, and Australia.
