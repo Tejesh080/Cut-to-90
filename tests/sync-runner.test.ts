@@ -1,0 +1,169 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SyncRunner, type SyncStatus } from '../src/sync/runner';
+
+/** A runner whose sync() results are scripted per call; records every call, status and save. */
+function setup(results: (number | Error | Promise<number>)[] = []) {
+  const log: string[] = [];
+  const statuses: SyncStatus[] = [];
+  let online = true;
+  let active = 0;
+  let maxActive = 0;
+  const runner = new SyncRunner({
+    async sync() {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      log.push('sync');
+      try {
+        const r = results.length ? await results.shift()! : 0;
+        if (r instanceof Error) throw r;
+        return { pushed: 0, pulled: r };
+      } finally {
+        active--;
+      }
+    },
+    async persist() {
+      log.push('persist');
+    },
+    onPulled: () => log.push('pulled'),
+    onStatus: (s) => statuses.push(s),
+    isOnline: () => online,
+    now: () => 1000,
+  });
+  return {
+    runner,
+    log,
+    statuses,
+    syncs: () => log.filter((x) => x === 'sync').length,
+    maxActive: () => maxActive,
+    setOnline: (v: boolean) => (online = v),
+  };
+}
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+describe('when to sync', () => {
+  it('syncs 2 seconds after the last local change', async () => {
+    const t = setup();
+    t.runner.changed();
+    await vi.advanceTimersByTimeAsync(1500);
+    t.runner.changed();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(t.syncs()).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.syncs()).toBe(1);
+  });
+
+  it('saves after every attempt and reports the result', async () => {
+    const t = setup([0, new Error('Failed to fetch')]);
+    await t.runner.syncNow();
+    expect(t.log).toEqual(['sync', 'persist']);
+    expect(t.statuses).toEqual([{ state: 'syncing' }, { state: 'synced', at: 1000 }]);
+    await t.runner.syncNow();
+    expect(t.log).toEqual(['sync', 'persist', 'sync', 'persist']);
+    expect(t.statuses.at(-1)).toEqual({ state: 'error', error: 'Failed to fetch' });
+  });
+
+  it('refreshes the screens only when something came down', async () => {
+    const t = setup([0, 3]);
+    await t.runner.syncNow();
+    expect(t.log).not.toContain('pulled');
+    await t.runner.syncNow();
+    expect(t.log).toEqual(['sync', 'persist', 'sync', 'persist', 'pulled']);
+  });
+
+  it('never runs two syncs at once, and runs once more if asked during a sync', async () => {
+    let release!: (n: number) => void;
+    const slow = new Promise<number>((res) => (release = res));
+    const t = setup([slow, 0]);
+    const first = t.runner.syncNow();
+    const second = t.runner.syncNow();
+    const third = t.runner.syncNow();
+    expect(t.syncs()).toBe(1);
+    release(0);
+    await Promise.all([first, second, third]);
+    expect(t.syncs()).toBe(2);
+    expect(t.maxActive()).toBe(1);
+  });
+
+  it('retries after errors, waiting 2 s, 4 s, 8 s and so on, never more than 5 minutes', async () => {
+    const t = setup(Array.from({ length: 12 }, () => new Error('down')));
+    await t.runner.syncNow();
+    const waits: number[] = [];
+    for (let i = 0; i < 10; i++) {
+      const before = t.syncs();
+      let waited = 0;
+      while (t.syncs() === before) {
+        await vi.advanceTimersByTimeAsync(1000);
+        waited += 1000;
+      }
+      waits.push(waited);
+    }
+    expect(waits).toEqual([2000, 4000, 8000, 16000, 32000, 64000, 128000, 256000, 300000, 300000]);
+  });
+
+  it('starts the waits again from 2 s after a successful sync', async () => {
+    const t = setup([new Error('down'), new Error('down'), 0, new Error('down')]);
+    await t.runner.syncNow();
+    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(t.syncs()).toBe(3);
+    expect(t.statuses.at(-1)?.state).toBe('synced');
+    await t.runner.syncNow();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(t.syncs()).toBe(4);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.syncs()).toBe(5);
+  });
+
+  it('local changes do not cut a retry wait short', async () => {
+    const t = setup([new Error('down'), new Error('down'), 0]);
+    await t.runner.syncNow();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(t.syncs()).toBe(2);
+    t.runner.changed();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(t.syncs()).toBe(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.syncs()).toBe(3);
+  });
+
+  it('waits for the network instead of retrying while offline', async () => {
+    const t = setup();
+    t.setOnline(false);
+    await t.runner.syncNow();
+    expect(t.syncs()).toBe(0);
+    expect(t.statuses).toEqual([{ state: 'offline' }]);
+    await vi.advanceTimersByTimeAsync(600000);
+    expect(t.syncs()).toBe(0);
+    t.setOnline(true);
+    await t.runner.syncNow();
+    expect(t.syncs()).toBe(1);
+  });
+
+  it('does nothing after it is stopped', async () => {
+    const t = setup([new Error('down')]);
+    await t.runner.syncNow();
+    t.runner.changed();
+    t.runner.stop();
+    await vi.advanceTimersByTimeAsync(600000);
+    await t.runner.syncNow();
+    expect(t.syncs()).toBe(1);
+  });
+
+  it('reports a failed save as an error', async () => {
+    const t = setup();
+    const runner = new SyncRunner({
+      sync: async () => ({ pushed: 1, pulled: 0 }),
+      persist: async () => {
+        throw new Error('QuotaExceededError');
+      },
+      onPulled: () => {},
+      onStatus: (s) => t.statuses.push(s),
+      isOnline: () => true,
+    });
+    await runner.syncNow();
+    expect(t.statuses.at(-1)).toEqual({ state: 'error', error: 'QuotaExceededError' });
+    runner.stop();
+  });
+});

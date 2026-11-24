@@ -37,8 +37,8 @@
 - `saveMeta(m: SyncMeta): Promise<void>`
 - `saveBackup(s: State, at: number): Promise<void>` and `loadBackup(): Promise<{ at: number; state: State } | null>` (key `backup-before-sync`)
 
-- [ ] Tests (with `fake-indexeddb/auto`): meta round-trips; missing or damaged meta gives `emptyMeta()`; backup round-trips through `migrate()`; `loadState` and `writeState` still work.
-- [ ] Implement, run `npm test`, commit.
+- [x] Tests (with `fake-indexeddb/auto`): meta round-trips; missing or damaged meta gives `emptyMeta()`; backup round-trips through `migrate()`; `loadState` and `writeState` still work.
+- [x] Implement, run `npm test`, commit.
 
 ### Task 2: Server adapter (`src/sync/server.ts`)
 
@@ -48,8 +48,8 @@
 - Consumes `SyncServer`, `PushedRow`, `PulledRow` from `src/sync/engine.ts`.
 - Produces `interface RpcClient { rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string } | null }> }` and `rpcServer(client: RpcClient): SyncServer`, calling `sync_push` with `{ ops }` and `sync_pull` with `{ after_rev, max_rows }`.
 
-- [ ] Tests against PGlite running the real migration, with a fake client that answers the way PostgREST does (JSON rows): push then pull; signed out rejects with the server's message; two `SyncEngine`s on two phones converge, including a delete.
-- [ ] Implement, run `npm test`, commit.
+- [x] Tests against PGlite running the real migration, with a fake client that answers the way PostgREST does (JSON rows): push then pull; signed out rejects with the server's message; two `SyncEngine`s on two phones converge, including a delete.
+- [x] Implement, run `npm test`, commit.
 
 ### Task 3: When to sync (`src/sync/runner.ts`)
 
@@ -59,5 +59,5 @@
 - `type SyncStatus = { state: 'syncing' | 'synced' | 'offline' | 'error'; at?: number; error?: string }`
 - `class SyncRunner` with options `{ sync(): Promise<{ pushed: number; pulled: number }>; persist(): Promise<void>; onPulled(): void; onStatus(s: SyncStatus): void; isOnline(): boolean; now?(): number }` and methods `changed()` (sync 2 s after the last call), `syncNow(): Promise<void>` (start, resume, network back), `stop()`.
 
-- [ ] Tests with fake timers: debounce; one run at a time with exactly one follow-up; `persist` after every attempt, success or failure; back-off 2 s, 4 s, 8 s ... capped at 300 s, reset after a success; offline sets `offline` and does not retry by itself; `onPulled` only when something was pulled.
-- [ ] Implement, run `npm test` and `npm run build`, commit, open the pull request.
+- [x] Tests with fake timers: debounce; one run at a time with exactly one follow-up; `persist` after every attempt, success or failure; back-off 2 s, 4 s, 8 s ... capped at 300 s, reset after a success; offline sets `offline` and does not retry by itself; `onPulled` only when something was pulled.
+- [x] Implement, run `npm test` and `npm run build`, commit, open the pull request.
