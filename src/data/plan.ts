@@ -9,6 +9,7 @@ export interface PlanFood {
   u?: [number, string, string];
   s?: 1;
   r?: 'rice' | 'dal' | 'roti';
+  m?: number; // minimum serving grams (100 g for dal, khichdi and curry main dishes)
 }
 
 /** Legacy Adelaide starter plan (7 days, Monday first x 4 meals), kept for AUD saves. */
@@ -37,7 +38,7 @@ export function planFactorFor(dayMeals: PlanMeal[], targetKcal: number, currency
   return dayKcal > 0 ? targetKcal / dayKcal : 1;
 }
 
-/** Round a scaled item gram amount to a practical serving (whole countable unit or nearest 10 g). */
+/** Round a scaled item gram amount to a practical serving (whole countable unit or nearest 10 g, keeping main dishes >= 100 g). */
 export function roundItemGrams(id: number | string, rawGrams: number): number {
   const f = PLAN_FOODS[String(id)];
   if (!f) return Math.max(1, Math.round(rawGrams));
@@ -45,7 +46,7 @@ export function roundItemGrams(id: number | string, rawGrams: number): number {
     const unitG = f.u[0];
     return Math.max(1, Math.round(rawGrams / unitG)) * unitG;
   }
-  return Math.max(10, Math.round(rawGrams / 10) * 10);
+  return Math.max(f.m ?? 10, Math.round(rawGrams / 10) * 10);
 }
 
 /** Recalculate exact nutrients for a list of Indian plan items from per-100 g values. */
@@ -91,8 +92,8 @@ function scaleLegacyText(text: string, factor: number): string {
 
 /**
  * Scale a planned meal by factor, rounding Indian plan items to practical servings
- * (whole rotis, eggs, egg whites, whole fruit; nearest 10 g for dal, curd, rice and sabzi)
- * and recalculating nutrients from the rounded grams.
+ * (whole rotis, eggs, egg whites, whole fruit; nearest 10 g for dal, curd, rice and sabzi,
+ * with dal, khichdi and curry main dishes at least 100 g) and recalculating nutrients.
  */
 export function scalePlanMeal(m: PlanMeal, factor: number): PlanMeal {
   if (!hasPlanFoods(m)) {
@@ -115,7 +116,7 @@ export function scalePlanMeal(m: PlanMeal, factor: number): PlanMeal {
 
 /**
  * Scale a full day of meals to targetKcal with practical servings, recalculated nutrients,
- * and rice/dal/roti adjustments so the day total stays within 5% of targetKcal.
+ * main dishes kept at >= 100 g, and rice/roti trimmed first (then dal) to stay within 5% of targetKcal.
  * Legacy AUD saves are returned unchanged.
  */
 export function scalePlanDay(dayMeals: PlanMeal[], targetKcal: number, currency: Currency = 'INR'): PlanMeal[] {
@@ -126,17 +127,25 @@ export function scalePlanDay(dayMeals: PlanMeal[], targetKcal: number, currency:
   );
   const ideal = dayMeals.map((m) => m.items.map(([, g]) => g * factor));
 
-  const dayKcal = () => {
-    let total = 0;
+  const dayTotals = () => {
+    let kcal = 0,
+      prot = 0,
+      na = 0;
     for (const items of work) {
-      for (const [id, g] of items) total += ((PLAN_FOODS[String(id)].v[0] ?? 0) * g) / 100;
+      for (const [id, g] of items) {
+        const v = PLAN_FOODS[String(id)].v;
+        kcal += ((v[0] ?? 0) * g) / 100;
+        prot += ((v[1] ?? 0) * g) / 100;
+        na += ((v[7] ?? 0) * g) / 100;
+      }
     }
-    return total;
+    return { kcal, prot, na };
   };
 
-  const adjustPool = (allowAnyWeighed: boolean, tolerance: number) => {
+  type Pool = 'rice-roti' | 'staples' | 'weighed';
+  const adjustPool = (pool: Pool, tolerance: number) => {
     for (let stepIdx = 0; stepIdx < 60; stepIdx++) {
-      const cur = dayKcal();
+      const { kcal: cur, prot: curP, na: curNa } = dayTotals();
       const diff = targetKcal - cur;
       if (Math.abs(diff) <= tolerance) break;
       const dir = diff > 0 ? 1 : -1;
@@ -147,22 +156,46 @@ export function scalePlanDay(dayMeals: PlanMeal[], targetKcal: number, currency:
         for (let ii = 0; ii < work[mi].length; ii++) {
           const [id, g] = work[mi][ii];
           const f = PLAN_FOODS[String(id)];
-          const isStaple = f.r === 'rice' || f.r === 'dal' || f.r === 'roti';
-          if (!allowAnyWeighed && !isStaple) continue;
-          if (allowAnyWeighed && f.u) continue;
+          if (pool === 'rice-roti' && f.r !== 'rice' && f.r !== 'roti') continue;
+          if (pool === 'staples' && f.r !== 'rice' && f.r !== 'roti' && f.r !== 'dal') continue;
+          if (pool === 'weighed' && f.u) continue;
           const step = f.u ? f.u[0] : 10;
           const dk = ((f.v[0] ?? 0) * step) / 100;
           if (dk <= 0) continue;
-          const minG = f.u ? f.u[0] : f.r === 'rice' ? 50 : f.r === 'dal' ? 60 : 10;
+          const dp = ((f.v[1] ?? 0) * step) / 100;
+          const dna = ((f.v[7] ?? 0) * step) / 100;
+          const minG = f.u ? f.u[0] : (f.m ?? (f.r === 'rice' ? 50 : 10));
           const maxG = Math.max(Math.round((ideal[mi][ii] * 2.2) / step) * step, minG * 3);
           const nextG = g + dir * step;
           if (nextG < minG || nextG > maxG) continue;
-          const nextErr = Math.abs(targetKcal - (cur + dir * dk));
+          const nextKcal = cur + dir * dk;
+          const nextErr = Math.abs(targetKcal - nextKcal);
           if (nextErr >= curErr - 0.1) continue;
+          const nextProtPct = nextKcal > 0 ? ((curP + dir * dp) * 4) / nextKcal : 0;
+          const nextNa = curNa + dir * dna;
           const drift = Math.abs(nextG - ideal[mi][ii]) / Math.max(ideal[mi][ii], step);
-          // Prefer moves that reduce error sharply while spreading adjustments across rice, dal and roti.
-          const roleBias = f.r === 'rice' ? 0 : f.r === 'dal' ? 1 : f.r === 'roti' ? 2 : 5;
-          const score = nextErr + drift * 25 + roleBias * 3;
+          // Trim rice or roti first; when growing, bias away from high-sodium or low-protein moves.
+          const roleBias =
+            dir < 0
+              ? f.r === 'rice'
+                ? 0
+                : f.r === 'roti'
+                  ? 1
+                  : f.r === 'dal'
+                    ? 6
+                    : 10
+              : f.r === 'dal'
+                ? 0
+                : f.r === 'rice'
+                  ? 1
+                  : f.r === 'roti'
+                    ? 2
+                    : 8;
+          const protPenalty = nextProtPct < 0.25 ? 200 : 0;
+          const naPenalty = nextNa > 2000 ? 150 : 0;
+          const itemProtShare = dk > 0 ? (dp * 4) / dk : 0;
+          const trimProtPenalty = pool === 'weighed' && dir < 0 ? itemProtShare * 30 : 0;
+          const score = nextErr + drift * 25 + roleBias * 3 + protPenalty + naPenalty + trimProtPenalty;
           if (!best || score < best.score) best = { mi, ii, nextG, score };
         }
       }
@@ -171,11 +204,15 @@ export function scalePlanDay(dayMeals: PlanMeal[], targetKcal: number, currency:
     }
   };
 
-  // First balance using only rice, dal and roti (aiming within 2.5%, well inside the 5% band).
-  adjustPool(false, targetKcal * 0.025);
-  // Fallback only if extreme calorie targets exhaust rice/dal/roti bounds.
-  if (Math.abs(dayKcal() - targetKcal) > targetKcal * 0.05) {
-    adjustPool(true, targetKcal * 0.04);
+  // Pass 1: trim rice or roti first (keeps dal, khichdi and curries hearty); when adding, allow rice/roti/dal.
+  if (dayTotals().kcal > targetKcal) {
+    adjustPool('rice-roti', targetKcal * 0.025);
+  }
+  // Pass 2: balance with rice, roti and dal (all dals/khichdis/curries stay >= 100 g).
+  adjustPool('staples', targetKcal * 0.025);
+  // Pass 3: fallback only if extreme calorie targets exhaust rice/roti/dal bounds.
+  if (Math.abs(dayTotals().kcal - targetKcal) > targetKcal * 0.05) {
+    adjustPool('weighed', targetKcal * 0.04);
   }
 
   return dayMeals.map((m, mi) => ({

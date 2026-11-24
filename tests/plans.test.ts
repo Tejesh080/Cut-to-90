@@ -88,7 +88,7 @@ describe('Indian meal plans', () => {
     expect(eggItems).toBeGreaterThan(7);
   });
 
-  it('keeps every day within 10% of the 2000 kcal base, at least 25% protein and at or under 2300 mg sodium', () => {
+  it('keeps every day within 10% of the 2000 kcal base, at least 25% protein and at or under 2000 mg sodium', () => {
     const lo = INDIAN_BASE_KCAL * 0.9;
     const hi = INDIAN_BASE_KCAL * 1.1;
     for (const diet of ALL_DIETS) {
@@ -99,7 +99,7 @@ describe('Indian meal plans', () => {
         expect(kcal, `${diet} day ${di + 1} kcal`).toBeGreaterThanOrEqual(lo);
         expect(kcal, `${diet} day ${di + 1} kcal`).toBeLessThanOrEqual(hi);
         expect((protein * 4) / kcal, `${diet} day ${di + 1} protein share`).toBeGreaterThanOrEqual(0.25);
-        expect(sodium, `${diet} day ${di + 1} sodium`).toBeLessThanOrEqual(2300);
+        expect(sodium, `${diet} day ${di + 1} sodium`).toBeLessThanOrEqual(2000);
       }
     }
   });
@@ -127,8 +127,8 @@ describe('Indian meal plans', () => {
     expect(getFood('i-BFP132')?.jain).toBe(false);
   });
 
-  it('adds salt to taste on unsalted plain dal, chickpea and chicken items', () => {
-    const unsaltedIds = new Set<number | string>([172421, 173757, 171477]);
+  it('adds salt to taste on unsalted plain dal, rajma, chickpea and chicken items', () => {
+    const unsaltedIds = new Set<number | string>([172421, 173757, 173740, 171477]);
     let seen = 0;
     for (const diet of ALL_DIETS) {
       for (const day of INDIAN_PLANS[diet]) {
@@ -158,7 +158,7 @@ describe('Indian meal plans', () => {
         expect(g).toBeGreaterThanOrEqual(meta.u[0]);
       } else {
         expect(g % 10).toBe(0);
-        expect(g).toBeGreaterThanOrEqual(10);
+        expect(g).toBeGreaterThanOrEqual(meta.m ?? 10);
       }
     }
     // Text shows whole counts with grams, e.g. "2 rotis (72 g)" or "1 roti (36 g)"
@@ -190,13 +190,17 @@ describe('Indian meal plans', () => {
     expect(entry.v[I.protein]).toBeCloseTo(balanced.v[I.protein] ?? 0, 5);
   });
 
-  it('keeps every scaled day within 5% of the calorie target across targets and diets while preserving practical portions', () => {
-    for (const target of [1200, 1500, 1800, 2000, 2200, 2600]) {
+  it('keeps every scaled day within 5% of target, >= 25% protein, <= 2000 mg sodium and >= 100 g main dishes', () => {
+    for (const target of [1200, 1400, 1500, 1600, 1800, 2000, 2200, 2600]) {
       for (const diet of ALL_DIETS) {
         for (const [di, day] of INDIAN_PLANS[diet].entries()) {
           const scaled = scalePlanDay(day, target, 'INR');
           const dayKcal = scaled.reduce((a, m) => a + (m.v[I.kcal] ?? 0), 0);
+          const dayProt = scaled.reduce((a, m) => a + (m.v[I.protein] ?? 0), 0);
+          const dayNa = scaled.reduce((a, m) => a + (m.v[I.sodium] ?? 0), 0);
           expect(Math.abs(dayKcal - target) / target, `${diet} day ${di + 1} at ${target} kcal -> ${dayKcal}`).toBeLessThanOrEqual(0.05);
+          expect((dayProt * 4) / dayKcal, `${diet} day ${di + 1} at ${target} kcal protein%`).toBeGreaterThanOrEqual(0.25);
+          expect(dayNa, `${diet} day ${di + 1} at ${target} kcal sodium`).toBeLessThanOrEqual(2000);
           for (const m of scaled) {
             for (const [id, g] of m.items) {
               const meta = PLAN_FOODS[String(id)];
@@ -205,7 +209,7 @@ describe('Indian meal plans', () => {
                 expect(g).toBeGreaterThanOrEqual(meta.u[0]);
               } else {
                 expect(g % 10, `${diet} d${di + 1} ${meta.l} (${g} g)`).toBe(0);
-                expect(g).toBeGreaterThanOrEqual(10);
+                expect(g, `${diet} d${di + 1} ${meta.l} (${g} g)`).toBeGreaterThanOrEqual(meta.m ?? 10);
               }
             }
             const shownGrams = [...m.text.matchAll(/(\d+)\s*g\b/g)].map((x) => Number(x[1]));
@@ -214,6 +218,13 @@ describe('Indian meal plans', () => {
         }
       }
     }
+    // Verify specific main dishes never drop below 100 g even at 1200 kcal.
+    const jainThu1200 = scalePlanDay(INDIAN_PLANS.jain[3], 1200, 'INR');
+    const palakKhichdi = jainThu1200.flatMap((m) => m.items).find(([id]) => id === 'i-BFP556')!;
+    expect(palakKhichdi[1]).toBeGreaterThanOrEqual(100);
+    const vegSun1200 = scalePlanDay(INDIAN_PLANS.veg[6], 1200, 'INR');
+    const dalMakhani = vegSun1200.flatMap((m) => m.items).find(([id]) => id === 'i-OSR139')!;
+    expect(dalMakhani[1]).toBeGreaterThanOrEqual(100);
   });
 
   it('selects the matching diet plan for INR users and keeps the Adelaide plan unchanged for AUD saves', () => {
