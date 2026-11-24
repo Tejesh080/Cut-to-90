@@ -1,21 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
 import { beforeEach, describe, expect, it } from 'vitest';
-
-// The real migration, run against an in-process Postgres with small stand-ins for what Supabase provides
-// (the anon and authenticated roles, auth.users and auth.uid()), so row level security is tested for real.
-const MIGRATION = readFileSync(new URL('../supabase/migrations/20261125000000_sync.sql', import.meta.url), 'utf8');
-const SUPABASE_STUBS = `
-  create role anon nologin;
-  create role authenticated nologin;
-  create role service_role nologin bypassrls;
-  create schema auth;
-  create table auth.users (id uuid primary key);
-  create function auth.uid() returns uuid language sql stable
-    as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-  grant usage on schema auth to anon, authenticated, service_role;
-  grant usage on schema public to anon, authenticated, service_role;
-`;
+import { asUser, freshDb } from './pg';
 
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
@@ -26,21 +11,10 @@ interface PullRow { kind: string; id: string; data: unknown; rev: number; delete
 let db: PGlite;
 
 beforeEach(async () => {
-  db = new PGlite();
-  await db.exec(SUPABASE_STUBS);
-  await db.exec(MIGRATION);
-  await db.exec(`insert into auth.users (id) values ('${A}'), ('${B}')`);
+  db = await freshDb([A, B]);
 });
 
-/** Run fn as a signed-in user (or signed out when uid is null), the way Supabase sets up each request. */
-async function as<T>(uid: string | null, fn: () => Promise<T>): Promise<T> {
-  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid ?? ''}', false); set role ${uid ? 'authenticated' : 'anon'};`);
-  try {
-    return await fn();
-  } finally {
-    await db.exec('reset role');
-  }
-}
+const as = <T>(uid: string | null, fn: () => Promise<T>) => asUser(db, uid, fn);
 const push = async (ops: object[]) =>
   (await db.query<PushRow>('select kind, id, rev::float8 as rev, deleted from public.sync_push($1::jsonb)', [JSON.stringify(ops)])).rows;
 const pull = async (after = 0, limit = 500) =>
