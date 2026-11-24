@@ -89,14 +89,31 @@ function idb(): Promise<IDBDatabase> {
   });
 }
 
+/** Read one value from the app's IndexedDB store (undefined when absent). */
+export async function kvGet(key: string): Promise<unknown> {
+  const db = await idb();
+  return new Promise<unknown>((res, rej) => {
+    const q = db.transaction('kv').objectStore('kv').get(key);
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+}
+
+/** Write one value to the app's IndexedDB store; resolves once it is stored. */
+export async function kvPut(key: string, value: unknown): Promise<void> {
+  const db = await idb();
+  await new Promise<void>((res, rej) => {
+    const tx = db.transaction('kv', 'readwrite');
+    tx.objectStore('kv').put(value, key);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+    tx.onabort = () => rej(tx.error);
+  });
+}
+
 export async function loadState(): Promise<State> {
   try {
-    const db = await idb();
-    const v = await new Promise<unknown>((res, rej) => {
-      const q = db.transaction('kv').objectStore('kv').get(KEY);
-      q.onsuccess = () => res(q.result);
-      q.onerror = () => rej(q.error);
-    });
+    const v = await kvGet(KEY);
     if (v) return migrate(v);
   } catch {
     /* fall through to localStorage */
@@ -112,14 +129,7 @@ export async function loadState(): Promise<State> {
 export async function writeState(s: State): Promise<boolean> {
   const data = JSON.parse(JSON.stringify(s));
   try {
-    const db = await idb();
-    await new Promise<void>((res, rej) => {
-      const tx = db.transaction('kv', 'readwrite');
-      tx.objectStore('kv').put(data, KEY);
-      tx.oncomplete = () => res();
-      tx.onerror = () => rej(tx.error);
-      tx.onabort = () => rej(tx.error);
-    });
+    await kvPut(KEY, data);
     return true;
   } catch {
     /* fall back */
