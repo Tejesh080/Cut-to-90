@@ -113,12 +113,6 @@ act({
   pdiet(k, el) {
     dietPick = k as Diet;
     el.parentElement!.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
-    // The current meal plan includes meat and fish. Until the Indian veg, egg and Jain plans arrive, don't
-    // suggest it to people who don't eat meat during onboarding.
-    if (!S.profile) {
-      wPlan = k === 'nonveg';
-      document.querySelector('[data-act=wplan]')?.setAttribute('aria-pressed', String(wPlan));
-    }
     const f = el.closest('form');
     const t = $('#tprev');
     if (f && t) t.innerHTML = targetPreview(readProfile(f));
