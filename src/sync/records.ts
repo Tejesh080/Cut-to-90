@@ -1,0 +1,111 @@
+import type { Food } from '../foods';
+import type { DayLog, Entry, Session, State } from '../state';
+
+// The app's save, split into small records for sync. Each record matches one row in
+// public.sync_records (see supabase/migrations). Kept on this phone only: recent foods and
+// the workout in progress.
+
+export type Kind = 'profile' | 'entry' | 'day' | 'weight' | 'session' | 'food' | 'shop' | 'prep';
+export type RecData = Record<string, unknown>;
+export interface Rec {
+  kind: Kind;
+  id: string;
+  data: RecData;
+}
+/** An outgoing change: an upsert carries data, a delete carries deleted: true. */
+export interface Op {
+  kind: Kind;
+  id: string;
+  data?: RecData;
+  deleted?: true;
+}
+export type RecMap = Map<string, Rec>;
+
+export const recKey = (kind: Kind, id: string) => `${kind}/${id}`;
+
+/** Every synced record in the save, keyed by kind/id. */
+export function toRecords(s: State): RecMap {
+  const out: RecMap = new Map();
+  const put = (kind: Kind, id: string, data: RecData) => out.set(recKey(kind, id), { kind, id, data });
+  if (s.profile) put('profile', 'profile', { value: s.profile });
+  put('profile', 'targets', { value: s.targets });
+  put('profile', 'prefs', { value: s.prefs });
+  for (const [day, log] of Object.entries(s.days)) {
+    for (const e of log.e) put('entry', e.id, { ...e, day });
+    if (log.steps != null || log.hide) put('day', day, { steps: log.steps ?? null, hide: log.hide ?? null });
+  }
+  for (const [day, kg] of Object.entries(s.weights)) put('weight', day, { kg });
+  for (const [id, session] of Object.entries(s.lifts)) if (session.done) put('session', id, { ...session });
+  for (const f of s.myFoods) put('food', String(f.id), { ...f });
+  put('shop', 'shop', { ...s.shop });
+  for (const [week, done] of Object.entries(s.prep)) put('prep', week, { done });
+  return out;
+}
+
+const dayLog = (s: State, day: string): DayLog => (s.days[day] ??= { e: [] });
+
+/** Apply one record from the server to the save. data null means the record was deleted. */
+export function applyRecord(s: State, kind: Kind, id: string, data: RecData | null): void {
+  switch (kind) {
+    case 'profile':
+      if (id === 'profile') s.profile = data ? (data.value as State['profile']) : null;
+      else if (data && id === 'targets') s.targets = data.value as State['targets'];
+      else if (data && id === 'prefs') s.prefs = data.value as State['prefs'];
+      return;
+    case 'entry': {
+      for (const log of Object.values(s.days)) {
+        const i = log.e.findIndex((e) => e.id === id);
+        if (i >= 0) log.e.splice(i, 1);
+      }
+      if (data) {
+        const { day, ...e } = data as RecData & { day: string };
+        const log = dayLog(s, day);
+        log.e.push(e as unknown as Entry);
+        log.e.sort((a, b) => a.t - b.t);
+      }
+      return;
+    }
+    case 'day': {
+      const log = dayLog(s, id);
+      if (data?.steps != null) log.steps = data.steps as 0 | 1;
+      else delete log.steps;
+      if (data?.hide) log.hide = data.hide as DayLog['hide'];
+      else delete log.hide;
+      return;
+    }
+    case 'weight':
+      if (data) s.weights[id] = data.kg as number;
+      else delete s.weights[id];
+      return;
+    case 'session':
+      if (data) s.lifts[id] = data as unknown as Session;
+      else if (s.active !== id) delete s.lifts[id];
+      return;
+    case 'food': {
+      const i = s.myFoods.findIndex((f) => String(f.id) === id);
+      if (!data) {
+        if (i >= 0) s.myFoods.splice(i, 1);
+      } else if (i >= 0) s.myFoods[i] = data as unknown as Food;
+      else s.myFoods.push(data as unknown as Food);
+      return;
+    }
+    case 'shop':
+      if (data) s.shop = data as unknown as State['shop'];
+      return;
+    case 'prep':
+      if (data) s.prep[id] = data.done as State['prep'][string];
+      else delete s.prep[id];
+      return;
+  }
+}
+
+/** Changes needed to turn prev into next: upserts for new or changed records, deletes for removed ones. */
+export function diffRecords(prev: RecMap, next: RecMap): Op[] {
+  const ops: Op[] = [];
+  for (const [key, rec] of next) {
+    const old = prev.get(key);
+    if (!old || JSON.stringify(old.data) !== JSON.stringify(rec.data)) ops.push({ kind: rec.kind, id: rec.id, data: rec.data });
+  }
+  for (const [key, rec] of prev) if (!next.has(key)) ops.push({ kind: rec.kind, id: rec.id, deleted: true });
+  return ops;
+}
