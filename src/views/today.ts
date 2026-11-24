@@ -1,8 +1,9 @@
 import { S, act, forms, go, render, save, toast, view } from '../app';
-import { dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planMeal, sessions, totals, avg7, wEntries } from '../logic';
-import { META, fmtAmount, microAmount, microTargets, val, type NVec } from '../nutrients';
+import { dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, sessions, totals, avg7, wEntries } from '../logic';
+import { META, dietOf, fmtAmount, microAmount, microTargets, val, type NVec } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
 import { DAYN, LOCALE, addDays, clamp, esc, fmt, nice, num, plusSvg, tickSvg, today, uid, weekStart } from '../util';
+import { prepFor } from '../data/plan';
 import { PROG } from '../data/workouts';
 import { openLog, openEntry, openSwap } from './food';
 import { logged } from '../feedback';
@@ -136,13 +137,8 @@ function vToday() {
 export function prepCard(d: string) {
   const ws = weekStart(d),
     t = S.prep[ws] ?? {};
-  const items = [
-    'Tray-bake 1.05 kg chicken breast with spices and lemon. It covers every lunch plus Tuesday and Saturday breakfast.',
-    'Simmer 350 g dry red lentils for 15 minutes, about 900 g cooked dal for the week.',
-    'Shred carrots and chop baby cos into one airtight tub lined with paper towel. Stays crisp for 5+ days.',
-    'Cook basa and veg on the day, straight from the freezer, so nothing goes to waste.',
-  ];
-  return `<div class="card" style="margin-top:16px"><h3>Sunday 45 minute prep</h3><ul class="list" style="margin-top:8px">${items.map((p, i) => `<li class="check ${t[i] ? 'done' : ''}"><button class="chk" data-act="prep" data-k="${i}" aria-pressed="${!!t[i]}" aria-label="Done">${tickSvg}</button><span>${p}</span></li>`).join('')}</ul></div>`;
+  const items = prepFor(dietOf(S.profile ?? {}), S.prefs.currency);
+  return `<div class="card" style="margin-top:16px"><h3>Sunday 45 minute prep</h3><ul class="list" style="margin-top:8px">${items.map((p, i) => `<li class="check ${t[i] ? 'done' : ''}"><button class="chk" data-act="prep" data-k="${i}" aria-pressed="${!!t[i]}" aria-label="Done">${tickSvg}</button><span>${esc(p)}</span></li>`).join('')}</ul></div>`;
 }
 
 /** Slot to suggest when "Add food" is tapped without one: by time of day. */
@@ -157,8 +153,9 @@ act({
   plate(k) {
     const slot = k as Slot,
       d = today(),
+      day = planDayFor(d),
       i = SLOTS.indexOf(slot);
-    logged(d, () => logPlanMeal(d, slot, planDayFor(d), i), `${SLOT_NAME[slot]} logged`);
+    logged(d, () => logPlanMeal(d, slot, day, i, planFactor(day)), `${SLOT_NAME[slot]} logged`);
     fresh = slot;
     save();
     render(true);

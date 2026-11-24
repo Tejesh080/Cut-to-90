@@ -78,7 +78,9 @@ export function render(force = false) {
   });
   after[tab]?.();
 }
-document.addEventListener('focusout', () => setTimeout(() => pending && render(), 0));
+if (typeof document !== 'undefined') {
+  document.addEventListener('focusout', () => setTimeout(() => pending && render(), 0));
+}
 
 export function route() {
   const h = location.hash.slice(1).split('?')[0] as Tab;
@@ -139,6 +141,8 @@ act({
     if (e.target === el) closeSheet();
   },
 });
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && sheet) closeSheet();
-});
+if (typeof document !== 'undefined') {
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sheet) closeSheet();
+  });
+}

@@ -1,9 +1,9 @@
 import { S } from './app';
 import { forGrams, type Food } from './foods';
-import { add, zero, type NVec } from './nutrients';
-import type { DayLog, Entry, Session, Slot } from './state';
+import { add, dietOf, zero, type NVec } from './nutrients';
+import type { DayLog, Entry, Session, Slot, State } from './state';
 import { addDays, parseDate, sum, uid } from './util';
-import { PLAN, type PlanMeal } from './data/plan';
+import { planFactorFor, planFor, scalePlanMeal, type PlanMeal } from './data/plan';
 import { ORDER } from './data/workouts';
 
 // ---------- food log ----------
@@ -22,10 +22,20 @@ export function logFood(date: string, slot: Slot, f: Food, grams: number): Entry
   return e;
 }
 
-export function logPlanMeal(date: string, slot: Slot, day: number, idx: number, factor = 1): Entry {
-  const m = PLAN[day][idx];
+/** The active 7-day meal plan for the user's diet and currency (AUD saves keep the legacy Adelaide plan). */
+export function activePlan(s: Pick<State, 'profile' | 'prefs'> = S): PlanMeal[][] {
+  return planFor(dietOf(s.profile ?? {}), s.prefs.currency);
+}
+
+/** Portion scaling factor for a plan day against the user's calorie target (always 1 for legacy AUD saves). */
+export function planFactor(day: number, s: Pick<State, 'profile' | 'prefs' | 'targets'> = S): number {
+  return planFactorFor(activePlan(s)[day], s.targets.kcal, s.prefs.currency);
+}
+
+export function logPlanMeal(date: string, slot: Slot, day: number, idx: number, factor = planFactor(day)): Entry {
+  const m = scalePlanMeal(activePlan()[day][idx], factor);
   const grams = sum(m.items, (x) => x[1]);
-  const e: Entry = { id: uid(), slot, name: m.name, fid: null, g: Math.round(grams * factor), v: m.v.map((x) => (x == null ? null : x * factor)), plan: `${day}-${idx}`, t: Date.now() };
+  const e: Entry = { id: uid(), slot, name: m.name, fid: null, g: grams, v: m.v, plan: `${day}-${idx}`, t: Date.now() };
   dayLog(date).e.push(e);
   return e;
 }
@@ -69,7 +79,10 @@ export function rememberFood(f: Food) {
 }
 
 export const planDayFor = (date: string) => (parseDate(date).getDay() + 6) % 7;
-export const planMeal = (date: string, slotIdx: number): PlanMeal => PLAN[planDayFor(date)][slotIdx];
+export const planMeal = (date: string, slotIdx: number, s: Pick<State, 'profile' | 'prefs' | 'targets'> = S): PlanMeal => {
+  const day = planDayFor(date);
+  return scalePlanMeal(activePlan(s)[day][slotIdx], planFactor(day, s));
+};
 
 /** Drop food logs older than ~13 months to keep storage small (weights and workouts are kept). */
 export function prune(todayIso: string) {
