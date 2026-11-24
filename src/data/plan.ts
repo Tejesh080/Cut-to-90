@@ -49,27 +49,27 @@ export const PREP = [
 
 export const INDIAN_PREP: Record<Diet, string[]> = {
   veg: [
-    'Set a batch of toned-milk dahi and strain half overnight in a clean cloth for thick hung curd.',
+    'Set a batch of curd and strain half overnight in a clean cloth for thick hung curd.',
     'Soak and pressure-cook rajma or chole in one batch so weekday lunches take 10 minutes.',
-    'Keep dry soya chunks, roasted soya and low-fat paneer stocked for quick high-protein meals.',
+    'Keep dry soya chunks, roasted soya, firm tofu and paneer stocked for quick high-protein meals.',
     'Wash and chop palak, bhindi and salad cucumber into airtight boxes for the week.',
   ],
   egg: [
     'Boil a dozen eggs on Sunday and keep them in the fridge for fast breakfasts and snacks.',
-    'Set toned-milk dahi and strain a batch overnight for high-protein hung curd.',
+    'Set curd and strain a batch overnight for thick hung curd.',
     'Pressure-cook one batch of rajma or chole and keep soya chunks on hand for busy weeknights.',
     'Wash and chop palak, cabbage and salad veg into airtight boxes for the week.',
   ],
   nonveg: [
     'Marinate chicken breast in curd, turmeric, chilli and lemon so tandoori or pan-grilled portions cook in 10 minutes.',
     'Boil a dozen eggs on Sunday for quick weekday breakfasts and snacks.',
-    'Set toned-milk dahi and strain a batch overnight for hung curd and raita.',
+    'Set curd and strain a batch overnight for hung curd and raita.',
     'Cook fish fresh on the day and keep chopped cucumber, tomato and greens ready in the fridge.',
   ],
   jain: [
-    'Set toned-milk dahi and strain half overnight in a clean cloth for thick hung curd.',
+    'Set curd and strain half overnight in a clean cloth for thick hung curd.',
     'Soak and sprout whole moong, and pressure-cook a batch of chickpeas for the week.',
-    'Keep dry soya chunks, roasted soya, firm tofu and low-fat paneer stocked for quick protein.',
+    'Keep dry soya chunks, roasted soya, firm tofu and paneer stocked for quick protein.',
     'Wash and prep bhindi, lauki, spinach and cucumber into airtight boxes for weekday cooking.',
   ],
 };

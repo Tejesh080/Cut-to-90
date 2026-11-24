@@ -13,7 +13,7 @@ setDB(raw);
 const ALL_DIETS: Diet[] = DIETS.map((d) => d.v);
 const NONVEG_RE = /\b(chicken|mutton|lamb|beef|pork|ham|bacon|fish|tuna|salmon|tilapia|catfish|basa|prawn|shrimp|turkey|meat|seafood)\b/i;
 const EGG_RE = /\b(egg|eggs|omelet|omelette|anda|ande|mayonnaise)\b/i;
-const NOT_JAIN_RE = /\b(onion|garlic|potato|potatoes|carrot|carrots|radish|beetroot|ginger|yam|colocasia|turnip|shallot|mushroom|honey)\b/i;
+const NOT_JAIN_RE = /\b(onion|garlic|potato|potatoes|carrot|carrots|radish|beetroot|ginger|yam|colocasia|turnip|shallot|mushroom|honey|brinjal|baingan|eggplant|vangi)\b/i;
 
 describe('Indian meal plans', () => {
   it('has 7 days x 4 meals for every diet and every food exists in the database', () => {
@@ -76,18 +76,39 @@ describe('Indian meal plans', () => {
     expect(eggItems).toBeGreaterThan(7);
   });
 
-  it('keeps every day within 10% of the 2000 kcal base and at least 25% protein', () => {
+  it('keeps every day within 10% of the 2000 kcal base, at least 25% protein and at or under 2300 mg sodium', () => {
     const lo = INDIAN_BASE_KCAL * 0.9;
     const hi = INDIAN_BASE_KCAL * 1.1;
     for (const diet of ALL_DIETS) {
       for (const [di, day] of INDIAN_PLANS[diet].entries()) {
         const kcal = day.reduce((a, m) => a + (m.v[I.kcal] ?? 0), 0);
         const protein = day.reduce((a, m) => a + (m.v[I.protein] ?? 0), 0);
+        const sodium = day.reduce((a, m) => a + (m.v[I.sodium] ?? 0), 0);
         expect(kcal, `${diet} day ${di + 1} kcal`).toBeGreaterThanOrEqual(lo);
         expect(kcal, `${diet} day ${di + 1} kcal`).toBeLessThanOrEqual(hi);
         expect((protein * 4) / kcal, `${diet} day ${di + 1} protein share`).toBeGreaterThanOrEqual(0.25);
+        expect(sodium, `${diet} day ${di + 1} sodium`).toBeLessThanOrEqual(2300);
       }
     }
+  });
+
+  it('uses whey at most twice a week, uses real paneer and whole-milk Greek yogurt, and tags brinjal as non-Jain', () => {
+    for (const diet of ALL_DIETS) {
+      let wheyUses = 0;
+      for (const day of INDIAN_PLANS[diet]) {
+        for (const meal of day) {
+          for (const [id] of meal.items) {
+            const f = getFood(id)!;
+            if (/whey/i.test(f.name)) wheyUses++;
+            expect(f.name).not.toBe('Cheese, cottage, lowfat, low sodium');
+            expect(f.name).not.toBe('Yogurt, Greek, nonfat milk, plain');
+          }
+        }
+      }
+      expect(wheyUses, `${diet} whey uses`).toBeLessThanOrEqual(2);
+    }
+    expect(getFood('i-ASC187')?.jain).toBe(false);
+    expect(getFood('i-BFP132')?.jain).toBe(false);
   });
 
   it('scales every item gram amount, displayed grams and nutrients by a factor', () => {

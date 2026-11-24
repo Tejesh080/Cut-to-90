@@ -43,7 +43,7 @@ MAP = {
 
 NONVEG = re.compile(r"chicken|mutton|lamb|beef|pork|\bham\b|bacon|salami|sausage|gelatin|mackerel|pomfret|rohu|prawn|shrimp|\bfish|crab|tuna|salmon|sardine|meat", re.I)
 EGG = re.compile(r"\begg\b|\beggs\b|mayonnaise", re.I)
-NOT_JAIN = re.compile(r"onion|garlic|potato|carrot|radish|beet ?root|ginger, fresh|ginger juice|\byam\b|colocasia|turnip|shallot|mushroom|honey|stock cube", re.I)
+NOT_JAIN = re.compile(r"onion|garlic|potato|carrot|radish|beet ?root|ginger, fresh|ginger juice|\byam\b|colocasia|turnip|shallot|mushroom|honey|stock cube|brinjal|baingan|eggplant|vangi", re.I)
 LEGIT_FAT = re.compile(r"dressing|mayonnaise|butter|ghee|chikki|peanut|almond|cashew|sesame", re.I)
 
 
