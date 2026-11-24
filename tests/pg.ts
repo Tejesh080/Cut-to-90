@@ -1,0 +1,36 @@
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+
+// The real migration, run against an in-process Postgres with small stand-ins for what Supabase provides
+// (the anon and authenticated roles, auth.users and auth.uid()), so row level security is tested for real.
+export const MIGRATION = readFileSync(new URL('../supabase/migrations/20261125000000_sync.sql', import.meta.url), 'utf8');
+export const SUPABASE_STUBS = `
+  create role anon nologin;
+  create role authenticated nologin;
+  create role service_role nologin bypassrls;
+  create schema auth;
+  create table auth.users (id uuid primary key);
+  create function auth.uid() returns uuid language sql stable
+    as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth to anon, authenticated, service_role;
+  grant usage on schema public to anon, authenticated, service_role;
+`;
+
+/** A fresh database with the sync migration applied and the given users signed up. */
+export async function freshDb(users: string[]): Promise<PGlite> {
+  const db = new PGlite();
+  await db.exec(SUPABASE_STUBS);
+  await db.exec(MIGRATION);
+  if (users.length) await db.exec(`insert into auth.users (id) values ${users.map((u) => `('${u}')`).join(', ')}`);
+  return db;
+}
+
+/** Run fn as a signed-in user (or signed out when uid is null), the way Supabase sets up each request. */
+export async function asUser<T>(db: PGlite, uid: string | null, fn: () => Promise<T>): Promise<T> {
+  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${uid ?? ''}', false); set role ${uid ? 'authenticated' : 'anon'};`);
+  try {
+    return await fn();
+  } finally {
+    await db.exec('reset role');
+  }
+}
