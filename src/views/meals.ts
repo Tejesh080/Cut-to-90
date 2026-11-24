@@ -1,9 +1,8 @@
 import { S, act, render, save, toast, view } from '../app';
-import { activePlan, logPlanMeal, planDayFor, planFactor } from '../logic';
+import { activePlan, logPlanMeal, planDayFor, scaledPlanDay } from '../logic';
 import { DIETS, add, dietOf, val, zero } from '../nutrients';
 import { SLOTS, SLOT_NAME } from '../state';
 import { DAYS, esc, fmt, today } from '../util';
-import { scalePlanMeal } from '../data/plan';
 import { microCard, prepCard } from './today';
 import { logged } from '../feedback';
 
@@ -15,10 +14,7 @@ function vMeals() {
   if (day < 0) day = dow;
   const diet = dietOf(S.profile ?? {});
   const isAud = S.prefs.currency === 'AUD';
-  const week = activePlan().map((meals, di) => {
-    const f = planFactor(di);
-    return meals.map((m) => scalePlanMeal(m, f));
-  });
+  const week = activePlan().map((_meals, di) => scaledPlanDay(di));
   const plan = week[day];
   const tot = plan.reduce((a, m) => add(a, m.v), zero());
   const kcals = week.map((p) => p.reduce((a, m) => a + val(m.v, 'kcal'), 0));
@@ -29,7 +25,7 @@ function vMeals() {
     : `${esc(dietLabel)} Indian meal plan, scaled to ${fmt(S.targets.kcal)} kcal a day. These are suggestions, not rules: log what you actually eat from Today, swap any meal for another, or turn suggestions off.`;
   const about = isAud
     ? `Every meal is calculated from USDA FoodData Central using cooked or drained weights for meat, fish, rice and dal, and dry weights for oats and flour. Across the week that's ${fmt(Math.min(...kcals))} to ${fmt(Math.max(...kcals))} kcal and ${Math.round(Math.min(...prots))} to ${Math.round(Math.max(...prots))} g protein a day, against your target of ${fmt(S.targets.kcal)} kcal.`
-    : `Every meal is calculated from the Indian Nutrient Databank (INDB) and USDA FoodData Central, with portions scaled to your ${fmt(S.targets.kcal)} kcal daily target. Across the week that gives ${Math.round(Math.min(...prots))} to ${Math.round(Math.max(...prots))} g protein a day.`;
+    : `Every meal is calculated from the Indian Nutrient Databank (INDB) and USDA FoodData Central, with portions scaled to practical servings for your ${fmt(S.targets.kcal)} kcal daily target. Across the week that gives ${fmt(Math.min(...kcals))} to ${fmt(Math.max(...kcals))} kcal and ${Math.round(Math.min(...prots))} to ${Math.round(Math.max(...prots))} g protein a day.`;
   return `<section class="wrap"><div class="row sb" style="margin-top:4px"><h2 style="margin:0">Meal plan</h2>
   <button class="switch" data-act="plantoggle" aria-pressed="${S.prefs.plan}"><i></i><span><b>Suggest on Today</b></span></button></div>
   <p class="note" style="margin-top:6px">${intro}</p>
@@ -63,9 +59,8 @@ act({
   },
   mlog(k) {
     const i = +k;
-    const f = planFactor(day);
-    const m = activePlan()[day][i];
-    logged(today(), () => logPlanMeal(today(), SLOTS[i], day, i, f), `${m.name} logged to today's ${SLOT_NAME[SLOTS[i]].toLowerCase()}`);
+    const m = scaledPlanDay(day)[i];
+    logged(today(), () => logPlanMeal(today(), SLOTS[i], day, i), `${m.name} logged to today's ${SLOT_NAME[SLOTS[i]].toLowerCase()}`);
     save();
   },
 });

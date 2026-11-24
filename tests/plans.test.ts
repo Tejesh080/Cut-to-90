@@ -1,9 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { setState } from '../src/app';
-import { INDIAN_BASE_KCAL, INDIAN_PLANS, PLAN, planFactorFor, planFor, prepFor, scalePlanMeal } from '../src/data/plan';
-import { getFood, setDB } from '../src/foods';
-import { activePlan, logPlanMeal, planDayFor, planFactor, planMeal } from '../src/logic';
+import {
+  INDIAN_BASE_KCAL,
+  INDIAN_PLANS,
+  PLAN,
+  PLAN_FOODS,
+  mealNutrients,
+  planFactorFor,
+  planFor,
+  prepFor,
+  roundItemGrams,
+  scalePlanDay,
+  scalePlanMeal,
+} from '../src/data/plan';
+import { forGrams, getFood, setDB } from '../src/foods';
+import { activePlan, logPlanMeal, planDayFor, planFactor, planMeal, scaledPlanDay } from '../src/logic';
 import { DIETS, I, dietOf, type Diet, type Profile } from '../src/nutrients';
 import { migrate } from '../src/state';
 
@@ -76,7 +88,7 @@ describe('Indian meal plans', () => {
     expect(eggItems).toBeGreaterThan(7);
   });
 
-  it('keeps every day within 10% of the 2000 kcal base, at least 25% protein and at or under 2300 mg sodium', () => {
+  it('keeps every day within 10% of the 2000 kcal base, at least 25% protein and at or under 2000 mg sodium', () => {
     const lo = INDIAN_BASE_KCAL * 0.9;
     const hi = INDIAN_BASE_KCAL * 1.1;
     for (const diet of ALL_DIETS) {
@@ -87,12 +99,13 @@ describe('Indian meal plans', () => {
         expect(kcal, `${diet} day ${di + 1} kcal`).toBeGreaterThanOrEqual(lo);
         expect(kcal, `${diet} day ${di + 1} kcal`).toBeLessThanOrEqual(hi);
         expect((protein * 4) / kcal, `${diet} day ${di + 1} protein share`).toBeGreaterThanOrEqual(0.25);
-        expect(sodium, `${diet} day ${di + 1} sodium`).toBeLessThanOrEqual(2300);
+        expect(sodium, `${diet} day ${di + 1} sodium`).toBeLessThanOrEqual(2000);
       }
     }
   });
 
-  it('uses whey at most twice a week, uses real paneer and whole-milk Greek yogurt, and tags brinjal as non-Jain', () => {
+  it('uses whey at most twice a week, uses real paneer, whole-milk Greek yogurt and whole milk, and tags brinjal as non-Jain', () => {
+    let wholeMilkUses = 0;
     for (const diet of ALL_DIETS) {
       let wheyUses = 0;
       for (const day of INDIAN_PLANS[diet]) {
@@ -100,45 +113,118 @@ describe('Indian meal plans', () => {
           for (const [id] of meal.items) {
             const f = getFood(id)!;
             if (/whey/i.test(f.name)) wheyUses++;
+            if (f.name === 'Milk, whole') wholeMilkUses++;
             expect(f.name).not.toBe('Cheese, cottage, lowfat, low sodium');
             expect(f.name).not.toBe('Yogurt, Greek, nonfat milk, plain');
+            expect(f.name).not.toBe('Milk, low fat (1%)');
           }
         }
       }
       expect(wheyUses, `${diet} whey uses`).toBeLessThanOrEqual(2);
     }
+    expect(wholeMilkUses).toBeGreaterThan(0);
     expect(getFood('i-ASC187')?.jain).toBe(false);
     expect(getFood('i-BFP132')?.jain).toBe(false);
   });
 
-  it('scales every item gram amount, displayed grams and nutrients by a factor', () => {
-    const base = INDIAN_PLANS.veg[0][1];
+  it('adds salt to taste on unsalted plain dal, rajma, chickpea and chicken items', () => {
+    const unsaltedIds = new Set<number | string>([172421, 173757, 173740, 171477]);
+    let seen = 0;
+    for (const diet of ALL_DIETS) {
+      for (const day of INDIAN_PLANS[diet]) {
+        for (const meal of day) {
+          if (meal.items.some(([id]) => unsaltedIds.has(id))) {
+            seen++;
+            expect(meal.text, meal.name).toContain('(salt to taste)');
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(10);
+  });
+
+  it('rounds scaled items to practical servings, shows counts in text and recalculates nutrients', () => {
+    const base = INDIAN_PLANS.veg[0][1]; // Palak paneer, dal, roti, cucumber
     const factor = 0.75;
     const scaled = scalePlanMeal(base, factor);
     expect(scaled.items).toHaveLength(base.items.length);
     for (let i = 0; i < base.items.length; i++) {
-      expect(scaled.items[i][0]).toBe(base.items[i][0]);
-      expect(scaled.items[i][1]).toBe(Math.round(base.items[i][1] * factor));
+      const [id, g] = scaled.items[i];
+      expect(id).toBe(base.items[i][0]);
+      expect(g).toBe(roundItemGrams(id, base.items[i][1] * factor));
+      const meta = PLAN_FOODS[String(id)];
+      if (meta.u) {
+        expect(g % meta.u[0]).toBe(0);
+        expect(g).toBeGreaterThanOrEqual(meta.u[0]);
+      } else {
+        expect(g % 10).toBe(0);
+        expect(g).toBeGreaterThanOrEqual(meta.m ?? 10);
+      }
     }
-    expect(scaled.v[I.kcal]).toBeCloseTo((base.v[I.kcal] ?? 0) * factor, 5);
-    expect(scaled.v[I.protein]).toBeCloseTo((base.v[I.protein] ?? 0) * factor, 5);
-    const shownGrams = [...scaled.text.matchAll(/(\d+)\s*g\b/g)].map((m) => Number(m[1]));
-    expect(shownGrams).toEqual(scaled.items.map((x) => x[1]));
+    // Text shows whole counts with grams, e.g. "2 rotis (72 g)" or "1 roti (36 g)"
+    expect(scaled.text).toMatch(/\b[1-9]\d* rotis? \(\d+ g\)/);
+    expect(scaled.text).toContain('(salt to taste)');
 
-    // logPlanMeal uses the factor argument and stores scaled grams and nutrients.
+    // Recalculated nutrients match exact sum from foods.json for the rounded grams.
+    const expectedKcal = scaled.items.reduce((a, [id, g]) => a + (forGrams(getFood(id)!, g)[I.kcal] ?? 0), 0);
+    const expectedProt = scaled.items.reduce((a, [id, g]) => a + (forGrams(getFood(id)!, g)[I.protein] ?? 0), 0);
+    expect(scaled.v[I.kcal]).toBeCloseTo(expectedKcal, 0);
+    expect(scaled.v[I.protein]).toBeCloseTo(expectedProt, 0);
+    expect(scaled.v).toEqual(mealNutrients(scaled.items));
+
+    // Whole eggs, egg whites and whole fruit round to integer counts and show counts in text.
+    const eggBfast = scalePlanMeal(INDIAN_PLANS.nonveg[0][0], 0.8);
+    expect(eggBfast.text).toMatch(/\b\d+ boiled eggs? \(\d+ g\)/);
+    expect(eggBfast.text).toMatch(/\b\d+ egg whites? \(\d+ g\)/);
+    expect(eggBfast.text).toMatch(/\b\d+ bananas? \(\d+ g\)/);
+
+    // logPlanMeal logs the practical-portion meal and exact rounded grams/nutrients.
     const s = migrate(null);
     s.profile = { sex: 'm', age: 30, heightCm: 175, startKg: 85, goalKg: 75, activity: 1.375, pace: 0.5, diet: 'veg' };
     s.targets = { kcal: 1600, protein: 140, carbs: 160, fat: 45, fibre: 30 };
     setState(s);
-    const entry = logPlanMeal('2026-11-24', 'l', 0, 1, factor);
-    expect(entry.g).toBe(scaled.items.reduce((a, x) => a + x[1], 0));
-    expect(entry.v[I.kcal]).toBeCloseTo((base.v[I.kcal] ?? 0) * factor, 5);
-    expect(entry.v[I.protein]).toBeCloseTo((base.v[I.protein] ?? 0) * factor, 5);
+    const balanced = scaledPlanDay(0, s)[1];
+    const entry = logPlanMeal('2026-11-24', 'l', 0, 1);
+    expect(entry.g).toBe(balanced.items.reduce((a, x) => a + x[1], 0));
+    expect(entry.v[I.kcal]).toBeCloseTo(balanced.v[I.kcal] ?? 0, 5);
+    expect(entry.v[I.protein]).toBeCloseTo(balanced.v[I.protein] ?? 0, 5);
+  });
 
-    // Scaling a whole Indian day hits the user's daily calorie target.
-    const dayF = planFactor(0, s);
-    const dayScaledKcal = INDIAN_PLANS.veg[0].reduce((a, m) => a + (scalePlanMeal(m, dayF).v[I.kcal] ?? 0), 0);
-    expect(dayScaledKcal).toBeCloseTo(1600, 1);
+  it('keeps every scaled day within 5% of target, >= 25% protein, <= 2000 mg sodium and >= 100 g main dishes', () => {
+    for (const target of [1200, 1400, 1500, 1600, 1800, 2000, 2200, 2600]) {
+      for (const diet of ALL_DIETS) {
+        for (const [di, day] of INDIAN_PLANS[diet].entries()) {
+          const scaled = scalePlanDay(day, target, 'INR');
+          const dayKcal = scaled.reduce((a, m) => a + (m.v[I.kcal] ?? 0), 0);
+          const dayProt = scaled.reduce((a, m) => a + (m.v[I.protein] ?? 0), 0);
+          const dayNa = scaled.reduce((a, m) => a + (m.v[I.sodium] ?? 0), 0);
+          expect(Math.abs(dayKcal - target) / target, `${diet} day ${di + 1} at ${target} kcal -> ${dayKcal}`).toBeLessThanOrEqual(0.05);
+          expect((dayProt * 4) / dayKcal, `${diet} day ${di + 1} at ${target} kcal protein%`).toBeGreaterThanOrEqual(0.25);
+          expect(dayNa, `${diet} day ${di + 1} at ${target} kcal sodium`).toBeLessThanOrEqual(2000);
+          for (const m of scaled) {
+            for (const [id, g] of m.items) {
+              const meta = PLAN_FOODS[String(id)];
+              if (meta.u) {
+                expect(g % meta.u[0], `${diet} d${di + 1} ${meta.l} (${g} g)`).toBe(0);
+                expect(g).toBeGreaterThanOrEqual(meta.u[0]);
+              } else {
+                expect(g % 10, `${diet} d${di + 1} ${meta.l} (${g} g)`).toBe(0);
+                expect(g, `${diet} d${di + 1} ${meta.l} (${g} g)`).toBeGreaterThanOrEqual(meta.m ?? 10);
+              }
+            }
+            const shownGrams = [...m.text.matchAll(/(\d+)\s*g\b/g)].map((x) => Number(x[1]));
+            expect(shownGrams).toEqual(m.items.map((x) => x[1]));
+          }
+        }
+      }
+    }
+    // Verify specific main dishes never drop below 100 g even at 1200 kcal.
+    const jainThu1200 = scalePlanDay(INDIAN_PLANS.jain[3], 1200, 'INR');
+    const palakKhichdi = jainThu1200.flatMap((m) => m.items).find(([id]) => id === 'i-BFP556')!;
+    expect(palakKhichdi[1]).toBeGreaterThanOrEqual(100);
+    const vegSun1200 = scalePlanDay(INDIAN_PLANS.veg[6], 1200, 'INR');
+    const dalMakhani = vegSun1200.flatMap((m) => m.items).find(([id]) => id === 'i-OSR139')!;
+    expect(dalMakhani[1]).toBeGreaterThanOrEqual(100);
   });
 
   it('selects the matching diet plan for INR users and keeps the Adelaide plan unchanged for AUD saves', () => {
@@ -147,6 +233,7 @@ describe('Indian meal plans', () => {
       expect(planFor(diet, 'AUD')).toBe(PLAN);
     }
     expect(planFactorFor(PLAN[0], 1600, 'AUD')).toBe(1);
+    expect(scalePlanDay(PLAN[0], 1500, 'AUD')).toBe(PLAN[0]);
     expect(prepFor('jain', 'INR').join(' ')).not.toMatch(NONVEG_RE);
     expect(prepFor('jain', 'INR').join(' ')).not.toMatch(EGG_RE);
     expect(prepFor('veg', 'INR').join(' ')).not.toMatch(NONVEG_RE);
