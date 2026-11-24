@@ -1,0 +1,63 @@
+# Cut to 90: notes for coding agents
+
+Fat-loss tracker for Indian users: food logging with full micronutrients, a strength program with technique videos, weight trend, and a weekly grocery list. Launching as a free Android app on the Indian Google Play Store, with an optional ₹30 a month tier later.
+
+Read before larger changes:
+- `docs/superpowers/specs/2026-11-24-india-launch-design.md` (goals, non-goals, constraints, phases)
+- `docs/superpowers/plans/2026-11-24-india-launch-weeks-1-2.md` (what is done; Task 9 is next)
+- `docs/ANDROID.md` (building, installing and signing the Android app)
+
+## Commands
+
+Node 22. Python 3 with `openpyxl` only for data rebuilds.
+
+```bash
+npm ci              # install
+npm run dev         # local dev server
+npm test            # Vitest, must pass before any commit
+npm run build       # type check (tsc --noEmit) and production build into dist/
+npm run android     # build, then copy into android/ (open android/ in Android Studio)
+```
+
+## Stack and layout
+
+Vanilla TypeScript (strict) with Vite 8. No UI framework. Capacitor 8 wraps the same build as the Android app (target API 36, min API 24). Data is stored on the device in IndexedDB. There is no backend yet.
+
+- `src/main.ts`: start-up and the single delegated click, submit and keydown handlers
+- `src/app.ts`: shared state `S`, hash routes (`#today #meals #train #progress #shop #settings #welcome`), `render()`, bottom sheet, toasts, debounced `save()`
+- `src/views/*.ts`: one file per screen. Each returns an HTML string and registers handlers with `act({...})` (for `data-act` buttons) and `forms({...})` (for `data-form` forms)
+- `src/logic.ts`, `src/trend.ts`: daily log, totals, weight trend, workout history
+- `src/nutrients.ts`: energy and macro targets, ICMR-NIN 2020 micronutrient targets, the calorie floor
+- `src/foods.ts`: food database loading, search (synonyms, aliases, ranking), barcode conversion
+- `src/state.ts`: the `State` shape, `migrate()` for old saves, IndexedDB with a localStorage fallback
+- `src/native.ts`, `src/feedback.ts`, `src/video.ts`: Android back button, haptics, YouTube relay
+- `src/data/`: meal plan, workouts, shopping template
+- `public/foods.json`: generated food database (USDA plus Indian Nutrient Databank). Rebuild with `npm run data`; never edit by hand
+- `scripts/`: Python data builders and the icon generator
+- `tests/`: Vitest. Add or update a test with every behaviour change
+
+## Rules
+
+- Keep the existing style: template strings, `esc()` on every user or database string put into HTML, `data-act` delegation. No new frameworks or state libraries without asking.
+- Never set `server.hostname` or `server.url` in `capacitor.config.ts`. The app's internal address must stay `https://localhost`, or users lose their on-device data.
+- `appId` `com.cutto90.app` is a placeholder. Do not change it without the owner's say-so; it becomes permanent at the first Play upload.
+- Old saves must keep loading. Any change to `State` needs a `migrate()` path and a test.
+- Calorie targets never go below 1500 kcal (men) or 1200 kcal (women), including custom targets. No medical claims or diagnoses in copy.
+- Indian Nutrient Databank rows (source `i`) are estimates of standard recipes; keep the note shown in the food detail.
+- User-facing copy: plain English, sentence case, no em dashes.
+- Never commit secrets: `.env`, keystores (`*.jks`), API keys, `android/local.properties`. AI and billing keys belong in Supabase or GitHub secrets, never in the app.
+- Raise `versionCode` in `android/app/build.gradle` for every Play upload.
+
+## Workflow
+
+Several people and agents work on this repo in parallel.
+- Work on a branch (`feature/<short-name>`), never directly on `main`. Pull `main` before you start.
+- Open a pull request. CI (tests and build) and the Android APK build must be green before merging.
+- Keep pull requests to one feature so they don't collide with other agents' work.
+
+## Coming next
+
+1. Indian meal plans for veg, veg + egg, non-veg and Jain, scaled to each user's calorie target, with a plan-based shopping list in rupees (plan Task 9).
+2. Google sign-in and cloud sync with Supabase (Mumbai region), row-level security, and account deletion in the app and on the web.
+3. AI food logging from text and photos through a Supabase Edge Function calling DeepSeek, with a daily cap per user.
+4. Haptics and motion polish, store assets, Google Play Billing for the paid tier, then a 14-day closed test with 12 testers.
