@@ -168,7 +168,7 @@ Manual, on two real phones (one low-end), before the closed test
 
 ## 13. Build order (each step its own pull request)
 
-1. Done (#10): tables, RLS, `sync_push`, `sync_pull`, `delete_my_account`, tests. Migrations in `supabase/migrations/`. Waiting: the Supabase project itself (free organization, Mumbai).
+1. Done (#10): tables, RLS, `sync_push`, `sync_pull`, `delete_my_account`, tests. Migrations in `supabase/migrations/`. Applied on 25 November 2026 to the live project `Cut-to-90` (free organization, Mumbai); details in `supabase/README.md`.
 2. Done (#11): the sync engine and its tests, not yet wired into the app.
 3. Google sign-in (Android and web) and the first-sign-in flow.
 4. Sign-out, account deletion (Edge Function and web page), Settings status line.

@@ -27,4 +27,10 @@ Two choices differ from the first draft of the design (section 6), for simpler a
 
 ## Applying
 
-Once the Supabase project exists (free organization, Mumbai region `ap-south-1`), apply migrations in filename order, either with the Supabase CLI (`supabase db push`) or through the Supabase connector. Never edit a migration that has already been applied; add a new one.
+Apply migrations in filename order, either with the Supabase CLI (`supabase db push`) or through the Supabase connector. Never edit a migration that has already been applied; add a new one.
+
+## The live project
+
+- Project `Cut-to-90`, ref `yqgvnqeexiytedrwjkzw`, region `ap-south-1` (Mumbai), in the free organization "Tejesh". Upgrade the organization to Pro in place before public launch (daily backups).
+- 25 November 2026: `20261125000000_sync.sql` applied (recorded in Supabase as migration `sync`). A rolled-back smoke test on the live database confirmed: a signed-in user can push and pull their own records, cannot insert into the table directly, cannot see another user's records, and signed-out requests are refused.
+- Security advisor: two warnings that signed-in users can run `SECURITY DEFINER` functions (`sync_push`, `delete_my_account`). Both are intended: each acts only on the caller's own `auth.uid()`, and direct writes to the table are revoked. Performance advisor: the `sync_records_user_rev` index is unused only because there is no data yet.
