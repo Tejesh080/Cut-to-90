@@ -528,7 +528,7 @@ def build_days(plan, lookup, n, diet=None, food_meta=None):
                     if food_meta is not None:
                         fid = str(f[0])
                         if fid not in food_meta:
-                            entry = {"l": label or f[1], "v": [sig(v or 0) for v in f[3]]}
+                            entry = {"l": label or f[1], "v": [None if v is None else sig(v) for v in f[3]]}
                             if ing in UNITS:
                                 entry["u"] = list(UNITS[ing])
                             if ing in SALT_TO_TASTE:

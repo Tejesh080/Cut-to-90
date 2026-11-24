@@ -1,8 +1,15 @@
 import raw from './plan.json';
-import { scale, val, type Diet, type NVec } from '../nutrients';
+import { NKEYS, scale, val, type Diet, type NKey, type NVec } from '../nutrients';
 import { sum, type Currency } from '../util';
 
-export interface PlanMeal { name: string; text: string; items: [number | string, number][]; v: NVec }
+export interface PlanMeal {
+  name: string;
+  text: string;
+  items: [number | string, number][];
+  v: NVec;
+  /** Nutrients that some items in this meal have no data for; v holds the known part. */
+  x?: NKey[];
+}
 export interface PlanFood {
   l: string;
   v: NVec;
@@ -49,15 +56,32 @@ export function roundItemGrams(id: number | string, rawGrams: number): number {
   return Math.max(f.m ?? 10, Math.round(rawGrams / 10) * 10);
 }
 
-/** Recalculate exact nutrients for a list of Indian plan items from per-100 g values. */
+/**
+ * Recalculate nutrients for a list of Indian plan items from per-100 g values.
+ * A nutrient no item has data for stays null (unknown); otherwise it is the sum of the known values.
+ */
 export function mealNutrients(items: [number | string, number][]): NVec {
-  const tot = new Array<number>(NUTRIENT_COUNT).fill(0);
+  const tot: NVec = new Array<number | null>(NUTRIENT_COUNT).fill(null);
   for (const [id, g] of items) {
     const f = PLAN_FOODS[String(id)];
     if (!f) continue;
-    for (let j = 0; j < NUTRIENT_COUNT; j++) tot[j] += ((f.v[j] ?? 0) * g) / 100;
+    for (let j = 0; j < NUTRIENT_COUNT; j++) {
+      const x = f.v[j];
+      if (x != null) tot[j] = (tot[j] ?? 0) + (x * g) / 100;
+    }
   }
-  return tot.map((x) => (x === 0 ? 0 : Number(x.toPrecision(4))));
+  return tot.map((x) => (x == null ? null : x === 0 ? 0 : Number(x.toPrecision(4))));
+}
+
+/** Nutrients that at least one item in the meal has no data for. */
+export function mealGaps(items: [number | string, number][]): NKey[] {
+  return NKEYS.filter((_k, j) => items.some(([id]) => PLAN_FOODS[String(id)]?.v[j] == null));
+}
+
+/** Nutrients and gap list for rounded plan items, as stored on a PlanMeal. */
+function planNutrients(items: [number | string, number][]): Pick<PlanMeal, 'v' | 'x'> {
+  const x = mealGaps(items);
+  return x.length ? { v: mealNutrients(items), x } : { v: mealNutrients(items) };
 }
 
 /** Format a meal description from rounded items, showing counts for countable foods. */
@@ -110,7 +134,7 @@ export function scalePlanMeal(m: PlanMeal, factor: number): PlanMeal {
     name: m.name,
     text: formatMealText(items),
     items,
-    v: mealNutrients(items),
+    ...planNutrients(items),
   };
 }
 
@@ -219,7 +243,7 @@ export function scalePlanDay(dayMeals: PlanMeal[], targetKcal: number, currency:
     name: m.name,
     text: formatMealText(work[mi]),
     items: work[mi],
-    v: mealNutrients(work[mi]),
+    ...planNutrients(work[mi]),
   }));
 }
 

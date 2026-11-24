@@ -1,6 +1,6 @@
 import { S } from './app';
 import { forGrams, type Food } from './foods';
-import { add, dietOf, zero, type NVec } from './nutrients';
+import { add, dietOf, nutrientGaps, zero, type NKey, type NVec } from './nutrients';
 import type { DayLog, Entry, Session, Slot, State } from './state';
 import { addDays, parseDate, sum, uid } from './util';
 import { planFactorFor, planFor, scalePlanDay, scalePlanMeal, type PlanMeal } from './data/plan';
@@ -14,6 +14,8 @@ export function totals(entries: Entry[]): NVec {
   return entries.reduce((acc, e) => add(acc, e.v), zero());
 }
 export const dayTotals = (d: string) => totals(S.days[d]?.e ?? []);
+/** Nutrients whose day total is only a lower bound because some logged foods have no data for them. */
+export const dayGaps = (d: string): Set<NKey> => nutrientGaps(S.days[d]?.e ?? []);
 
 export function logFood(date: string, slot: Slot, f: Food, grams: number): Entry {
   const e: Entry = { id: uid(), slot, name: f.brand ? `${f.name} (${f.brand})` : f.name, fid: f.id, g: grams, v: forGrams(f, grams), t: Date.now() };
@@ -44,6 +46,7 @@ export function logPlanMeal(date: string, slot: Slot, day: number, idx: number, 
       : scalePlanMeal(activePlan()[day][idx], factor);
   const grams = sum(m.items, (x) => x[1]);
   const e: Entry = { id: uid(), slot, name: m.name, fid: null, g: grams, v: m.v, plan: `${day}-${idx}`, t: Date.now() };
+  if (m.x?.length) e.x = [...m.x];
   dayLog(date).e.push(e);
   return e;
 }

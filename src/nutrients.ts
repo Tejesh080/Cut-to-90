@@ -30,6 +30,23 @@ export function scale(v: NVec, f: number): NVec {
   return v.map((x) => (x == null ? null : x * f));
 }
 export const val = (v: NVec, k: NKey) => v[I[k]] ?? 0;
+
+/**
+ * Nutrients whose total is only a lower bound: some item has no value for them (null),
+ * or lists them in x as only partly known. Totals still add up every known value.
+ */
+export function nutrientGaps(items: readonly { v: NVec; x?: readonly NKey[] }[]): Set<NKey> {
+  const gaps = new Set<NKey>();
+  for (const it of items) {
+    NKEYS.forEach((k, i) => {
+      if (it.v[i] == null) gaps.add(k);
+    });
+    it.x?.forEach((k) => gaps.add(k));
+  }
+  return gaps;
+}
+export const hasGap = (gaps: ReadonlySet<NKey>, key: NKey | 'omega3') =>
+  key === 'omega3' ? gaps.has('epa') || gaps.has('dha') : gaps.has(key);
 export const omega3mg = (v: NVec) => (val(v, 'epa') + val(v, 'dha')) * 1000;
 
 export type Sex = 'm' | 'f';

@@ -1,5 +1,5 @@
 import type { Food } from './foods';
-import type { NVec, Profile, Targets } from './nutrients';
+import type { NKey, NVec, Profile, Targets } from './nutrients';
 import { SHOP_TEMPLATE, type ShopItem } from './data/shop';
 
 export type Slot = 'b' | 'l' | 's' | 'd';
@@ -13,6 +13,7 @@ export interface Entry {
   fid: number | string | null; // food id, null for plan meals and quick adds
   g: number | null; // grams eaten, null for quick add
   v: NVec; // nutrients for this amount
+  x?: NKey[]; // nutrients only partly known (some foods in a plan meal had no data); v holds the known part
   plan?: string; // "day-slotIndex" when logged from the meal plan
   t: number;
 }
