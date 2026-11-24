@@ -4,3 +4,18 @@ data/usda/
 *.log
 .DS_Store
 data/indb/
+
+# Secrets and signing material. Never commit these (see AGENTS.md and docs/ANDROID.md).
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pem
+*.b64
+key.properties
+keystore.properties
+cut90-upload*
+supabase/.env
+supabase/.temp/
