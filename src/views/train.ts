@@ -14,6 +14,12 @@ const photoOn = new Set<string>();
 let discardArm = false;
 
 /** This week, Monday first: done, missed or upcoming gym days, and today. */
+/** "3 × 8-12 each leg" as HTML: the sets and reps never split across lines, so large text can only wrap "each leg". */
+export function setsReps(sets: number, reps: string) {
+  const m = /^(.*?)( each leg)?$/.exec(reps)!;
+  return `<span class="nw">${sets} × ${m[1]}</span>${m[2] ?? ''}`;
+}
+
 export function trainWeek(d: string, gymDays: number[], did: Set<number>) {
   const ws = weekStart(d);
   return DAYS.map((n, i) => {
@@ -39,7 +45,7 @@ function vTrain() {
     ws = weekStart(d),
     days = S.prefs.gymDays;
   const did = new Set(sessions().filter((s) => s.done && s.date >= ws).map((s) => dowOf(s.date)));
-  const list = (k: string) => `<ol class="exl">${PROG[k].x.map((x) => `<li><span>${EX[x[0]].n}</span><b class="num">${x[1]} × ${x[2]}</b></li>`).join('')}</ol>`;
+  const list = (k: string) => `<ol class="exl">${PROG[k].x.map((x) => `<li><span>${EX[x[0]].n}</span><b class="num">${setsReps(x[1], x[2])}</b></li>`).join('')}</ol>`;
   const next = PROG[nd];
   const doneN = did.size;
   return `<section class="wrap">
@@ -106,7 +112,7 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
   }
   const open = openEx.has(k),
     fin = sets.length > 0 && sets.every((x) => x.ok);
-  return `<div class="ex${isCur ? ' cur' : ''}${fin ? ' fin' : ''}" id="ex-${k}"><span class="exn">${isCur ? 'Now · ' : ''}${i + 1} of ${count}</span><div class="exh"><h3>${e.n}</h3>${fin ? `<span class="tgt ok">${tickSvg}Done</span>` : `<span class="tgt">${n} x ${range}</span>`}</div>
+  return `<div class="ex${isCur ? ' cur' : ''}${fin ? ' fin' : ''}" id="ex-${k}"><span class="exn">${isCur ? 'Now · ' : ''}${i + 1} of ${count}</span><div class="exh"><h3>${e.n}</h3>${fin ? `<span class="tgt ok">${tickSvg}Done</span>` : `<span class="tgt">${setsReps(n, range)}</span>`}</div>
   <small>${e.m} · rest ${rest >= 120 ? rest / 60 + ' min' : rest + ' s'}</small>
   <p class="hint">${hint}</p>
   <div class="sets"><div class="set seth"><span></span><span>${sec ? 'Added kg' : 'kg'}</span><span>${sec ? 'Seconds' : 'Reps'}</span><span></span></div>

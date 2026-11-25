@@ -86,3 +86,12 @@ describe('training week strip', () => {
     expect(w[0].day).toBe(23);
   });
 });
+
+describe('sets and reps label', () => {
+  it('keeps the numbers on one line and only lets "each leg" wrap', async () => {
+    const { setsReps } = await import('../src/views/train');
+    expect(setsReps(4, '5-8')).toBe('<span class="nw">4 × 5-8</span>');
+    expect(setsReps(3, '8-12 each leg')).toBe('<span class="nw">3 × 8-12</span> each leg');
+    expect(setsReps(3, '30-45 s')).toBe('<span class="nw">3 × 30-45 s</span>');
+  });
+});
