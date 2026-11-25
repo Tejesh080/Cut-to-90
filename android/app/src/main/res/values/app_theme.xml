@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Light mode. The same names in values-night hold the dark mode values. Keep in step with --bg in src/styles.css. -->
+<!-- Light mode. The same names in values-night hold the dark mode values. Keep in step with the page background (bg) in src/styles.css. -->
 <resources>
     <color name="app_background">#F2F1ED</color>
     <!-- Android 7 and 8.0 can't draw dark navigation buttons, so the bar stays black there (values-v27 has the light bar). -->
