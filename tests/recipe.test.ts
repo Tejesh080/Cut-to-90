@@ -75,3 +75,33 @@ describe('logging a recipe', () => {
     expect(e.x).toEqual(['iron']);
   });
 });
+
+describe('own foods', () => {
+  const setup = async () => {
+    const { setState, S } = await import('../src/app');
+    const { defaultState } = await import('../src/state');
+    setState(defaultState());
+    return { S: () => S };
+  };
+  it('remembers recent foods with their diet mark and partly known nutrients', async () => {
+    await setup();
+    const { rememberFood } = await import('../src/logic');
+    const { S } = await import('../src/app');
+    const r = buildRecipe('u-3', 'Tomato dal', [{ f: dal, g: 100 }, { f: usda, g: 100 }], 2, null);
+    rememberFood({ ...r, diet: 'v', jain: true });
+    expect(S.recent[0]).toMatchObject({ id: 'u-3', diet: 'v', jain: true, x: ['iron'] });
+  });
+  it('forgets a food of your own from your foods and recent foods, leaving logged entries alone', async () => {
+    await setup();
+    const { forgetFood, logFood } = await import('../src/logic');
+    const { S } = await import('../src/app');
+    const r = buildRecipe('u-4', 'Dal', [{ f: dal, g: 100 }], 2, null);
+    S.myFoods.unshift(r);
+    logFood('2026-11-26', 'l', r, 50);
+    expect(forgetFood('u-4')).toBe(true);
+    expect(S.myFoods).toHaveLength(0);
+    expect(S.recent).toHaveLength(0);
+    expect(S.days['2026-11-26'].e).toHaveLength(1);
+    expect(forgetFood('u-4')).toBe(false);
+  });
+});

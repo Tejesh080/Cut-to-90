@@ -87,7 +87,18 @@ export function removeEntry(id: string) {
 
 export function rememberFood(f: Food) {
   const snap: Food = { id: f.id, name: f.name, src: f.src, v: f.v, portions: f.portions.slice(0, 4), brand: f.brand };
+  if (f.diet) snap.diet = f.diet;
+  if (f.jain) snap.jain = true;
+  if (f.x?.length) snap.x = [...f.x];
   S.recent = [snap, ...S.recent.filter((x) => x.id !== f.id)].slice(0, 30);
+}
+
+/** Removes a food of the user's own (a label food, barcode product or recipe). Entries already logged keep their values. */
+export function forgetFood(id: Food['id']) {
+  const n = S.myFoods.length;
+  S.myFoods = S.myFoods.filter((f) => f.id !== id);
+  S.recent = S.recent.filter((f) => f.id !== id);
+  return S.myFoods.length < n;
 }
 
 export const planDayFor = (date: string) => (parseDate(date).getDay() + 6) % 7;
