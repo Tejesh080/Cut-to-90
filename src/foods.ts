@@ -18,6 +18,8 @@ export interface Food {
   jain?: boolean;
   /** Nutrients only partly known (a home recipe where some ingredients had no data); v holds the known part. */
   x?: NKey[];
+  /** For a home recipe: what went into it, so it can be edited later. */
+  recipe?: { items: { f: Food; g: number }[]; servings: number; cooked: number | null };
 }
 
 export const SRC_LABEL: Record<Food['src'], string> = { s: 'USDA', f: 'USDA', r: 'Home recipe', i: 'Indian recipe (INDB)', u: 'My food', o: 'Barcode' };

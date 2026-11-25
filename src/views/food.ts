@@ -106,6 +106,8 @@ function detailBody() {
   ${slotChips()}
   <button class="btn wide" data-act="fadd">Add to ${SLOT_NAME[F.slot].toLowerCase()}</button>
   <div class="row" style="justify-content:center;margin-top:4px"><button class="link" data-act="fmode" data-k="search">Back to search</button>${
+    S.myFoods.find((m) => m.id === f.id)?.recipe ? '<button class="link" data-act="redit">Edit recipe</button>' : ''
+  }${
     S.myFoods.some((m) => m.id === f.id) ? `<button class="link danger" data-act="fforget">${forgetArm ? 'Tap again to delete' : 'Delete from my foods'}</button>` : ''
   }</div>
   <h3 style="font-size:19px;margin-top:8px">Vitamins and minerals</h3><div id="fmic">${nutriKv(forGrams(f, F.grams))}</div>
@@ -225,6 +227,8 @@ function pick(f: Food) {
   F.grams = defaultGrams(f);
   setMode('detail');
 }
+/** The food on the amount screen, if any. */
+export const selectedFood = () => F.sel;
 /** Shows a food's amount screen in the food sheet, for logging it to the meal the sheet was opened for. */
 export function showFood(f: Food) {
   F.sel = f;
