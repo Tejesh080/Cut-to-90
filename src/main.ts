@@ -21,6 +21,7 @@ import './views/progress';
 import './views/shop';
 import './views/settings';
 import './views/quick';
+import './views/pro';
 
 document.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');

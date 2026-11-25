@@ -76,7 +76,8 @@ function vSettings() {
   const p = S.profile!,
     T = S.targets;
   return `<section class="wrap">
-  <form data-form="profile" class="card form"><h3 class="full">Profile and targets</h3>${profileFields(p)}
+  <button class="card procard" data-act="pro"><span class="prospark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 13.6 8 18 9.5l-4.4 1.6L12 15.5l-1.6-4.4L6 9.5 10.4 8Z"/></svg></span><span><b>Cut to 90 Pro</b><small>Log meals by describing them or snapping a photo. Coming soon, ₹30 a month.</small></span><i aria-hidden="true"></i></button>
+  <form data-form="profile" class="card form" style="margin-top:12px"><h3 class="full">Profile and targets</h3>${profileFields(p)}
   <div class="full" id="tprev">${targetPreview(p)}</div><button class="btn blue full">Save and recalculate targets</button></form>
   <form data-form="targets" class="card form" style="margin-top:16px"><h3 class="full">Custom daily targets</h3>
   <p class="note full">Override the calculated numbers, for example to match a plan from your dietitian.</p>

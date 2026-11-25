@@ -5,12 +5,12 @@ import { openLog, openScan } from './food';
 import { slotNow } from './today';
 import { openAi } from './ai';
 import { aiReady } from '../ai';
+import { openPro } from './pro';
 
-/** Opens AI logging when it is available (Pro, signed in, or a demo build); otherwise says it's coming. */
+/** Opens AI logging when it is available (Pro, signed in, or a demo build); otherwise shows what Pro is. */
 function aiOr(open: () => void) {
   if (aiReady()) return open();
-  haptic('warning');
-  toast('AI logging is coming with Cut to 90 Pro');
+  openPro();
 }
 
 // The + button: one sheet with the six ways to log something.
