@@ -8,6 +8,7 @@ Read before larger changes:
 - `docs/superpowers/specs/2026-11-25-sign-in-and-sync-design.md` (Google sign-in and cloud sync)
 - `docs/RELEASE_CHECKLIST.md` (Google Play release steps and real-phone tests)
 - `docs/ANDROID.md` (building, installing and signing the Android app)
+- `docs/STORE_LISTING.md` (Play Store copy, screenshot captions, data safety answers)
 
 ## Commands
 
