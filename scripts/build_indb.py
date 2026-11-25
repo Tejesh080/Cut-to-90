@@ -35,7 +35,9 @@ MAP = {
     # INDB gives retinol and total carotenoids separately. Not all carotenoids become vitamin A, so this uses
     # a conservative 24:1 conversion for the carotenoid part.
     "vitA": [("vita_ug", 1), ("carotenoids_ug", 1 / 24)],
-    "vitC": [("vitc_mg", 1)], "vitD": [("vitd2_ug", 1), ("vitd3_ug", 1)], "vitE": [("vite_mg", 1)],
+    # Vitamin D from D3 only. INDB's D2 figures give plant foods vitamin D they don't have (7.5 ug per 100 g of chapati,
+    # 12 ug of rajma curry), which would show a day of rotis and dal as meeting the vitamin D target.
+    "vitC": [("vitc_mg", 1)], "vitD": [("vitd3_ug", 1)], "vitE": [("vite_mg", 1)],
     "vitK": [("vitk1_ug", 1), ("vitk2_ug", 1)], "thiamin": [("vitb1_mg", 1)], "riboflavin": [("vitb2_mg", 1)],
     "niacin": [("vitb3_mg", 1)], "vitB6": [("vitb6_mg", 1)], "folate": [("folate_ug", 1)],
     "cholesterol": [("cholesterol_mg", 1)],
@@ -45,6 +47,75 @@ NONVEG = re.compile(r"chicken|mutton|lamb|beef|pork|\bham\b|bacon|salami|sausage
 EGG = re.compile(r"\begg\b|\beggs\b|mayonnaise", re.I)
 NOT_JAIN = re.compile(r"onion|garlic|potato|carrot|radish|beet ?root|ginger, fresh|ginger juice|\byam\b|colocasia|turnip|shallot|mushroom|honey|stock cube|brinjal|baingan|eggplant|vangi", re.I)
 LEGIT_FAT = re.compile(r"dressing|mayonnaise|butter|ghee|chikki|peanut|almond|cashew|sesame", re.I)
+
+# INDB adds every drop of the frying oil to a deep-fried dish (480 ml of oil for 80 g of atta in Poori), so poori,
+# samosa, pakora, vada and gulab jamun came out at 600 to 800 kcal per 100 g and were left out. For recipes that use a
+# deep-frying quantity of oil, count only what the food absorbs: OIL_UPTAKE grams per gram of fried dough or batter,
+# a typical figure for deep-fried Indian snacks. Less oil than DEEP_FRY_G is shallow frying, mostly eaten, and kept.
+OIL_UPTAKE = 0.15
+DEEP_FRY_G = 90
+UNIT_ML = {"ml": 1, "tsp": 5, "tbsp": 15, "C": 240}
+# Ingredients added after frying (the syrup, the curd), which absorb no oil.
+AFTER_FRYING = {
+    "Gulab Jamun with khoya": re.compile(r"sugar|water", re.I),
+    "Gulab jamun with milk powder": re.compile(r"sugar|water", re.I),
+    "Dahi vadas/Dahi bhalla": re.compile(r"curd|yoghurt|yogurt|dahi|sugar", re.I),
+}
+# Nutrients whose share in the frying oil INDB doesn't give, so they can't be corrected: left unknown.
+OIL_UNKNOWN = {"satfat", "vitE", "vitK"}
+
+
+def grams(r):
+    """An INDB recipe ingredient's amount in grams (spoons and cups by volume; oils at 0.92 g per ml)."""
+    amt, unit = float(r["amount"] or 0), r["unit"]
+    if unit == "g":
+        return amt
+    if unit in UNIT_ML:
+        return amt * UNIT_ML[unit] * (0.92 if re.search(r"oil|ghee|fat", str(r["food_name"]), re.I) else 1.0)
+    return amt  # a sprig of herbs is about a gram
+
+
+def frying(recipe_rows, name):
+    """(frying oil, all other ingredients, the fried part of them) in grams, or None if the recipe isn't deep-fried."""
+    oil = other = fried = 0.0
+    after = AFTER_FRYING.get(name)
+    for r in recipe_rows:
+        g = grams(r)
+        note = " ".join(str(r[k] or "") for k in ("amount_org", "unit_org"))
+        if "fry" in note.lower() and re.search(r"oil|ghee|fat", str(r["food_name"]), re.I):
+            oil += g
+            continue
+        other += g
+        if not (after and after.search(str(r["food_name"]) + " " + str(r["ingredient_name_org"]))):
+            fried += g
+    return (oil, other, fried) if oil >= DEEP_FRY_G and other > 0 else None
+
+
+def drop_unabsorbed_oil(vals, keys, oil, other, fried):
+    """Per 100 g values with only the absorbed oil counted, or None if INDB's numbers don't fit the recipe."""
+    total = oil + other  # INDB's per 100 g figures are for the whole pot, oil included
+    fat_rest = vals[keys.index("fat")] * total / 100 - oil
+    if fat_rest < -0.03 * total or fat_rest > 0.35 * other:
+        return None
+    absorbed = OIL_UPTAKE * fried
+    after = other + absorbed
+    out = []
+    for k, v in zip(keys, vals):
+        if v is None:
+            out.append(None)
+        elif k == "fat":
+            out.append(rd((max(0.0, fat_rest) + absorbed) * 100 / after))
+        elif k == "kcal":
+            out.append(None)  # worked out from the corrected macros below
+        elif k in OIL_UNKNOWN:
+            out.append(None)
+        else:
+            out.append(rd(v * total / after))
+    # Energy from the corrected macros (4, 4, 9 and 2 kcal per gram of protein, carbs, fat and fibre). Subtracting the
+    # unabsorbed oil's energy instead is off by tens of kcal, because INDB's oil weight per ml isn't known exactly.
+    g = lambda k: out[keys.index(k)] or 0
+    out[keys.index("kcal")] = rd(g("protein") * 4 + g("carbs") * 4 + g("fat") * 9 + g("fibre") * 2)
+    return out, after / total
 
 
 def rd(x):
@@ -71,6 +142,35 @@ def tags_for(ingredients):
     return "v" if NOT_JAIN.search(text) else "vj"
 
 
+# Some INDB servings are the whole batch ("1 chicken" of tandoori chicken is 1,441 g, "1 piece" of rasgulla 342 g).
+# A serving above its unit's limit is dropped, and the app offers 100 g instead.
+# Small pieces (a biscuit, an appam, a vada) are well under 120 g; flatbreads, dosas and rolls under 300 g.
+SMALL_PIECE = re.compile(r"piece|biscuit|cookie|ladoo|laddoo|burfi|barfi|idli|kebab|kabab|kofta|patty|tart|pastry|egg$|appam|samosa|"
+                         r"kachori|poori|vada|pakora|bonda|cutlet|gulab jamun|dhokla|puff|square|finger|candy|cookies|ribbon|straw|shell", re.I)
+BIG_PIECE = re.compile(r"dosa|chapati|roti|parantha|paratha|naan|thepla|khakhra|cheela|chilla|pancake|omelette|uttapam|pesarattu|"
+                       r"roll|bun|sandwich|triangle|slice", re.I)
+WHOLE = re.compile(r"chicken$|fish$|cake$|pie$|flan|box|jar|meringue|souffle dish|casserole|shallow dish|half-pints|puttu|swan|nest|basket", re.I)
+LIMITS = [(re.compile(r"plate|dish|portion", re.I), 400), (re.compile(r"bowl", re.I), 450), (re.compile(r"glass|cup|mug", re.I), 400)]
+# Typical piece weights where INDB's serving is a fraction of the batch that is clearly too big.
+SERVINGS = {
+    "Gulab Jamun with khoya": ["1 gulab jamun (with syrup)", 50],
+    "Gulab jamun with milk powder": ["1 gulab jamun (with syrup)", 50],
+}
+
+
+def serving_ok(unit, g):
+    if not 5 <= g <= 1500 or WHOLE.search(unit):
+        return False
+    if SMALL_PIECE.search(unit):
+        return g <= 120
+    if BIG_PIECE.search(unit):
+        return g <= 300
+    for pat, limit in LIMITS:
+        if pat.search(unit):
+            return g <= limit
+    return g <= 500
+
+
 def main():
     if len(sys.argv) != 3:
         print(__doc__)
@@ -79,28 +179,22 @@ def main():
     data = json.loads(dest.read_text(encoding="utf-8"))
     keys = data["n"]
 
-    ingredients, fried = {}, set()
+    ingredients, fried, recipe_rows = {}, set(), {}
     for r in rows(src / "recipes.xlsx"):
         code = r["recipe_code"]
         ingredients.setdefault(code, []).append(str(r["food_name"] or ""))
+        recipe_rows.setdefault(code, []).append(r)
         note = " ".join(str(r[k] or "") for k in ("ingredient_name_org", "amount_org", "unit_org")).lower()
         if "fry" in note:
             fried.add(code)
 
-    out, dropped = [], {"fried": 0, "energy": 0, "fat": 0}
+    out, dropped, corrected = [], {"fried": 0, "energy": 0, "fat": 0, "portion": 0}, []
     for r in rows(src / "INDB.xlsx"):
         code, name = r["food_code"], re.sub(r"\s+", " ", str(r["food_name"])).strip()
         e, p, c, f, fb = (r.get(k) or 0 for k in ("energy_kcal", "protein_g", "carb_g", "fat_g", "fibre_g"))
         if e > 20 and abs(p * 4 + c * 4 + f * 9 + fb * 2 - e) / e > 0.25:
             dropped["energy"] += 1
             continue
-        if code in fried and f > 30:
-            dropped["fried"] += 1
-            continue
-        if f > 40 and not LEGIT_FAT.search(name):
-            dropped["fat"] += 1
-            continue
-
         vals = []
         for k in keys:
             cols = MAP.get(k)
@@ -110,17 +204,39 @@ def main():
             got = [r.get(col) for col, _ in cols]
             vals.append(None if all(g is None for g in got) else rd(sum((g or 0) * m for g, (_, m) in zip(got, cols))))
 
+        scale = 1.0  # serving weight change once unabsorbed frying oil is taken out
+        fry = frying(recipe_rows.get(code, []), name) if code in fried else None
+        if fry:
+            fixed = drop_unabsorbed_oil(vals, keys, *fry)
+            if fixed:
+                vals, scale = fixed
+                f = vals[keys.index("fat")]
+                corrected.append(name)
+        if code in fried and f > 30:
+            dropped["fried"] += 1
+            continue
+        if f > 40 and not LEGIT_FAT.search(name):
+            dropped["fat"] += 1
+            continue
+
         portions = []
         unit, per = (r.get("servings_unit") or "").strip(), r.get("unit_serving_energy_kcal")
-        if unit and per and e:
-            grams = round(per / e * 100)
-            if 5 <= grams <= 1500:
-                portions.append([f"1 {unit}", grams])
+        if name in SERVINGS:
+            portions.append(SERVINGS[name])
+        elif unit and per and e:
+            g = round(per / e * 100 * scale)
+            kcal = vals[keys.index("kcal")] or 0
+            if serving_ok(unit, g) and kcal * g / 100 <= 900:
+                portions.append([f"1 {unit}", g])
+            else:
+                dropped["portion"] += 1
         out.append([f"i-{code}", name, "i", vals, portions, tags_for(ingredients.get(code, []))])
 
     data["f"] = [f for f in data["f"] if f[2] != "i"] + out
     dest.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
-    print(f"INDB: added {len(out)} Indian dishes, left out {sum(dropped.values())} ({dropped}). {len(data['f'])} foods -> {dest}")
+    print(f"INDB: added {len(out)} Indian dishes ({len(corrected)} deep-fried ones counted with absorbed oil only), "
+          f"left out {sum(dropped[k] for k in ('fried', 'energy', 'fat'))} and {dropped['portion']} implausible servings ({dropped}). "
+          f"{len(data['f'])} foods -> {dest}")
 
 
 if __name__ == "__main__":
