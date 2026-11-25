@@ -43,7 +43,17 @@ export function buildRecipe(id: string, name: string, items: RecipeItem[], servi
     portions: [['1 serving', Math.round(weight / servings)]],
     ...dietOf(items),
     ...(x.length ? { x } : {}),
+    recipe: { items: items.map((i) => ({ f: snapshot(i.f), g: i.g })), servings, cooked: cooked && cooked > 0 ? cooked : null },
   };
+}
+
+/** Just enough of an ingredient to rebuild the recipe: no nested recipe, at most 4 portions. */
+function snapshot(f: Food): Food {
+  const s: Food = { id: f.id, name: f.name, src: f.src, v: f.v, portions: f.portions.slice(0, 4) };
+  if (f.brand) s.brand = f.brand;
+  if (f.diet) s.diet = f.diet;
+  if (f.jain) s.jain = true;
+  return s;
 }
 
 /** Nutrients in one serving of a recipe. */

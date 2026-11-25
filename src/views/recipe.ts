@@ -4,12 +4,14 @@ import { val } from '../nutrients';
 import { buildRecipe, recipeIssue, recipeServing, type RecipeItem } from '../recipe';
 import { $, esc, fmt, num, uid } from '../util';
 import { haptic } from '../native';
-import { backToSearch, nutriBoxes, showFood } from './food';
+import { backToSearch, nutriBoxes, selectedFood, showFood } from './food';
+import { updateOwnFood } from '../logic';
 
 // The home recipe builder: ingredients by raw weight, servings, and an optional cooked weight.
 // The draft stays in memory until it's saved, so closing the sheet by mistake loses nothing.
 
-const R = { name: '', items: [] as RecipeItem[], servings: 4, cooked: null as number | null, q: '' };
+const R = { name: '', items: [] as RecipeItem[], servings: 4, cooked: null as number | null, q: '', editId: null as Food['id'] | null };
+const fresh = () => Object.assign(R, { name: '', items: [], servings: 4, cooked: null, q: '', editId: null });
 let found: Food[] = [];
 const xSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
@@ -45,8 +47,8 @@ const refreshTotals = () => {
 };
 
 sheetView('recipe', () => ({
-  title: 'Home recipe',
-  sub: 'Add what goes in the pot, then log a serving',
+  title: R.editId != null ? 'Edit recipe' : 'Home recipe',
+  sub: R.editId != null ? 'Meals you already logged keep their values' : 'Add what goes in the pot, then log a serving',
   body: `<label>Recipe name<input id="rname" maxlength="60" autocomplete="off" placeholder="e.g. Mum's dal tadka" value="${esc(R.name)}"></label>
   <div class="sec2"><b>Ingredients</b><small>raw weights</small></div>
   <div id="ritems">${itemsHtml()}</div>
@@ -55,7 +57,7 @@ sheetView('recipe', () => ({
   <div class="rgrid"><label>Servings<input id="rserv" type="number" inputmode="numeric" min="1" max="50" step="1" value="${R.servings}"></label><label>Cooked weight (g)<input id="rcook" type="number" inputmode="decimal" min="1" step="any" placeholder="Optional" value="${R.cooked ?? ''}"></label></div>
   <p class="note">For the truest servings, weigh the whole pot after cooking. Left empty, servings split the raw weight.</p>
   <div id="rtot">${totHtml()}</div>
-  <button class="btn wide" data-act="rsave" style="margin-top:4px">Save and log a serving</button>
+  <button class="btn wide" data-act="rsave" style="margin-top:4px">${R.editId != null ? 'Save changes' : 'Save and log a serving'}</button>
   <div class="row" style="justify-content:center;margin-top:4px"><button class="link" data-act="rback">Back to search</button></div>`,
 }));
 
@@ -92,6 +94,7 @@ if (typeof document !== 'undefined') {
 
 act({
   recipe() {
+    if (R.editId != null) fresh(); // a new recipe never continues an abandoned edit
     openSheet('recipe');
     const b = $('.sheet-b');
     if (b) b.scrollTop = 0;
@@ -111,15 +114,28 @@ act({
     R.items.splice(+k, 1);
     renderSheet();
   },
+  redit() {
+    const sel = selectedFood();
+    const f = sel ? S.myFoods.find((m) => m.id === sel.id) : null;
+    if (!f?.recipe) return;
+    Object.assign(R, { name: f.name, items: f.recipe.items.map((i) => ({ ...i })), servings: f.recipe.servings, cooked: f.recipe.cooked, q: '', editId: f.id });
+    openSheet('recipe');
+    const b = $('.sheet-b');
+    if (b) b.scrollTop = 0;
+  },
   rsave() {
     const issue = recipeIssue(R.name, R.items, R.servings, R.cooked);
     if (issue) return toast(issue);
-    const food = buildRecipe('u-' + uid(), R.name, R.items, R.servings, R.cooked);
-    S.myFoods.unshift(food);
+    const editing = R.editId;
+    const food = buildRecipe(editing != null ? String(editing) : 'u-' + uid(), R.name, R.items, R.servings, R.cooked);
+    if (editing != null) {
+      food.id = editing;
+      updateOwnFood(food);
+    } else S.myFoods.unshift(food);
     save();
-    Object.assign(R, { name: '', items: [], servings: 4, cooked: null, q: '' });
+    fresh();
     haptic('success');
-    toast('Recipe saved to your foods');
+    toast(editing != null ? 'Recipe updated' : 'Recipe saved to your foods');
     showFood(food);
   },
 });

@@ -93,6 +93,20 @@ export function rememberFood(f: Food) {
   S.recent = [snap, ...S.recent.filter((x) => x.id !== f.id)].slice(0, 30);
 }
 
+/** Replaces a food of the user's own after an edit, keeping its place in your foods and recent foods. */
+export function updateOwnFood(f: Food) {
+  const i = S.myFoods.findIndex((m) => m.id === f.id);
+  if (i < 0) return false;
+  S.myFoods[i] = f;
+  const r = S.recent.findIndex((m) => m.id === f.id);
+  if (r >= 0) {
+    rememberFood(f);
+    const [snap] = S.recent.splice(0, 1);
+    S.recent.splice(r, 0, snap);
+  }
+  return true;
+}
+
 /** Removes a food of the user's own (a label food, barcode product or recipe). Entries already logged keep their values. */
 export function forgetFood(id: Food['id']) {
   const n = S.myFoods.length;

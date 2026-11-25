@@ -105,3 +105,40 @@ describe('own foods', () => {
     expect(forgetFood('u-4')).toBe(false);
   });
 });
+
+describe('editing a recipe', () => {
+  it('keeps what went into it, with ingredient snapshots small enough to store', () => {
+    const r = buildRecipe('u-5', 'Dal tadka', [{ f: { ...dal, portions: [['1 cup', 200], ['1 tbsp', 12], ['x', 1], ['y', 2], ['z', 3]] }, g: 200 }, { f: ghee, g: 20 }], 4, 900);
+    expect(r.recipe!.servings).toBe(4);
+    expect(r.recipe!.cooked).toBe(900);
+    expect(r.recipe!.items.map((i) => [i.f.id, i.g])).toEqual([['Toor dal, dry', 200], ['Ghee', 20]]);
+    expect(r.recipe!.items[0].f.portions).toHaveLength(4);
+    expect(r.recipe!.items[0].f.recipe).toBeUndefined();
+  });
+  it('rebuilds from its stored ingredients to the same values', () => {
+    const r = buildRecipe('u-6', 'Dal tadka', [{ f: dal, g: 200 }, { f: ghee, g: 20 }], 4, null);
+    const again = buildRecipe(r.id as string, r.name, r.recipe!.items, r.recipe!.servings, r.recipe!.cooked);
+    expect(again.v).toEqual(r.v);
+    expect(again.portions).toEqual(r.portions);
+  });
+});
+
+describe('updating a food of your own', () => {
+  it('replaces it in place in your foods and in recent foods, without moving it to the top', async () => {
+    const app = await import('../src/app');
+    const { defaultState } = await import('../src/state');
+    const { rememberFood, updateOwnFood } = await import('../src/logic');
+    app.setState(defaultState());
+    const S = app.S;
+    const a = buildRecipe('u-a', 'A', [{ f: dal, g: 100 }], 1, null);
+    const b = buildRecipe('u-b', 'B', [{ f: dal, g: 100 }], 1, null);
+    S.myFoods.push(a, b);
+    rememberFood(a);
+    rememberFood(b);
+    const a2 = { ...buildRecipe('u-a', 'A, less ghee', [{ f: dal, g: 120 }], 1, null) };
+    expect(updateOwnFood(a2)).toBe(true);
+    expect(S.myFoods.map((f) => f.name)).toEqual(['A, less ghee', 'B']);
+    expect(S.recent.map((f) => f.name)).toEqual(['B', 'A, less ghee']);
+    expect(updateOwnFood({ ...a2, id: 'nope' })).toBe(false);
+  });
+});
