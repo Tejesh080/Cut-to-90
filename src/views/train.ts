@@ -19,15 +19,19 @@ function vTrain() {
     ws = weekStart(d),
     days = S.prefs.gymDays;
   const did = new Set(sessions().filter((s) => s.done && s.date >= ws).map((s) => dowOf(s.date)));
+  const list = (k: string) => `<ol class="exl">${PROG[k].x.map((x) => `<li><span>${EX[x[0]].n}</span><b class="num">${x[1]} × ${x[2]}</b></li>`).join('')}</ol>`;
+  const next = PROG[nd];
+  const doneN = did.size;
   return `<section class="wrap">
-  <p class="note">Four sessions on rotation: Upper A, Lower A, Upper B, Lower B. Miss a day and the next session just waits for you. Change your gym days in Settings.</p>
   <div class="week">${DAYS.map((n, i) => `<div class="wd ${days.includes(i) ? 'gym' : ''} ${did.has(i) ? 'did' : ''} ${i === dowOf(d) ? 'now' : ''}">${n}<i></i></div>`).join('')}</div>
-  <p class="note">Dark ring: planned gym day. Green: done.</p>
-  <div class="sess">${ORDER.map((k) => {
-    const p = PROG[k];
-    return `<div class="card"><h3>${p.n} <small>${p.t}${k === nd ? ', up next' : ''}</small></h3><ol>${p.x.map((x) => `<li>${EX[x[0]].n}: ${x[1]} x ${x[2]}</li>`).join('')}</ol><button class="${k === nd ? 'btn' : 'ghost'}" data-act="start" data-k="${k}">Start ${p.n}</button></div>`;
-  }).join('')}</div>
-  <div class="card" style="margin-top:16px"><h3>How each session runs</h3><ul class="cues"><li>Warm up 5 minutes on the bike, then 2 lighter ramp-up sets on the first lift.</li><li>Leave 1 to 2 reps in the tank on every set.</li><li>When every set hits the top of the rep range, add 2.5 kg (or the next dumbbell) next time.</li><li>Finish with a 10 to 15 minute incline walk at 10 to 12% and about 5 km/h.</li><li>Keep your 10,000 steps on rest days.</li></ul>
+  <p class="note">Dark ring: planned gym day. Green: done. ${doneN} of ${days.length} sessions done this week.</p>
+  <div class="card nextup"><span class="upill">Up next</span><h2>${next.n}</h2><p class="note" style="margin:0">${next.t} · ${next.x.length} exercises · about an hour plus a 10 to 15 minute walk</p>
+  ${list(nd)}<button class="btn wide" data-act="start" data-k="${nd}">Start ${next.n}</button></div>
+  <div class="sec"><h2>The rotation</h2><small>Miss a day and the next one waits</small></div>
+  <div class="stack12">${ORDER.filter((k) => k !== nd)
+    .map((k) => `<details class="card sesd"><summary><span><b>${PROG[k].n}</b><small>${PROG[k].t} · ${PROG[k].x.length} exercises</small></span></summary>${list(k)}<button class="ghost" data-act="start" data-k="${k}">Start ${PROG[k].n}</button></details>`)
+    .join('')}</div>
+  <div class="card" style="margin-top:12px"><h3>How each session runs</h3><ul class="cues"><li>Warm up 5 minutes on the bike, then 2 lighter ramp-up sets on the first lift.</li><li>Leave 1 to 2 reps in the tank on every set.</li><li>When every set hits the top of the rep range, add 2.5 kg (or the next dumbbell) next time.</li><li>Finish with a 10 to 15 minute incline walk at 10 to 12% and about 5 km/h.</li><li>Keep your 10,000 steps on rest days.</li></ul>
   <p class="note">New to lifting, injured, or managing a health condition? Get a trainer or physio to check your technique first.</p></div></section>`;
 }
 
