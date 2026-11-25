@@ -1,0 +1,76 @@
+name: Android device check
+
+# Boots Android emulators, installs the test app and drives every screen in light mode, dark mode and large text,
+# with the on-screen keyboard and the back button. Saves full-screen screenshots and the app's errors as an
+# artifact. Run it by hand from the Actions tab, or push a branch named audit/<anything>.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['audit/**']
+
+concurrency:
+  group: android-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  device:
+    name: Device check (Android ${{ matrix.api }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Install
+        run: |
+          npm ci
+          npm i --no-save playwright-core@1.63.0
+      - name: Build the web app and copy it into Android
+        run: |
+          npm run build
+          npx cap sync android
+      - name: Keep one debug signing key across builds
+        uses: actions/cache@v5
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+      - name: Build the debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Drive the app on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          OUT: emu-out
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            node scripts/android-check.mjs
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-check-android-${{ matrix.api }}
+          path: emu-out/
+          retention-days: 7
