@@ -25,7 +25,7 @@ export interface State {
   v: 2;
   profile: Profile | null;
   targets: Targets;
-  prefs: { plan: boolean; gymDays: number[]; haptics: boolean; currency: 'INR' | 'AUD'; crash?: boolean }; // crash: undefined means on
+  prefs: { plan: boolean; gymDays: number[]; haptics: boolean; currency: 'INR' | 'AUD'; crash?: boolean; adjusted?: string }; // crash: undefined means on. adjusted: when the weekly check-in last changed the calorie target
   days: Record<string, DayLog>;
   weights: Record<string, number>;
   myFoods: Food[];

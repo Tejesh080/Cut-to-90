@@ -5,8 +5,10 @@ import { haptic } from '../native';
 import { val } from '../nutrients';
 import { $, DAYS, MON, esc, fmt, nice, num, parseDate, sum, today } from '../util';
 import { EX, MAIN_LIFTS, PROG, e1rm } from '../data/workouts';
+import { checkIn, checkinCard } from './checkin';
 
-function weightCard() {
+/** `warnings` is off when the weekly check-in is showing, which gives the same advice. */
+function weightCard(warnings = true) {
   const es = wEntries(S.weights),
     p = S.profile!;
   let stats = '',
@@ -24,9 +26,9 @@ function weightCard() {
       } else proj = 'Not trending down yet';
     }
     stats = `<div class="stats"><div class="stat"><b>${cur.toFixed(1)}</b><small>7-day avg kg</small></div><div class="stat"><b>${lost >= 0 ? '-' : '+'}${Math.abs(lost).toFixed(1)}</b><small>kg since ${p.startKg}</small></div><div class="stat"><b>${Math.max(0, cur - p.goalKg).toFixed(1)}</b><small>kg to ${p.goalKg}</small></div><div class="stat"><b>${rate == null ? '-' : (rate > 0 ? '+' : '') + rate.toFixed(2)}</b><small>kg per week</small></div></div><p class="note">Projected goal date: <b>${proj}</b></p>`;
-    if (rate != null && rate < -1.2) warn = `<div class="warn">You're losing more than 1 kg a week. That's fast enough to cost muscle; consider eating a little more.</div>`;
+    if (warnings && rate != null && rate < -1.2) warn = `<div class="warn">You're losing more than 1 kg a week. That's fast enough to cost muscle; consider eating a little more.</div>`;
     const st = stalled(es);
-    if (st) warn = `<div class="warn">Your 7-day average has barely moved in 3 weeks (${st.from.toFixed(1)} to ${st.to.toFixed(1)} kg). Check portions by weighing rice and oil for a few days, or trim about 150 kcal.</div>`;
+    if (warnings && st) warn = `<div class="warn">Your 7-day average has barely moved in 3 weeks (${st.from.toFixed(1)} to ${st.to.toFixed(1)} kg). Check portions by weighing rice and oil for a few days, or trim about 150 kcal.</div>`;
   }
   return `<div class="card" style="margin-top:12px"><h3>Weigh-ins</h3>
   <form data-form="weigh" style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:8px;margin:8px 0;align-items:end"><label>Date<input name="date" type="date" value="${today()}" max="${today()}"></label><label>Weight (kg)<input name="kg" type="number" inputmode="decimal" step="any" min="30" max="300" placeholder="${p.startKg}"></label><button class="btn blue">Log</button></form>
@@ -166,9 +168,11 @@ function vProgress() {
     const path = pts.map((v, i) => `${pts.length === 1 ? 40 : ((i / (pts.length - 1)) * 76 + 2).toFixed(1)},${(26 - ((v - mn) / rg) * 24).toFixed(1)}`).join(' ');
     return `<div class="lift"><span><b>${EX[k].n}</b><br><small>estimated 1 rep max</small></span><span class="num" style="font-size:20px;font-weight:600;text-align:right">${b.toFixed(0)} kg<br><small>${b >= a ? '+' : ''}${(b - a).toFixed(1)} kg</small></span><svg viewBox="0 0 80 28" aria-hidden="true"><polyline points="${path}" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--ink)"/>${pts.length === 1 ? `<circle cx="40" cy="14" r="3" fill="currentColor" style="color:var(--ink)"/>` : ''}</svg></div>`;
   }).join('');
+  const ck = checkIn();
   return `<section class="wrap">
+  ${ck ? checkinCard(ck) : ''}
   ${trendCard()}
-  ${weightCard()}
+  ${weightCard(!ck)}
   <div class="card" style="margin-top:12px"><h3>Strength</h3>${lifts || '<p class="empty">Finish a workout to start tracking your main lifts.</p>'}</div>
   <div class="card" style="margin-top:12px"><h3>Recent workouts</h3>${done.length ? `<ul class="list">${done.slice(0, 10).map((s) => {
     const sets = Object.values(s.ex).flat().filter((x) => x.ok),
