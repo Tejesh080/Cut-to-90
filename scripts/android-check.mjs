@@ -65,6 +65,24 @@ async function seen(label) {
 }
 
 let page = null;
+let lastPid = null;
+// After a restart the old WebView can stay in Playwright's list for a moment, so wait for one from the new process.
+async function freshWebView() {
+  for (let i = 0; i < 60; i++) {
+    const wv = device.webViews().find((w) => w.pkg() === PKG && w.pid() !== lastPid);
+    if (wv) {
+      try {
+        const p = await wv.page();
+        lastPid = wv.pid();
+        return p;
+      } catch (e) {
+        note(`WebView ${wv.pid()} not ready: ${e.message.split('\n')[0]}`);
+      }
+    }
+    await sleep(500);
+  }
+  throw new Error('The app did not start a new WebView within 30 seconds');
+}
 async function launch(label) {
   await sh(`am force-stop ${PKG}`);
   await sleep(800);
@@ -72,8 +90,7 @@ async function launch(label) {
   await sleep(450);
   await shot(`${label}-splash`, true);
   await sleep(5000);
-  const wv = await device.webView({ pkg: PKG });
-  page = await wv.page();
+  page = await freshWebView();
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') note(`console.${m.type()}: ${m.text()}`);
   });
