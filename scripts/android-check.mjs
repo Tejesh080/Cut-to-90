@@ -317,8 +317,10 @@ await step('session', async () => {
 await step('technique video', async () => {
   // Videos play through the live website's relay page inside the app, so this needs the site deployed.
   await page.click('[data-act=form] >> nth=0');
-  await sleep(7000);
-  note(`video frames: ${JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('iframe')].map((f) => f.src)))}`);
+  await sleep(1200);
+  await page.click('[data-act=vplay] >> nth=0');
+  await sleep(9000);
+  note(`video frames: ${JSON.stringify(page.frames().map((f) => f.url()).filter((u) => u && u !== 'about:blank'))}`);
   await shot('light-howto-video');
 });
 
