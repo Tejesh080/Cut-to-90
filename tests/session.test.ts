@@ -74,3 +74,15 @@ describe('rest timer', () => {
     expect(restLeft({ end: 60_000, total: 120 }, 70_000)).toEqual({ left: -10, frac: 0 });
   });
 });
+
+describe('training week strip', () => {
+  it('marks done days, missed gym days, upcoming gym days and today', async () => {
+    const { trainWeek } = await import('../src/views/train');
+    // Thursday 26 November 2026; gym Mon, Tue, Thu, Sat; trained Monday only
+    const w = trainWeek('2026-11-26', [0, 1, 3, 5], new Set([0]));
+    expect(w.map((d) => d.cls)).toEqual(['did', 'gym miss', '', 'gym', '', 'gym', '']);
+    expect(w.map((d) => d.now)).toEqual([false, false, false, true, false, false, false]);
+    expect(w[1].label).toBe('Tuesday, gym day, missed');
+    expect(w[0].day).toBe(23);
+  });
+});

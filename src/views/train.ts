@@ -3,7 +3,7 @@ import { lastSets, nextDay, sessions } from '../logic';
 import { restLeft, sessionProgress, sessionSummary } from '../session';
 import { tw, twAttr } from '../motion';
 import type { Session } from '../state';
-import { $, DAYS, LOCALE, dowOf, esc, fmt, nice, num, pad, tickSvg, today, weekStart } from '../util';
+import { $, DAYN, DAYS, LOCALE, addDays, dowOf, esc, fmt, nice, num, pad, parseDate, tickSvg, today, weekStart } from '../util';
 import { EX, ORDER, PROG, topOfRange, type Prescription } from '../data/workouts';
 import { haptic, isNative } from '../native';
 import { videoSrc } from '../video';
@@ -12,6 +12,24 @@ const openEx = new Set<string>();
 const videoOn = new Set<string>();
 const photoOn = new Set<string>();
 let discardArm = false;
+
+/** This week, Monday first: done, missed or upcoming gym days, and today. */
+export function trainWeek(d: string, gymDays: number[], did: Set<number>) {
+  const ws = weekStart(d);
+  return DAYS.map((n, i) => {
+    const day = addDays(ws, i),
+      gym = gymDays.includes(i),
+      done = did.has(i),
+      missed = gym && !done && day < d;
+    return {
+      letter: n[0],
+      day: parseDate(day).getDate(),
+      now: day === d,
+      cls: done ? 'did' : missed ? 'gym miss' : gym ? 'gym' : '',
+      label: `${DAYN[i]}${gym ? ', gym day' : ''}${done ? ', done' : missed ? ', missed' : ''}`,
+    };
+  });
+}
 
 function vTrain() {
   const a = S.active ? S.lifts[S.active] : null;
@@ -25,8 +43,10 @@ function vTrain() {
   const next = PROG[nd];
   const doneN = did.size;
   return `<section class="wrap">
-  <div class="week">${DAYS.map((n, i) => `<div class="wd ${days.includes(i) ? 'gym' : ''} ${did.has(i) ? 'did' : ''} ${i === dowOf(d) ? 'now' : ''}">${n}<i></i></div>`).join('')}</div>
-  <p class="note">Dark ring: planned gym day. Green: done. ${doneN} of ${days.length} sessions done this week.</p>
+  <div class="wk tw" role="list" aria-label="This week">${trainWeek(d, days, did)
+    .map((w) => `<div role="listitem" class="${w.now ? 'now' : ''}" aria-label="${w.label}">${w.letter}<span class="r ${w.cls}">${w.cls === 'did' ? tickSvg : w.day}</span></div>`)
+    .join('')}</div>
+  <p class="note">Ringed days are gym days. ${doneN} of ${days.length} sessions done this week.</p>
   <div class="card nextup"><span class="upill">Up next</span><h2>${next.n}</h2><p class="note" style="margin:0">${next.t} · ${next.x.length} exercises · about an hour plus a 10 to 15 minute walk</p>
   ${list(nd)}<button class="btn wide" data-act="start" data-k="${nd}">Start ${next.n}</button></div>
   <div class="sec"><h2>The rotation</h2><small>Miss a day and the next one waits</small></div>
@@ -149,19 +169,21 @@ function drawRest() {
   }
   el.innerHTML = `<div class="rest" role="timer" aria-label="Rest timer" style="--f:${frac.toFixed(3)}"><i class="rbar" aria-hidden="true"></i><b>${clock}</b><span class="rl">Rest, then ${esc(rest.name)}</span><button data-act="restadd">+30 s</button><button data-act="restskip">Skip</button></div>`;
 }
-// The minutes on the session card tick while the screen is open.
-setInterval(() => {
-  const m = $('#spmin');
-  const s = S?.active ? S.lifts[S.active] : null;
-  if (m && s) m.textContent = `${elapsed(s.t0)} min`;
-}, 20000);
-setInterval(() => {
-  document.querySelectorAll('.player.photo').forEach((d) => {
-    d.classList.toggle('alt');
-    const p = d.querySelector('.ph');
-    if (p) p.textContent = d.classList.contains('alt') ? 'End position' : 'Start position';
-  });
-}, 1300);
+if (typeof document !== 'undefined') {
+  // The minutes on the session card tick while the screen is open.
+  setInterval(() => {
+    const m = $('#spmin');
+    const s = S?.active ? S.lifts[S.active] : null;
+    if (m && s) m.textContent = `${elapsed(s.t0)} min`;
+  }, 20000);
+  setInterval(() => {
+    document.querySelectorAll('.player.photo').forEach((d) => {
+      d.classList.toggle('alt');
+      const p = d.querySelector('.ph');
+      if (p) p.textContent = d.classList.contains('alt') ? 'End position' : 'Start position';
+    });
+  }, 1300);
+}
 
 // ---------- finish summary ----------
 let lastDone: string | null = null;
@@ -314,26 +336,28 @@ function setField(t: HTMLInputElement) {
   else row.r = v == null ? '' : v;
   return s;
 }
-document.addEventListener('input', (e) => {
-  const t = e.target as HTMLInputElement;
-  if (t.dataset?.set) setField(t);
-});
-document.addEventListener('change', (e) => {
-  const t = e.target as HTMLInputElement;
-  if (!t.dataset?.set) return;
-  const s = setField(t);
-  if (!s) return;
-  const [ex, i, f] = t.dataset.set.split('|');
-  if (f === 'kg' && t.value !== '') {
-    // Carry the weight down to later empty sets. Update the inputs in place: re-rendering here would
-    // swallow the tap on the tick button that caused this blur.
-    s.ex[ex].forEach((x, j) => {
-      if (j > +i && !x.ok && x.kg === '') {
-        x.kg = num(t.value) ?? '';
-        const el = document.querySelector<HTMLInputElement>(`[data-set="${ex}|${j}|kg"]`);
-        if (el) el.value = String(x.kg);
-      }
-    });
-  }
-  save();
-});
+if (typeof document !== 'undefined') {
+  document.addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.dataset?.set) setField(t);
+  });
+  document.addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (!t.dataset?.set) return;
+    const s = setField(t);
+    if (!s) return;
+    const [ex, i, f] = t.dataset.set.split('|');
+    if (f === 'kg' && t.value !== '') {
+      // Carry the weight down to later empty sets. Update the inputs in place: re-rendering here would
+      // swallow the tap on the tick button that caused this blur.
+      s.ex[ex].forEach((x, j) => {
+        if (j > +i && !x.ok && x.kg === '') {
+          x.kg = num(t.value) ?? '';
+          const el = document.querySelector<HTMLInputElement>(`[data-set="${ex}|${j}|kg"]`);
+          if (el) el.value = String(x.kg);
+        }
+      });
+    }
+    save();
+  });
+}
