@@ -1,0 +1,20 @@
+// Android's text size setting (and Chrome's text scaling) enlarges every font but not the boxes around them: px and
+// even em lengths stay put. The app reads how much text has grown and puts it in the --ts CSS variable, so the few
+// fixed-size pieces (the protein ring) can grow with it and the hero number can stay its normal size.
+
+/** The body is styled at this size; anything larger means the phone scaled text up. */
+const BODY_PX = 15;
+
+/** How much the phone scaled text, from the body's computed font size: 1 to 2, rounded to hundredths. */
+export function textScaleFrom(bodyFontPx: number): number {
+  if (!Number.isFinite(bodyFontPx) || bodyFontPx <= 0) return 1;
+  const s = Math.round((bodyFontPx / BODY_PX) * 100) / 100;
+  return Math.min(2, Math.max(1, s));
+}
+
+/** Measures the text scale and stores it in --ts on the root element. Cheap enough to call on every resume. */
+export function applyTextScale() {
+  if (typeof document === 'undefined' || !document.body) return;
+  const s = textScaleFrom(parseFloat(getComputedStyle(document.body).fontSize));
+  document.documentElement.style.setProperty('--ts', String(s));
+}

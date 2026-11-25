@@ -77,4 +77,9 @@ describe('tweened values', () => {
     expect(h).toContain('<span class="dsep">,</span>');
     expect(h).toContain('translateY(0%)');
   });
+  it('sizes each digit window from the digit itself, so it grows with Android text size', () => {
+    // Android's text size setting scales glyphs but not em lengths, so the window can't be an em height.
+    const h = rollDigits('k', '1,385');
+    expect([...h.matchAll(/class="dcol" data-d="(\d)"/g)].map((m) => m[1])).toEqual(['1', '3', '8', '5']);
+  });
 });
