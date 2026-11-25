@@ -52,6 +52,8 @@ Vanilla TypeScript (strict) with Vite 8. No UI framework. Capacitor 8 wraps the 
 - User-facing copy: plain English, sentence case, no em dashes.
 - Never commit secrets: `.env`, keystores (`*.jks`), API keys, `android/local.properties`. AI and billing keys belong in Supabase or GitHub secrets, never in the app.
 - Raise `versionCode` in `android/app/build.gradle` for every Play upload.
+- Dark mode in the Android app comes from `MainActivity`, which sets `<html data-theme>` from the phone's night mode, because Android WebView can report a light colour scheme in dark mode. Colour everything with `light-dark()` and the theme variables in `src/styles.css`, never with `prefers-color-scheme` alone.
+- Android's text size setting enlarges fonts but not px or em boxes. `--ts` (`src/textscale.ts`) holds the scale. Text in fixed-size boxes must be able to wrap, or size itself with `--ts`.
 
 ## Workflow
 
@@ -59,6 +61,7 @@ Several people and agents work on this repo in parallel.
 - Work on a branch (`feature/<short-name>`), never directly on `main`. Pull `main` before you start.
 - Open a pull request. CI (tests and build) and the Android APK build must be green before merging.
 - Keep pull requests to one feature so they don't collide with other agents' work.
+- Check screen changes on Android with the device check: it drives every screen on Android 35 and 36 emulators in light mode, dark mode and large text, and saves screenshots. Run it from the Actions tab (Android device check) or push an `audit/<name>` branch (`scripts/android-check.mjs`).
 
 ## Coming next
 

@@ -18,7 +18,8 @@
         <item name="android:windowBackground">@color/app_background</item>
         <item name="android:statusBarColor">@color/app_background</item>
         <item name="android:navigationBarColor">@color/app_navigation_bar</item>
-        <!-- WebView picks light or dark for the page from this flag. Without it the app stays light in dark mode. -->
+        <!-- Tells WebView whether the app is light or dark. Some WebView versions ignore it, so MainActivity also
+             sets data-theme on the page. -->
         <item name="android:isLightTheme" tools:targetApi="q">@bool/app_is_light</item>
     </style>
 
