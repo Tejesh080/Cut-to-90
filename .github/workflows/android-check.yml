@@ -69,7 +69,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            node scripts/android-check.mjs
+            node scripts/android-check.mjs || { adb logcat -d -v threadtime > emu-out/logcat-after-failure.txt 2>&1; adb logcat -d -b crash > emu-out/crash-buffer.txt 2>&1; exit 1; }
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@v7
