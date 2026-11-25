@@ -43,7 +43,7 @@ describe('Indian meal plans', () => {
             expect(grams).toBeGreaterThan(0);
             const f = getFood(id);
             expect(f, `Missing food id ${id} in ${diet} meal "${meal.name}"`).not.toBeNull();
-            expect(['i', 's', 'f']).toContain(f!.src);
+            expect(['i', 'n', 's', 'f']).toContain(f!.src); // n: IFCT 2017 (plain paneer)
             if (f!.src === 'i') indbCount++;
           }
         }

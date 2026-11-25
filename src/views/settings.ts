@@ -137,7 +137,7 @@ function vSettings() {
   <p class="note" style="margin-top:6px">Every logged food with its date, meal, grams, calories and macros, as a CSV file for Excel, Google Sheets or your dietitian.</p>
   <div class="row" style="margin-top:10px"><button class="ghost danger" data-act="wipe">${wipeArm ? 'Tap again to delete everything' : 'Delete all my data'}</button></div></div>
   <div class="card" style="margin-top:16px"><h3>About</h3>
-  <p>Cut to 90 ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020.</p>
+  <p>Cut to 90 ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024). Paneer: Indian Food Composition Tables 2017 (ICMR-NIN). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020.</p>
   <p class="note">General fitness and wellness information only. Not a medical device and not medical advice. <a href="privacy.html">Privacy policy</a></p></div></section>`;
 }
 view('settings', vSettings, undefined, () => ({ sub: 'Your targets, plan and data', title: 'Settings' }));

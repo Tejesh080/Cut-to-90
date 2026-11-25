@@ -113,6 +113,7 @@ function detailBody() {
   <h3 style="font-size:19px;margin-top:8px">Vitamins and minerals</h3><div id="fmic">${nutriKv(forGrams(f, F.grams))}</div>
   ${f.src === 'r' ? '<p class="note">Home recipe estimate, worked out from USDA ingredients for a typical home version.</p>' : ''}
   ${f.src === 'o' ? '<p class="note">From Open Food Facts, a crowd-sourced database. Check it against the label.</p>' : ''}
+  ${f.src === 'n' ? '<p class="note">From the Indian Food Composition Tables (IFCT 2017, ICMR-NIN). Nutrients they don\'t give are left out.</p>' : ''}
   ${f.x?.length ? `<p class="note">Some ingredients have no data for ${f.x.map((k) => META[k].label.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())).join(', ')}, so those are at least the amounts shown.</p>` : ''}
   ${f.src === 'i' ? '<p class="note">Standard Indian recipe from the Indian Nutrient Databank. Home cooking varies, especially oil and ghee, so treat these as estimates. Vitamin B12 is not measured in this data.</p>' : ''}`;
 }

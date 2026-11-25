@@ -48,6 +48,7 @@ Vanilla TypeScript (strict) with Vite 8. No UI framework. Capacitor 8 wraps the 
 - Old saves must keep loading. Any change to `State` needs a `migrate()` path and a test.
 - Calorie targets never go below 1500 kcal (men) or 1200 kcal (women), including custom targets. No medical claims or diagnoses in copy.
 - Indian Nutrient Databank rows (source `i`) are estimates of standard recipes; keep the note shown in the food detail.
+- Plain Indian foods USDA lacks or gets wrong come from IFCT 2017 (source `n`, in `scripts/build_foods.py`). Deep-fried INDB dishes count only the oil they absorb (`OIL_UPTAKE` in `scripts/build_indb.py`), and INDB vitamin D uses D3 only.
 - User-facing copy: plain English, sentence case, no em dashes.
 - Never commit secrets: `.env`, keystores (`*.jks`), API keys, `android/local.properties`. AI and billing keys belong in Supabase or GitHub secrets, never in the app.
 - Raise `versionCode` in `android/app/build.gradle` for every Play upload.

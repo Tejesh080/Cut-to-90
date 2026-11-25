@@ -10,7 +10,7 @@ import { sig } from './util';
 export interface Food {
   id: number | string;
   name: string;
-  src: 's' | 'f' | 'r' | 'i' | 'u' | 'o';
+  src: 's' | 'f' | 'r' | 'i' | 'n' | 'u' | 'o';
   v: NVec;
   portions: [string, number][];
   brand?: string;
@@ -22,7 +22,7 @@ export interface Food {
   recipe?: { items: { f: Food; g: number }[]; servings: number; cooked: number | null };
 }
 
-export const SRC_LABEL: Record<Food['src'], string> = { s: 'USDA', f: 'USDA', r: 'Home recipe', i: 'Indian recipe (INDB)', u: 'My food', o: 'Barcode' };
+export const SRC_LABEL: Record<Food['src'], string> = { s: 'USDA', f: 'USDA', r: 'Home recipe', i: 'Indian recipe (INDB)', n: 'IFCT 2017', u: 'My food', o: 'Barcode' };
 
 type RawRow = [number | string, string, Food['src'], NVec, [string, number][], string?];
 interface Raw { v: number; n: string[]; f: RawRow[] }
@@ -116,6 +116,13 @@ export const ALIASES: Record<string, string> = {
   'Pigeon peas (red gram), mature seeds, cooked, boiled, without salt': 'toor dal arhar dal tuvar dal',
   'Chickpeas, from dried, no added fat': 'chana kabuli chana',
   'Peanuts, roasted, unsalted': 'moongphali groundnut',
+  Paneer: 'cottage cheese',
+  'Chai (tea with milk and sugar)': 'masala chai',
+  'Bread, whole wheat': 'brown bread atta bread',
+  'Instant noodles (Maggi style), cooked': 'maggi',
+  'Salad, kachumber (cucumber, tomato, onion)': 'kachumber green salad',
+  'Potato bonda (Aloo bonda)': 'batata vada',
+  Buttermilk: 'chaas chaach mattha',
 };
 
 /** Everyday foods that should beat mixed dishes when the search is a single word like 'rice' or 'egg'. */
@@ -189,7 +196,13 @@ export const STAPLES = new Set([
   "Tea, hot, leaf, black",
   "Sugar, white, granulated or lump",
   "Honey",
-  "Cheese, paneer",
+  "Paneer",
+  "Buttermilk",
+  "Chai (tea with milk and sugar)",
+  "Dal tadka (toor dal), home style",
+  "Moong dal (yellow), home style",
+  "Jeera rice, home style",
+  "Salad, kachumber (cucumber, tomato, onion)",
   "Tea, hot, with milk",
   "Yogurt, low fat milk, plain",
   "Mung beans, mature seeds, cooked, boiled, without salt",
@@ -200,10 +213,10 @@ export const STAPLES = new Set([
   "Idli",
   "Poha",
   "Plain khitchdi (Plain khichri/khichdi)",
-  "Curd rice (Dahi bhaat/Dahi chawal/ Perugu annam/Daddojanam/Thayir saadam)",
 ]);
 
-const SRC_BONUS: Record<Food['src'], number> = { u: 22, o: 20, i: 8, r: 6, f: 5, s: 0 };
+// The user's own and scanned foods beat even a staple matched by name (a staple can gain about 36).
+const SRC_BONUS: Record<Food['src'], number> = { u: 40, o: 38, i: 8, n: 8, r: 6, f: 5, s: 0 };
 
 /** Matching is by word prefix, so a rough singular stem lets "eggs", "potatoes" and "berries" match too. */
 export const stem = (w: string) =>

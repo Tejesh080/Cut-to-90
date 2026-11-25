@@ -160,7 +160,7 @@ HARIYALI_FISH = "Hariyali Fish Tikka"
 
 # USDA staples used across Indian plans
 TONED_MILK = "Milk, whole"  # Indian toned milk is ~3% fat
-PANEER = "Cheese, paneer"
+PANEER = "Paneer"  # IFCT 2017 (source "n"); USDA's "Cheese, paneer" had 22.5 g carbs per 100 g
 HUNG_CURD = "Yogurt, Greek, plain, whole milk"
 SOYA_DRY = "Textured vegetable protein, dry"
 BOILED_SOYA = "Soybeans, mature cooked, boiled, without salt"
@@ -506,7 +506,7 @@ def build_days(plan, lookup, n, diet=None, food_meta=None):
                 if diet is not None:
                     src = f[2]
                     tag = f[5] if len(f) > 5 else ""
-                    if src not in ("i", "s", "f"):
+                    if src not in ("i", "n", "s", "f"):
                         raise SystemExit(f"Disallowed source {src!r} for {ing} in {diet}")
                     if ing == WHEY:
                         whey_uses += 1
@@ -565,10 +565,10 @@ def main():
     by_name = {}
     for f in db["f"]:
         by_name.setdefault(f[1], f)
-    # For Indian plans, prefer INDB ("i") over USDA ("f"/"s") when names overlap (e.g. Idli, Chicken curry).
+    # For Indian plans, prefer INDB ("i") and IFCT ("n") over USDA ("f"/"s") when names overlap (e.g. Idli, Chicken curry).
     by_name_in = {}
     for f in db["f"]:
-        if f[2] == "i":
+        if f[2] in ("i", "n"):
             by_name_in.setdefault(f[1], f)
     for f in db["f"]:
         if f[2] in ("f", "s"):
