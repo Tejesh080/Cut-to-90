@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { calcTargets, microTargets, bmr, I, checkCustomTargets, kcalFloor, dietOf, type Profile } from '../src/nutrients';
+import { ACTIVITY, calcTargets, microTargets, bmr, I, checkCustomTargets, kcalFloor, dietOf, type Profile } from '../src/nutrients';
 import { setDB, search, forGrams, fromOFF, tokens, getFood, defaultGrams } from '../src/foods';
 import { avg7, weeklyRate, stalled, wEntries } from '../src/trend';
 import { migrate } from '../src/state';
 import { weeklyCost, SHOP_TEMPLATE } from '../src/data/shop';
 import { PLAN } from '../src/data/plan';
-import { addDays, fmt, money } from '../src/util';
+import { addDays, fmt, money, signedKg } from '../src/util';
 
 const raw = JSON.parse(readFileSync(new URL('../public/foods.json', import.meta.url), 'utf8'));
 setDB(raw);
@@ -190,5 +190,24 @@ describe('formatting', () => {
     expect(money(45.5, 'INR')).toBe('₹45.50');
     expect(money(9.99, 'AUD')).toBe('$9.99');
     expect(fmt(1234567)).toBe('12,34,567');
+  });
+});
+
+describe('signed weight changes', () => {
+  it('shows a sign for real changes', () => {
+    expect(signedKg(-2.46)).toBe('-2.5');
+    expect(signedKg(1)).toBe('+1.0');
+    expect(signedKg(-0.123, 2)).toBe('-0.12');
+  });
+  it('never shows minus zero or plus zero', () => {
+    expect(signedKg(0)).toBe('0.0');
+    expect(signedKg(-0.04)).toBe('0.0');
+    expect(signedKg(0.004, 2)).toBe('0.00');
+  });
+});
+
+describe('activity choices', () => {
+  it('fit on one line of a phone dropdown, which cuts longer text off', () => {
+    for (const a of ACTIVITY) expect(a.label.length, a.label).toBeLessThanOrEqual(30);
   });
 });
