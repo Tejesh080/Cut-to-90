@@ -1,7 +1,9 @@
 import { S, act, forms, render, save, toast, view } from '../app';
 import { avg7, dayTotals, sessions, stalled, wEntries, weeklyRate } from '../logic';
+import { trendSeries, trendSummary, type Metric, type TrendPt } from '../trend';
+import { haptic } from '../native';
 import { val } from '../nutrients';
-import { $, MON, addDays, esc, fmt, nice, num, parseDate, sum, today } from '../util';
+import { $, DAYS, MON, esc, fmt, nice, num, parseDate, sum, today } from '../util';
 import { EX, MAIN_LIFTS, PROG, e1rm } from '../data/workouts';
 
 function weightCard() {
@@ -26,30 +28,123 @@ function weightCard() {
     const st = stalled(es);
     if (st) warn = `<div class="warn">Your 7-day average has barely moved in 3 weeks (${st.from.toFixed(1)} to ${st.to.toFixed(1)} kg). Check portions by weighing rice and oil for a few days, or trim about 150 kcal.</div>`;
   }
-  return `<div class="card"><h3>Body weight</h3>
+  return `<div class="card" style="margin-top:12px"><h3>Weigh-ins</h3>
   <form data-form="weigh" style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:8px;margin:8px 0;align-items:end"><label>Date<input name="date" type="date" value="${today()}" max="${today()}"></label><label>Weight (kg)<input name="kg" type="number" inputmode="decimal" step="any" min="30" max="300" placeholder="${p.startKg}"></label><button class="btn blue">Log</button></form>
   ${stats}${warn}
-  <div class="fig"><svg id="wchart" aria-label="Weight chart with 7-day average"></svg></div>
-  <p class="note">Dots are daily weigh-ins; the line is the 7-day average. Weigh in each morning on the same scale and judge progress by the line.</p>
+  <p class="note">Weigh in each morning on the same scale and judge progress by the 7-day average, not single days.</p>
   ${es.length ? `<details><summary>All weigh-ins (${es.length})</summary><ul class="list">${es.slice().reverse().slice(0, 90).map((e) => `<li class="row sb"><span>${nice(e[0], true)}</span><span><b>${e[1].toFixed(1)} kg</b> <button class="ghost sm" data-act="wdel" data-k="${e[0]}" aria-label="Delete ${e[0]}">Delete</button></span></li>`).join('')}</ul></details>` : ''}</div>`;
 }
 
-function nutritionCard() {
-  const d = today(),
-    T = S.targets;
-  const days = Array.from({ length: 14 }, (_, i) => addDays(d, i - 13));
-  const k = days.map((x) => val(dayTotals(x), 'kcal')),
-    pr = days.map((x) => val(dayTotals(x), 'protein'));
-  const logged = days.filter((_, i) => k[i] > 0);
-  if (!logged.length) return `<div class="card"><h3>Eating, last 14 days</h3><p class="empty">Log a few days of food to see your averages here.</p></div>`;
-  const avgK = sum(k.filter((x) => x > 0), (x) => x) / logged.length,
-    avgP = sum(pr.filter((x, i) => k[i] > 0), (x) => x) / logged.length;
-  const max = Math.max(T.kcal * 1.3, ...k);
-  const bars = k.map((x, i) => `<i class="${x > T.kcal * 1.05 ? 'over' : ''}" style="height:${((x / max) * 100).toFixed(1)}%" title="${nice(days[i])}: ${fmt(x)} kcal"></i>`).join('');
-  return `<div class="card"><h3>Eating, last 14 days</h3>
-  <div class="stats"><div class="stat"><b>${fmt(avgK)}</b><small>avg kcal (target ${fmt(T.kcal)})</small></div><div class="stat"><b>${Math.round(avgP)} g</b><small>avg protein (target ${T.protein})</small></div><div class="stat"><b>${logged.length}</b><small>days logged</small></div></div>
-  <div class="bars7" aria-label="Calories per day for the last 14 days">${bars}<span class="tl" style="bottom:${((T.kcal / max) * 100).toFixed(1)}%"></span></div>
-  <p class="note">Each bar is a day; the dashed line is your calorie target. Red bars are more than 5% over. Averages only count days you logged.</p></div>`;
+// ---------- Trends: one chart for weight, calories or protein ----------
+let metric: Metric = 'w';
+let range = 30;
+let sel = -1;
+const METRIC: Record<Metric, string> = { w: 'Weight', k: 'Calories', p: 'Protein' };
+const eaten = (d: string) => {
+  const t = dayTotals(d);
+  return { kcal: val(t, 'kcal'), protein: val(t, 'protein') };
+};
+const series = () => trendSeries(metric, range, today(), S.weights, eaten);
+const unit = () => (metric === 'w' ? 'kg' : metric === 'k' ? 'kcal' : 'g');
+const target = () => (metric === 'k' ? S.targets.kcal : metric === 'p' ? S.targets.protein : null);
+
+function trendCard() {
+  const pts = series(),
+    sum0 = trendSummary(metric, pts),
+    T = target();
+  let head: string;
+  if (sum0.now == null) head = `<small>${metric === 'w' ? 'No weigh-ins in this range yet' : 'Nothing logged in this range yet'}</small><b class="tbig num">-</b>`;
+  else if (metric === 'w')
+    head = `<small>7-day average</small><b class="tbig num">${sum0.now.toFixed(1)}<span>kg</span></b><small class="num">${sum0.change == null ? `${sum0.days} weigh-in${sum0.days === 1 ? '' : 's'}` : `${sum0.change <= 0 ? '−' : '+'}${Math.abs(sum0.change).toFixed(1)} kg in ${range} days`}</small>`;
+  else
+    head = `<small>Average on logged days</small><b class="tbig num">${fmt(sum0.now)}<span>${unit()}</span></b><small class="num">Target ${fmt(T!)} ${unit()} · ${sum0.days} of ${range} days logged</small>`;
+  const segs = (['w', 'k', 'p'] as Metric[]).map((m) => `<button data-act="tmetric" data-k="${m}" aria-pressed="${m === metric}">${METRIC[m]}</button>`).join('');
+  const chips = [7, 30, 90].map((r) => `<button class="chip" data-act="trange" data-k="${r}" aria-pressed="${r === range}">${r} days</button>`).join('');
+  return `<section class="card trend" aria-label="Trends">
+  <div class="seg" role="group" aria-label="What to show">${segs}</div>
+  <div class="thead">${head}</div>
+  <div class="chips" role="group" aria-label="Range" style="margin-top:6px">${chips}</div>
+  <div class="fig tfig"><svg id="tchart" tabindex="0" role="img" aria-label="${METRIC[metric]} for the last ${range} days. Use the arrow keys to move between days."></svg></div>
+  <p id="tday" class="tday num" aria-live="polite">${dayLine(pts)}</p></section>`;
+}
+
+function dayLine(pts: TrendPt[]) {
+  if (sel < 0 || sel >= pts.length) return metric === 'w' ? 'Dots are weigh-ins, the line is the 7-day average. Drag across the chart to see a day.' : 'Drag across the chart to see a day. The dashed line is your target.';
+  const p = pts[sel],
+    T = target();
+  const day = `${DAYS[(parseDate(p.d).getDay() + 6) % 7]} ${nice(p.d)}`;
+  if (metric === 'w') return `<b>${day}</b> · ${p.v != null ? `${p.v.toFixed(1)} kg` : 'no weigh-in'}${p.a != null ? ` · average ${p.a.toFixed(1)} kg` : ''}`;
+  if (p.v == null) return `<b>${day}</b> · nothing logged`;
+  return `<b>${day}</b> · ${fmt(p.v)} ${unit()} · ${Math.round((p.v / T!) * 100)}% of target`;
+}
+
+/** A round axis step at least `raw`: 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100 and so on. */
+export function niceStep(raw: number) {
+  const p = 10 ** Math.floor(Math.log10(Math.max(raw, 1e-6)));
+  return [1, 2, 2.5, 5, 10].map((m) => m * p).find((x) => x >= raw - 1e-9)!;
+}
+
+function drawTrend(s: SVGSVGElement) {
+  const W = s.clientWidth,
+    H = s.clientHeight;
+  if (!W || !H) return;
+  const pts = series(),
+    T = target(),
+    n = pts.length;
+  const L = 36,
+    R = 8,
+    Tp = 12,
+    B = 22,
+    cw = W - L - R,
+    ch = H - Tp - B;
+  const vals = pts.flatMap((p) => [p.v, p.a]).filter((v): v is number => v != null);
+  if (!vals.length) {
+    s.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="axis" style="font-size:13px">${metric === 'w' ? 'Log a weigh-in to start your trend' : 'Log food to see it here'}</text>`;
+    return;
+  }
+  const top = metric === 'w' ? Math.max(...vals) + 0.3 : Math.max(T! * 1.15, ...vals),
+    bot = metric === 'w' ? Math.min(...vals) - 0.3 : 0;
+  const step = niceStep((top - bot) / 3);
+  const lo = Math.floor(bot / step) * step,
+    hi = Math.max(lo + step * 2, Math.ceil(top / step) * step);
+  const bw = cw / n;
+  const x = (i: number) => (metric === 'w' ? L + (n === 1 ? cw / 2 : (i / (n - 1)) * cw) : L + i * bw + bw / 2);
+  const y = (v: number) => Tp + ((hi - v) / (hi - lo)) * ch;
+  // grid: 4 lines with labels
+  let g = '';
+  for (let v = lo; v <= hi + 1e-9; v += step)
+    g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="axis" x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${step < 1 ? v.toFixed(1) : fmt(v)}</text>`;
+  const lab = (i: number, anchor: string) => `<text class="axis" x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="${anchor}">${esc(nice(pts[i].d))}</text>`;
+  const xl = lab(0, 'start') + lab(Math.floor((n - 1) / 2), 'middle') + lab(n - 1, 'end');
+  let body = '';
+  if (metric === 'w') {
+    const av = pts.map((p, i) => (p.a != null ? [x(i), y(p.a)] : null)).filter((q): q is number[] => q != null);
+    if (av.length > 1) {
+      const line = av.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ');
+      body += `<polygon class="tarea" points="${av[0][0].toFixed(1)},${Tp + ch} ${line} ${av[av.length - 1][0].toFixed(1)},${Tp + ch}"/><polyline class="tline" points="${line}"/>`;
+    }
+    body += pts.map((p, i) => (p.v != null ? `<circle class="tdot" cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${n > 40 ? 2.4 : 3.4}"/>` : '')).join('');
+  } else {
+    const w = Math.max(2, Math.min(18, bw * 0.62));
+    body += pts
+      .map((p, i) => {
+        if (p.v == null) return `<rect class="tmiss" x="${(x(i) - w / 2).toFixed(1)}" y="${(Tp + ch - 3).toFixed(1)}" width="${w.toFixed(1)}" height="3" rx="1.5"/>`;
+        const top = y(p.v),
+          cls = metric === 'k' ? (p.v > T! * 1.05 ? 'tbar over' : 'tbar') : 'tbar pro';
+        return `<rect class="${cls}" x="${(x(i) - w / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1, Tp + ch - top).toFixed(1)}" rx="${Math.min(4, w / 2).toFixed(1)}"/>`;
+      })
+      .join('');
+    body += `<line class="ttarget" x1="${L}" x2="${W - R}" y1="${y(T!).toFixed(1)}" y2="${y(T!).toFixed(1)}"/>`;
+  }
+  let cur = '';
+  if (sel >= 0 && sel < n) {
+    const p = pts[sel],
+      cx = x(sel).toFixed(1);
+    cur = `<line class="tguide" x1="${cx}" x2="${cx}" y1="${Tp}" y2="${Tp + ch}"/>`;
+    const v = metric === 'w' ? (p.a ?? p.v) : p.v;
+    if (v != null) cur += `<circle class="tsel" cx="${cx}" cy="${y(v).toFixed(1)}" r="5.5"/>`;
+  }
+  s.innerHTML = g + body + xl + cur;
 }
 
 function vProgress() {
@@ -69,57 +164,74 @@ function vProgress() {
       mn = Math.min(...pts),
       rg = Math.max(...pts) - mn || 1;
     const path = pts.map((v, i) => `${pts.length === 1 ? 40 : ((i / (pts.length - 1)) * 76 + 2).toFixed(1)},${(26 - ((v - mn) / rg) * 24).toFixed(1)}`).join(' ');
-    return `<div class="lift"><span><b>${EX[k].n}</b><br><small>estimated 1 rep max</small></span><span class="num" style="font-size:22px;font-weight:700;text-align:right">${b.toFixed(0)} kg<br><small>${b >= a ? '+' : ''}${(b - a).toFixed(1)} kg</small></span><svg viewBox="0 0 80 28" aria-hidden="true"><polyline points="${path}" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--blue)"/>${pts.length === 1 ? `<circle cx="40" cy="14" r="3" fill="currentColor" style="color:var(--blue)"/>` : ''}</svg></div>`;
+    return `<div class="lift"><span><b>${EX[k].n}</b><br><small>estimated 1 rep max</small></span><span class="num" style="font-size:20px;font-weight:600;text-align:right">${b.toFixed(0)} kg<br><small>${b >= a ? '+' : ''}${(b - a).toFixed(1)} kg</small></span><svg viewBox="0 0 80 28" aria-hidden="true"><polyline points="${path}" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--ink)"/>${pts.length === 1 ? `<circle cx="40" cy="14" r="3" fill="currentColor" style="color:var(--ink)"/>` : ''}</svg></div>`;
   }).join('');
   return `<section class="wrap">
+  ${trendCard()}
   ${weightCard()}
-  <div class="grid2">${nutritionCard()}<div class="card"><h3>Strength</h3>${lifts || '<p class="empty">Finish a workout to start tracking your main lifts.</p>'}</div></div>
-  <div class="card" style="margin-top:16px"><h3>Recent workouts</h3>${done.length ? `<ul class="list">${done.slice(0, 10).map((s) => {
+  <div class="card" style="margin-top:12px"><h3>Strength</h3>${lifts || '<p class="empty">Finish a workout to start tracking your main lifts.</p>'}</div>
+  <div class="card" style="margin-top:12px"><h3>Recent workouts</h3>${done.length ? `<ul class="list">${done.slice(0, 10).map((s) => {
     const sets = Object.values(s.ex).flat().filter((x) => x.ok),
       vol = sum(sets, (x) => (+x.kg || 0) * (+x.r || 0));
     return `<li class="row sb"><span><b>${PROG[s.day].n}</b><br><small>${nice(s.date, true)}</small></span><span style="text-align:right">${sets.length} set${sets.length === 1 ? '' : 's'}<br><small>${fmt(vol)} kg moved</small></span></li>`;
   }).join('')}</ul>` : '<p class="empty">No finished workouts yet.</p>'}</div></section>`;
 }
 
-// ---------- chart ----------
+// ---------- chart events ----------
 let ro: ResizeObserver | null = null;
 function hookChart() {
-  const s = $<SVGSVGElement>('#wchart');
+  const s = $<SVGSVGElement>('#tchart');
   if (!s) return;
   ro?.disconnect();
-  ro = new ResizeObserver(() => drawW(s));
+  ro = new ResizeObserver(() => drawTrend(s));
   ro.observe(s);
+  const pick = (clientX: number) => {
+    const r = s.getBoundingClientRect(),
+      n = range,
+      L = 36,
+      cw = r.width - L - 8;
+    const f = (clientX - r.left - L) / cw;
+    const i = metric === 'w' ? Math.round(f * (n - 1)) : Math.floor(f * n);
+    setSel(Math.max(0, Math.min(n - 1, i)), s);
+  };
+  let down = false;
+  s.addEventListener('pointerdown', (e) => {
+    down = true;
+    s.setPointerCapture?.(e.pointerId);
+    haptic('tap');
+    pick(e.clientX);
+  });
+  s.addEventListener('pointermove', (e) => down && pick(e.clientX));
+  s.addEventListener('pointerup', () => (down = false));
+  s.addEventListener('pointercancel', () => (down = false));
+  s.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    setSel(sel < 0 ? range - 1 : Math.max(0, Math.min(range - 1, sel + (e.key === 'ArrowLeft' ? -1 : 1))), s);
+  });
 }
-function drawW(s: SVGSVGElement) {
-  const W = s.clientWidth,
-    H = s.clientHeight;
-  if (!W || !H) return;
-  const es = wEntries(S.weights);
-  if (es.length < 2) {
-    s.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="axis" style="font-size:14px">Log two weigh-ins to see your trend</text>`;
-    return;
-  }
-  const t0 = parseDate(es[0][0]).getTime(),
-    t1 = Math.max(parseDate(es[es.length - 1][0]).getTime(), t0 + 6 * 864e5);
-  const av = es.map((e) => [e[0], avg7(es, e[0])!] as [string, number]);
-  const vals = es.map((e) => e[1]).concat(av.map((a) => a[1]));
-  const lo = Math.floor(Math.min(...vals) - 0.5);
-  let hi = Math.ceil(Math.max(...vals) + 0.5);
-  if (hi - lo < 2) hi = lo + 2;
-  const L = 36,
-    R = 10,
-    T = 10,
-    B = 24;
-  const x = (d: string) => L + ((parseDate(d).getTime() - t0) / (t1 - t0)) * (W - L - R),
-    y = (v: number) => T + ((hi - v) / (hi - lo)) * (H - T - B);
-  const step = hi - lo > 8 ? 2 : 1;
-  let g = '';
-  for (let v = lo; v <= hi; v += step) g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
-  const dots = es.map((e) => `<circle cx="${x(e[0]).toFixed(1)}" cy="${y(e[1]).toFixed(1)}" r="3.2" fill="var(--mute)" opacity=".55"/>`).join('');
-  const line = `<polyline fill="none" stroke="var(--blue)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${av.map((a) => x(a[0]).toFixed(1) + ',' + y(a[1]).toFixed(1)).join(' ')}"/>`;
-  const xl = W < 520 ? '' : `<text class="axis" x="${L}" y="${H - 6}">${esc(nice(es[0][0]))}</text><text class="axis" x="${W - R}" y="${H - 6}" text-anchor="end">${esc(nice(es[es.length - 1][0]))}</text>`;
-  s.innerHTML = g + dots + line + xl;
+function setSel(i: number, s: SVGSVGElement) {
+  if (i === sel) return;
+  sel = i;
+  drawTrend(s);
+  const t = $('#tday');
+  if (t) t.innerHTML = dayLine(series());
 }
+
+act({
+  tmetric(k) {
+    metric = k as Metric;
+    sel = -1;
+    haptic('tap');
+    render(true);
+  },
+  trange(k) {
+    range = +k;
+    sel = -1;
+    haptic('tap');
+    render(true);
+  },
+});
 
 view('progress', vProgress, hookChart, () => ({ sub: 'Weight, eating and strength', title: 'Progress' }));
 
