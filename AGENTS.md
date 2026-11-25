@@ -16,6 +16,7 @@ Node 22. Python 3 with `openpyxl` only for data rebuilds.
 ```bash
 npm ci              # install
 npm run dev         # local dev server
+npm run lint        # ESLint (bug-catching rules)
 npm test            # Vitest, must pass before any commit
 npm run build       # type check (tsc --noEmit) and production build into dist/
 npm run android     # build, then copy into android/ (open android/ in Android Studio)
