@@ -1,0 +1,77 @@
+import type { PGlite } from '@electric-sql/pglite';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { asUser, freshDb } from './pg';
+
+const A = '00000000-0000-4000-8000-00000000000a';
+const B = '00000000-0000-4000-8000-00000000000b';
+let db: PGlite;
+
+beforeEach(async () => {
+  db = await freshDb([A, B]);
+});
+
+/** Runs as the Edge Function does: the service role. */
+async function asServer<T>(fn: () => Promise<T>): Promise<T> {
+  await db.exec('set role service_role');
+  try {
+    return await fn();
+  } finally {
+    await db.exec('reset role');
+  }
+}
+const take = async (uid: string, cap = 3) => (await db.query<{ n: number }>('select public.ai_take($1, $2) as n', [uid, cap])).rows[0].n;
+const pro = (uid: string, until = "now() + interval '30 days'") => db.exec(`insert into public.entitlements (user_id, pro_until) values ('${uid}', ${until})`);
+
+describe('AI allowance', () => {
+  it('refuses users without Pro, or whose Pro has ended', async () => {
+    expect(await asServer(() => take(A))).toBe(-1);
+    await pro(B, "now() - interval '1 day'");
+    expect(await asServer(() => take(B))).toBe(-1);
+  });
+
+  it('counts uses up to the daily cap, then refuses', async () => {
+    await pro(A);
+    expect(await asServer(() => take(A, 3))).toBe(1);
+    expect(await asServer(() => take(A, 3))).toBe(2);
+    expect(await asServer(() => take(A, 3))).toBe(3);
+    expect(await asServer(() => take(A, 3))).toBe(-2);
+  });
+
+  it('gives a use back after a provider failure, never below zero', async () => {
+    await pro(A);
+    await asServer(() => take(A, 1));
+    expect(await asServer(() => take(A, 1))).toBe(-2);
+    await asServer(() => db.query('select public.ai_refund($1)', [A]));
+    expect(await asServer(() => take(A, 1))).toBe(1);
+    await asServer(() => db.query('select public.ai_refund($1)', [A]));
+    await asServer(() => db.query('select public.ai_refund($1)', [A]));
+    const { rows } = await db.query<{ n: number }>('select n from public.ai_usage where user_id = $1', [A]);
+    expect(rows[0].n).toBe(0);
+  });
+
+  it('keeps each user to their own count', async () => {
+    await pro(A);
+    await pro(B);
+    await asServer(() => take(A, 2));
+    await asServer(() => take(A, 2));
+    expect(await asServer(() => take(B, 2))).toBe(1);
+  });
+
+  it('does not let the app grant itself Pro or uses', async () => {
+    await expect(asUser(db, A, () => db.exec(`insert into public.entitlements (user_id, pro_until) values ('${A}', now() + interval '1 year')`))).rejects.toThrow();
+    await expect(asUser(db, A, () => db.query('select public.ai_take($1, 100)', [A]))).rejects.toThrow();
+    await expect(asUser(db, A, () => db.query('select public.ai_refund($1)', [A]))).rejects.toThrow();
+    await expect(asUser(db, null, () => db.query('select * from public.ai_usage'))).rejects.toThrow();
+  });
+
+  it('lets a signed-in user read only their own Pro status and usage', async () => {
+    await pro(A);
+    await pro(B);
+    await asServer(() => take(A));
+    await asServer(() => take(B));
+    const ents = await asUser(db, A, () => db.query<{ user_id: string }>('select user_id from public.entitlements'));
+    expect(ents.rows.map((r) => r.user_id)).toEqual([A]);
+    const use = await asUser(db, A, () => db.query<{ user_id: string }>('select user_id from public.ai_usage'));
+    expect(use.rows.map((r) => r.user_id)).toEqual([A]);
+  });
+});

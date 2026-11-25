@@ -4,6 +4,7 @@ import { PGlite } from '@electric-sql/pglite';
 // The real migration, run against an in-process Postgres with small stand-ins for what Supabase provides
 // (the anon and authenticated roles, auth.users and auth.uid()), so row level security is tested for real.
 export const MIGRATION = readFileSync(new URL('../supabase/migrations/20261125000000_sync.sql', import.meta.url), 'utf8');
+export const AI_MIGRATION = readFileSync(new URL('../supabase/migrations/20261126000000_ai.sql', import.meta.url), 'utf8');
 export const SUPABASE_STUBS = `
   create role anon nologin;
   create role authenticated nologin;
@@ -16,11 +17,12 @@ export const SUPABASE_STUBS = `
   grant usage on schema public to anon, authenticated, service_role;
 `;
 
-/** A fresh database with the sync migration applied and the given users signed up. */
+/** A fresh database with every migration applied and the given users signed up. */
 export async function freshDb(users: string[]): Promise<PGlite> {
   const db = new PGlite();
   await db.exec(SUPABASE_STUBS);
   await db.exec(MIGRATION);
+  await db.exec(AI_MIGRATION);
   if (users.length) await db.exec(`insert into auth.users (id) values ${users.map((u) => `('${u}')`).join(', ')}`);
   return db;
 }
