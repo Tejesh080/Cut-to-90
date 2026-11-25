@@ -15,6 +15,9 @@ jobs:
     name: Build installable test app
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Uploads source maps for readable crash reports, on main only (pull requests skip it).
+      SENTRY_AUTH_TOKEN: ${{ github.event_name == 'push' && secrets.SENTRY_AUTH_TOKEN || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -52,6 +55,7 @@ jobs:
     timeout-minutes: 30
     env:
       HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
     steps:
       - name: Skip when no signing key is configured
         if: env.HAS_KEY != 'true'
