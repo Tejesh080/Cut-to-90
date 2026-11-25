@@ -49,7 +49,7 @@ export function rollDigits(id: string, text: string) {
       if (ch < '0' || ch > '9') return `<span class="dsep">${ch}</span>`;
       // Key each column by its place from the right so 999 to 1,000 rolls each place, not a shifted one.
       const key = `${id}-${chars.length - i}`;
-      return `<span class="dcol"><span class="dstack" ${twAttr(key)} style="${tw(key, 'transform', `translateY(${-Number(ch) * 10}%)`, 'translateY(0%)')}">${'0123456789'
+      return `<span class="dcol" data-d="${ch}"><span class="dstack" ${twAttr(key)} style="${tw(key, 'transform', `translateY(${-Number(ch) * 10}%)`, 'translateY(0%)')}">${'0123456789'
         .split('')
         .map((d) => `<span>${d}</span>`)
         .join('')}</span></span>`;

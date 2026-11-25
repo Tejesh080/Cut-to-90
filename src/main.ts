@@ -7,6 +7,7 @@ import './styles.css';
 import { ACT, FORMS, S, closeSheet, flushSave, go, render, reportError, route, setState, sheet, tab } from './app';
 import { initNative, isNative, setHaptics } from './native';
 import { startCrashReports } from './crash';
+import { applyTextScale } from './textscale';
 
 declare const __APP_VERSION__: string;
 import { prune } from './logic';
@@ -58,8 +59,12 @@ window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
 
 let lastDay = today();
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) void flushSave();
-  else if (today() !== lastDay) {
+  if (document.hidden) {
+    void flushSave();
+    return;
+  }
+  applyTextScale(); // the phone's text size may have changed while the app was in the background
+  if (today() !== lastDay) {
     lastDay = today();
     render();
   }
@@ -77,6 +82,7 @@ if (LIVE && /claude|anthropic/i.test(location.hostname)) {
   document.body.prepend(b);
 }
 
+applyTextScale();
 (async () => {
   setState(await loadState());
   prune(today());
