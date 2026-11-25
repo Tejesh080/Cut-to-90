@@ -49,6 +49,16 @@ await sh('settings put secure show_ime_with_hard_keyboard 1');
 await sh('settings put global hide_error_dialogs 1');
 await sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS');
 await sh('cmd uimode night no');
+// A just-booted emulator keeps starting system apps for a minute or two. Launching the app then starves it and
+// Android reports it as not responding, so wait for broadcasts to settle and the load to drop first.
+await sh('timeout 240 am wait-for-broadcast-idle');
+for (let i = 0; i < 60; i++) {
+  const load = parseFloat((await sh('cat /proc/loadavg')).split(' ')[0]);
+  if (!(load >= 4)) break;
+  if (i % 10 === 0) note(`waiting for the emulator to settle, load ${load}`);
+  await sleep(5000);
+}
+note(`load before start: ${(await sh('cat /proc/loadavg')).trim()}`);
 await sh('logcat -c');
 
 // Records errors, rejected promises and every toast the app shows, from the first line of the page.
