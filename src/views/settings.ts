@@ -54,7 +54,7 @@ const dayChips = (days: number[]) =>
   `<div class="chips wrapc">${DAYS.map((d, i) => `<button type="button" class="chip" data-act="tday" data-k="${i}" aria-pressed="${days.includes(i)}">${d}</button>`).join('')}</div>`;
 
 // ---------- welcome / onboarding ----------
-let wDays = [0, 1, 3, 4];
+const wDays = [0, 1, 3, 4];
 let wPlan = true;
 function vWelcome() {
   return `<section class="band"><div class="wrap"><h1>Cut to your goal weight, one plate at a time.</h1>
