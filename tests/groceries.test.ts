@@ -66,3 +66,29 @@ describe('plan to groceries', () => {
     expect(merged.filter((i) => i.id === 'plan-paneer')).toHaveLength(1);
   });
 });
+
+describe('shop screen', () => {
+  const item = (id: string): ShopItem => ({ id, name: id, store: 'Local kirana', note: '', price: 100, unit: 'kg', per: 1 }) as unknown as ShopItem;
+  const setup = async (items: ShopItem[], have: string[]) => {
+    const { setState } = await import('../src/app');
+    const { defaultState } = await import('../src/state');
+    const s = defaultState();
+    s.prefs.currency = 'INR';
+    s.shop.items = items;
+    s.shop.have = Object.fromEntries(have.map((h) => [h, 1 as const]));
+    setState(s);
+    const { vShop } = await import('../src/views/shop');
+    return vShop();
+  };
+  it('leaves out the empty total and the clear button when the list is empty', async () => {
+    const html = await setup([], []);
+    expect(html).not.toContain('Weekly shop, pro-rated');
+    expect(html).not.toContain('data-act="sclear"');
+  });
+  it('shows how much is in the bag once there is a list', async () => {
+    const html = await setup([item('a'), item('b')], ['a']);
+    expect(html).toContain('1 of 2 in the bag');
+    expect(html).toContain('aria-valuenow="1"');
+    expect(html).toContain('data-act="sclear"');
+  });
+});
