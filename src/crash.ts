@@ -34,12 +34,20 @@ export function pageOnly(url: unknown): string {
 export const maskNumbers = (s: string) => s.replace(/\d+\.\d+|\d{3,}/g, '#');
 const keepCrumb = (b: Breadcrumb) => (b.category === 'navigation' ? b : null);
 
-const allowedHost = () => typeof location !== 'undefined' && !/^(localhost|127\.0\.0\.1)$|claude|anthropic/i.test(location.hostname);
+/**
+ * Whether this copy of the app may send reports. The Android app always runs at https://localhost, so localhost
+ * only means a development server on the website.
+ */
+export function reportsAllowed(hostname: string, platform: 'android' | 'web') {
+  if (platform === 'android') return true;
+  return !/^(localhost|127\.0\.0\.1)$|claude|anthropic/i.test(hostname);
+}
 
 /** Starts crash reporting in the background after the app has loaded. Safe to call more than once. */
 export function startCrashReports(enabled: boolean, release: string, platform: 'android' | 'web') {
   wanted = enabled;
-  if (!enabled || !import.meta.env?.PROD || !allowedHost() || lib || starting) return;
+  const host = typeof location !== 'undefined' ? location.hostname : '';
+  if (!enabled || !import.meta.env?.PROD || !reportsAllowed(host, platform) || lib || starting) return;
   starting = import('./crash-sdk')
     .then((S) => {
       S.initSentry({ dsn: DSN, release: `cut-to-90@${release}`, environment: platform, beforeSend: scrub, beforeBreadcrumb: keepCrumb });
