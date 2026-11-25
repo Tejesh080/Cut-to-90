@@ -328,6 +328,12 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .rest{overflow:hidden;isolation:isolate}
 .rest>*:not(.rbar){position:relative}
 .rbar{position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--onink) 13%,transparent);transform-origin:left;transform:scaleX(var(--f,1));transition:transform 250ms linear;pointer-events:none}
+/* reminders in Settings */
+.rmd{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.rmrow .switch{width:100%}
+.rmat{display:flex;flex-direction:row;align-items:center;gap:10px;margin:6px 0 2px 62px;font-size:14px;color:var(--mute)}
+.rmat input{width:auto;min-height:44px;padding:8px 12px;font-weight:600;color:var(--ink)}
+.switch:disabled{opacity:.5}
 /* weekly check-in on Progress */
 .ckin{padding:18px}
 .ckh{display:flex;align-items:baseline;justify-content:space-between;gap:12px}

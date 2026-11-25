@@ -1,3 +1,4 @@
+import { remindCard } from './remind';
 import { S, act, flushSave, forms, go, render, save, setState, toast, view } from '../app';
 import { ACTIVITY, DIETS, PACES, calcTargets, checkCustomTargets, kcalFloor, type Diet, type Profile, type Sex } from '../nutrients';
 import { defaultState, isValidBackup, migrate } from '../state';
@@ -125,6 +126,7 @@ function vSettings() {
   <button class="switch" data-act="haptoggle" aria-pressed="${S.prefs.haptics !== false}"><i></i><span><b>Vibration feedback</b><br><small>A small buzz when you log food, tick a set or hit your protein</small></span></button>
   <button class="switch" data-act="crashtoggle" aria-pressed="${S.prefs.crash !== false}" style="margin-top:6px"><i></i><span><b>Send crash reports</b><br><small>If the app crashes, send the error (not your log or weight) so it gets fixed</small></span></button>
   <p class="note" style="margin:12px 0 4px">Gym days</p>${dayChips(S.prefs.gymDays)}</div>
+  ${remindCard()}
   <div class="card" style="margin-top:16px"><h3>Your data</h3>
   <p class="note">Your log, weights and workouts are stored on this device only and never sent to a server. The app counts anonymous page views (no cookies, nothing from your log). Back up before changing phones or clearing browser data.</p>
   <div class="row"><button class="ghost" data-act="export">Download backup</button><label class="ghost" style="cursor:pointer;flex-direction:row;color:var(--ink);font-size:16px">Restore backup<input id="importf" type="file" accept="application/json,.json" hidden></label></div>

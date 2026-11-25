@@ -70,6 +70,14 @@ Plans and training
 - [ ] Meals screen for each diet at a low (1,200) and high (2,600) kcal target: portions look like real food.
 - [ ] A technique video plays (it loads through the website's relay page).
 - [ ] Start and finish a workout; rest timer; haptics on and off.
+- [ ] Finish summary after a workout shows a personal best when you beat a lift (try one more rep than last time).
+- [ ] Weekly check-in on Progress after a week of use; tap a suggested target and check Settings shows custom targets.
+
+Reminders
+- [ ] Turn on each reminder in Settings: Android 13+ asks for notification permission once; refusing leaves the switch off with a message.
+- [ ] Set a reminder 2 minutes ahead, close the app: it arrives (Android may delay it a few minutes, which is fine) and tapping it opens the right screen.
+- [ ] Weigh in, then set the weigh-in reminder for later today and close the app: no reminder today, one tomorrow.
+- [ ] Restart the phone: reminders still arrive.
 
 Phone behaviour
 - [ ] Back button: closes a sheet, then goes to Today, then exits.

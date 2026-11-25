@@ -1,3 +1,4 @@
+import type { RemindPrefs } from './reminders';
 import type { Food } from './foods';
 import type { NKey, NVec, Profile, Targets } from './nutrients';
 import { SHOP_TEMPLATE, type ShopItem } from './data/shop';
@@ -25,7 +26,7 @@ export interface State {
   v: 2;
   profile: Profile | null;
   targets: Targets;
-  prefs: { plan: boolean; gymDays: number[]; haptics: boolean; currency: 'INR' | 'AUD'; crash?: boolean; adjusted?: string }; // crash: undefined means on. adjusted: when the weekly check-in last changed the calorie target
+  prefs: { plan: boolean; gymDays: number[]; haptics: boolean; currency: 'INR' | 'AUD'; crash?: boolean; adjusted?: string; remind?: RemindPrefs }; // crash: undefined means on. adjusted: when the weekly check-in last changed the calorie target
   days: Record<string, DayLog>;
   weights: Record<string, number>;
   myFoods: Food[];

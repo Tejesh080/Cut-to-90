@@ -11,6 +11,7 @@ import { startCrashReports } from './crash';
 declare const __APP_VERSION__: string;
 import { prune } from './logic';
 import { loadDB } from './foods';
+import { syncReminders } from './views/remind';
 import { loadState, requestPersist } from './state';
 import { setCurrency, today } from './util';
 import './views/today';
@@ -87,8 +88,13 @@ if (LIVE && /claude|anthropic/i.test(location.hostname)) {
     state: () => ({ sheetOpen: !!sheet, tab }),
     closeSheet,
     goToday: () => go('today'),
-    onPause: () => void flushSave(),
+    onPause: () => {
+      void flushSave();
+      void syncReminders();
+    },
+    onReminder: (k) => go(k === 'weigh' ? 'progress' : k === 'gym' ? 'train' : 'today'),
   });
+  void syncReminders();
   // Warm the food database in the background so search is instant later.
   const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
   idle(() => loadDB().catch(() => {}));
