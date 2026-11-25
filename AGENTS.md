@@ -65,4 +65,6 @@ Before the first launch (free app, India):
 2. Google Play release preparation from `docs/RELEASE_CHECKLIST.md`: app name and id, signing, store listing, declarations, real-phone tests, then a 14-day closed test with at least 12 testers.
 3. Haptics and motion polish, and store assets.
 
-After the first launch: AI food logging (Supabase Edge Function calling DeepSeek, with a daily cap), the ₹30 a month tier with Google Play Billing, a plan-based shopping list in rupees, and Australia.
+Built and waiting on sign-in and billing: AI food logging (`src/ai.ts`, `src/views/ai.ts`, Edge Function `ai-food`; design `docs/superpowers/specs/2026-11-26-ai-food-logging-design.md`). Built: the plan-based shopping list in rupees (`src/data/groceries.ts`).
+
+After the first launch: the ₹30 a month tier with Google Play Billing (switches AI logging on), and Australia.

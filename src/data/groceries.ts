@@ -1,0 +1,154 @@
+import { PLAN_FOODS, type PlanMeal } from './plan';
+import type { ShopItem } from './shop';
+
+// The weekly grocery list worked out from the meal plan, for rupee (India) lists.
+// Plan meals are cooked dishes, so each dish is turned into what you buy raw: cooked dal back to dry dal,
+// rice to raw rice, roti to atta, a paneer curry to paneer plus vegetables and oil. These are kitchen
+// estimates, rounded up to sensible amounts; every price can be changed on the Shop screen.
+
+export interface Grocery {
+  id: string;
+  name: string;
+  store: string;
+  product: string;
+  /** Typical price in rupees for one unit (per kg, per litre, per dozen or per egg). Checked November 2026. */
+  price: number;
+  unit: 'kg' | 'L' | 'dozen' | 'egg';
+  /** Grams in one unit, to turn weekly grams into units. */
+  grams: number;
+}
+
+const g = (id: string, name: string, store: string, product: string, price: number, unit: Grocery['unit'], grams: number): Grocery => ({ id, name, store, product, price, unit, grams });
+
+export const GROCERIES: Record<string, Grocery> = Object.fromEntries(
+  [
+    g('atta', 'Whole wheat atta', 'DMart', 'Atta 5 kg bag', 52, 'kg', 1000),
+    g('rice', 'Rice', 'DMart', 'Sona masoori or everyday rice', 62, 'kg', 1000),
+    g('toor', 'Toor dal and mixed dals', 'DMart', 'Toor, moong and masoor dal', 150, 'kg', 1000),
+    g('chana', 'Chana dal and besan', 'DMart', 'Chana dal or besan 1 kg', 100, 'kg', 1000),
+    g('whole', 'Rajma, chole and whole moong', 'DMart', 'Dry rajma, kabuli chana, moong', 140, 'kg', 1000),
+    g('soya', 'Soya chunks', 'DMart', 'Soya chunks 200 g packs', 250, 'kg', 1000),
+    g('soybean', 'Dry soybeans', 'Local kirana', 'Whole soybeans', 110, 'kg', 1000),
+    g('paneer', 'Paneer', 'Local kirana', 'Malai paneer 200 g packs', 460, 'kg', 1000),
+    g('tofu', 'Firm tofu', 'BigBasket', 'Tofu 200 g packs', 400, 'kg', 1000),
+    g('curd', 'Curd (for hung curd, raita and lassi)', 'Local kirana', 'Toned milk curd 1 kg', 90, 'kg', 1000),
+    g('milk', 'Toned milk', 'Local kirana', 'Toned milk 1 L pouches', 62, 'L', 1030),
+    g('eggs', 'Eggs', 'Local kirana', 'Eggs, sold by the dozen', 8, 'egg', 50),
+    g('chicken', 'Chicken breast, boneless', 'Local kirana', 'Boneless breast', 400, 'kg', 1000),
+    g('fish', 'Fish (rohu, basa or seer)', 'Local kirana', 'Fillets or curry cut', 300, 'kg', 1000),
+    g('whey', 'Whey protein', 'BigBasket', 'Whey 1 kg tub', 2400, 'kg', 1000),
+    g('oats', 'Oats and dalia', 'DMart', 'Rolled oats 1 kg', 180, 'kg', 1000),
+    g('poha', 'Poha, rava and batter', 'DMart', 'Poha, rava, idli and dosa batter', 75, 'kg', 1000),
+    g('veg', 'Vegetables', 'Local kirana', 'Onion, tomato, greens, seasonal sabzi', 50, 'kg', 1000),
+    g('fruit', 'Fruit', 'Local kirana', 'Apples, guava, papaya, orange, pomegranate', 140, 'kg', 1000),
+    g('banana', 'Bananas', 'Local kirana', 'Bananas, by the dozen', 60, 'dozen', 1200),
+    g('nuts', 'Almonds and peanuts', 'DMart', 'Almonds 250 g, roasted peanuts', 900, 'kg', 1000),
+    g('oil', 'Cooking oil and ghee', 'DMart', 'Groundnut or mustard oil 1 L', 170, 'L', 920),
+  ].map((x) => [x.id, x]),
+);
+
+type Part = [string, number]; // grocery id, grams bought per gram of the plan food
+/** First match wins. Each pattern is matched against the plan food's label. */
+const RULES: [RegExp, Part[]][] = [
+  [/^(boiled egg|egg white)$/, [['eggs', 1]]],
+  [/egg curry|anda|bhurji|omelette|baked eggs/, [['eggs', 0.55], ['veg', 0.3], ['oil', 0.04]]],
+  [/^roasted chicken breast$|^roast chicken$/, [['chicken', 1.3], ['oil', 0.02]]],
+  [/chicken/, [['chicken', 0.6], ['veg', 0.25], ['oil', 0.05]]],
+  [/fish in coconut/, [['fish', 0.55], ['veg', 0.15], ['oil', 0.04]]],
+  [/fish/, [['fish', 1.2], ['oil', 0.03]]],
+  [/^paneer$/, [['paneer', 1]]],
+  [/paneer chilla/, [['paneer', 0.35], ['chana', 0.25], ['oil', 0.05]]],
+  [/paneer tikka/, [['paneer', 0.75], ['veg', 0.2], ['oil', 0.03]]],
+  [/paneer/, [['paneer', 0.35], ['veg', 0.45], ['oil', 0.05]]],
+  [/tofu/, [['tofu', 1]]],
+  [/soya chunks|roasted soya|soya seekh/, [['soya', 1]]],
+  [/soya matar|soyabean curry/, [['soya', 0.2], ['veg', 0.5], ['oil', 0.04]]],
+  [/boiled soybeans/, [['soybean', 0.45]]],
+  [/soya roti/, [['atta', 0.6], ['soya', 0.15]]],
+  [/hung curd/, [['curd', 2]]],
+  [/lassi/, [['curd', 0.5]]],
+  [/raita|curd salad|poha with curd/, [['curd', 0.65], ['veg', 0.3]]],
+  [/toned milk/, [['milk', 1]]],
+  [/whey/, [['whey', 1]]],
+  [/oats|oatmeal/, [['oats', 0.3], ['milk', 0.5]]],
+  [/dalia|quinoa/, [['oats', 0.25], ['toor', 0.08], ['veg', 0.2], ['oil', 0.02]]],
+  [/khichdi/, [['rice', 0.2], ['toor', 0.12], ['veg', 0.2], ['oil', 0.03]]],
+  [/rice|pulao/, [['rice', 0.35], ['oil', 0.02]]],
+  [/roti|thepla|khakhra/, [['atta', 0.75], ['oil', 0.02]]],
+  [/idli|dosa|uttapam/, [['poha', 0.9], ['oil', 0.02]]],
+  [/poha|upma/, [['poha', 0.35], ['veg', 0.25], ['oil', 0.05]]],
+  [/besan|chilla|dhokla|pesarattu/, [['chana', 0.45], ['veg', 0.15], ['oil', 0.06]]],
+  [/sprout/, [['whole', 0.5], ['veg', 0.3]]],
+  [/rajma|chole|chickpea/, [['whole', 0.35], ['veg', 0.2], ['oil', 0.03]]],
+  [/chana dal/, [['chana', 0.3], ['oil', 0.02]]],
+  [/dal|sambar|dalma|dhansak/, [['toor', 0.3], ['veg', 0.15], ['oil', 0.02]]],
+  [/almonds|peanuts/, [['nuts', 1]]],
+  [/^banana$/, [['banana', 1]]],
+  [/apple|orange|guava|papaya|pomegranate/, [['fruit', 1.1]]],
+  [/spinach|bhindi|tomato|cucumber|bharta|sabzi|bhujia|matar|stew/, [['veg', 1.1], ['oil', 0.03]]],
+];
+
+/** What one gram of a plan food turns into at the shop. Unknown foods fall back to vegetables. */
+export function partsFor(id: number | string): Part[] {
+  const label = PLAN_FOODS[String(id)]?.l ?? '';
+  for (const [re, parts] of RULES) if (re.test(label)) return parts;
+  return [['veg', 1]];
+}
+
+/** Weekly grams of each grocery for a week of scaled plan days. */
+export function weeklyGrams(days: PlanMeal[][]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const day of days)
+    for (const meal of day)
+      for (const [id, grams] of meal.items)
+        for (const [gid, f] of partsFor(id)) out.set(gid, (out.get(gid) ?? 0) + grams * f);
+  return out;
+}
+
+/** Units used in a week (for the pro-rated cost), to three decimals. */
+export const weekUnits = (gr: Grocery, grams: number) => Math.round((grams / gr.grams) * 1000) / 1000;
+
+/** The weekly amount in words, rounded to what you would weigh or count out: 6 eggs, 350 g, 1.25 kg. */
+export function qtyText(gr: Grocery, grams: number): string {
+  const units = grams / gr.grams;
+  if (gr.unit === 'egg') return `${Math.max(1, Math.round(units))} eggs`;
+  if (gr.unit === 'dozen') return `${Math.max(1, Math.round(units * 12))} bananas`;
+  const step = grams < 100 ? 10 : 50;
+  const r = Math.max(step, Math.round(grams / step) * step);
+  if (gr.unit === 'L') return r < 1000 ? `${Math.round((r / gr.grams) * 1000 / 10) * 10} ml` : `${Math.round((r / gr.grams) * 4) / 4} L`;
+  return r < 1000 ? `${r} g` : `${Math.round(r / 250) / 4} kg`;
+}
+
+/** Shop list lines for a week of plan days, in rupees. Ids start with "plan-" so they can be refreshed later. */
+export function planShopItems(days: PlanMeal[][], checked: string): ShopItem[] {
+  const grams = weeklyGrams(days);
+  return Object.values(GROCERIES)
+    .filter((gr) => (grams.get(gr.id) ?? 0) > 0)
+    .map((gr) => {
+      const gm = grams.get(gr.id)!;
+      return {
+        id: 'plan-' + gr.id,
+        name: gr.name,
+        qty: qtyText(gr, gm),
+        store: gr.store,
+        product: gr.product,
+        pack: gr.price,
+        use: weekUnits(gr, gm),
+        unit: gr.unit === 'egg' ? '/egg' : `/${gr.unit}`,
+        checked,
+      };
+    });
+}
+
+/**
+ * Puts plan lines into an existing list: plan lines are replaced with fresh amounts but keep any price or store
+ * the user set; the user's own lines are left alone.
+ */
+export function mergePlanItems(current: ShopItem[], fresh: ShopItem[]): ShopItem[] {
+  const old = new Map(current.filter((i) => i.id.startsWith('plan-')).map((i) => [i.id, i]));
+  const merged = fresh.map((f) => {
+    const o = old.get(f.id);
+    return o ? { ...f, pack: o.pack ?? f.pack, store: o.store, product: o.product || f.product, checked: o.checked ?? f.checked } : f;
+  });
+  return [...merged, ...current.filter((i) => !i.id.startsWith('plan-'))];
+}
