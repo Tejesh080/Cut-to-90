@@ -60,7 +60,7 @@ function resultsHtml() {
   if (!F.q.trim()) {
     const mine = S.myFoods.filter((m) => !S.recent.some((r) => r.id === m.id));
     results = [...S.recent, ...mine];
-    if (!results.length) return `<p class="empty">Type any food: chicken breast, roti, dal, banana, Greek yoghurt. Your recent foods will show up here.</p>`;
+    if (!results.length) return `<p class="empty">Type any food: roti, dal, paneer, egg, banana. Your recent foods will show up here.</p>`;
     return `<p class="note" style="margin:10px 0 0">Recent and your own foods</p><div class="res">${results.map(foodRow).join('')}</div>`;
   }
   results = search(F.q, S.myFoods, S.recent.map((r) => r.id));

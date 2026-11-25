@@ -70,11 +70,12 @@ export interface Profile {
 /** The user's diet, treating saves from before the diet question as non-veg (no filtering). */
 export const dietOf = (p: Pick<Profile, 'diet'>): Diet => p.diet ?? 'nonveg';
 
+/** Activity choices. Each label must fit on one line of a phone's dropdown (about 30 characters). */
 export const ACTIVITY = [
-  { v: 1.2, label: 'Mostly sitting', hint: 'Desk job, little exercise' },
-  { v: 1.375, label: 'Lightly active', hint: '1 to 3 workouts a week' },
-  { v: 1.55, label: 'Active', hint: '3 to 5 workouts a week or on your feet' },
-  { v: 1.725, label: 'Very active', hint: '6 to 7 hard sessions a week' },
+  { v: 1.2, label: 'Desk job, little exercise' },
+  { v: 1.375, label: '1 to 3 workouts a week' },
+  { v: 1.55, label: '3 to 5 workouts a week' },
+  { v: 1.725, label: '6 or more hard workouts a week' },
 ];
 export const PACES = [0.25, 0.5, 0.75, 1];
 

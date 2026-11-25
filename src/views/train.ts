@@ -98,15 +98,15 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
     last = lastSets(k, s.id),
     tp = topOfRange(range),
     sec = /s$/.test(range);
-  let hint = 'First time: pick a weight you could lift 2 more times than the target.';
+  let hint = 'First time: pick a weight you could lift for 2 more reps than the target.';
   if (last) {
-    const ls = last.map((x) => `${x.kg || 0}${sec ? '' : ' kg'} x ${x.r || 0}`).join(', ');
+    const ls = last.map((x) => `${x.kg || 0}${sec ? '' : ' kg'} × ${x.r || 0}`).join(', ');
     const hit = tp != null && last.length >= n && last.every((x) => +x.r >= tp);
     hint = `Last time: ${ls}. ` + (hit ? (sec ? 'Add 10 seconds or a plate on your back.' : 'You hit the top of the range: add 2.5 kg or the next dumbbell.') : 'Beat it by one rep on at least one set.');
   }
   const open = openEx.has(k),
     fin = sets.length > 0 && sets.every((x) => x.ok);
-  return `<div class="ex${isCur ? ' cur' : ''}${fin ? ' fin' : ''}" id="ex-${k}"><span class="exn">${isCur ? 'Now · ' : ''}${i + 1} of ${count}</span><div class="exh"><h3>${e.n}</h3>${fin ? `<span class="tgt ok">${tickSvg}Done</span>` : `<span class="tgt">${n} x ${range}</span>`}</div>
+  return `<div class="ex${isCur ? ' cur' : ''}${fin ? ' fin' : ''}" id="ex-${k}"><span class="exn">${isCur ? 'Now · ' : ''}${i + 1} of ${count}</span><div class="exh"><h3>${e.n}</h3>${fin ? `<span class="tgt ok">${tickSvg}Done</span>` : `<span class="tgt">${n} × ${range}</span>`}</div>
   <small>${e.m} · rest ${rest >= 120 ? rest / 60 + ' min' : rest + ' s'}</small>
   <p class="hint">${hint}</p>
   <div class="sets"><div class="set seth"><span></span><span>${sec ? 'Added kg' : 'kg'}</span><span>${sec ? 'Seconds' : 'Reps'}</span><span></span></div>

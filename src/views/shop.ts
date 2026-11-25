@@ -34,7 +34,7 @@ function editor(it: ShopItem | null) {
 function row(it: ShopItem) {
   const h = !!S.shop.have[it.id];
   return `<div class="si ${h ? 'have' : ''}"><button class="chk" data-act="have" data-k="${esc(it.id)}" aria-pressed="${h}" aria-label="Got ${esc(it.name)}">${tickSvg}</button>
-  <div class="st"><b>${esc(it.name)}</b><small>${esc(it.qty)}${it.product ? ' from ' + esc(it.product) : ''}${it.checked ? ` · price ${nice(it.checked)}` : ''}</small></div>
+  <div class="st"><b>${esc(it.name)}</b><small>${esc(it.qty)}${it.product ? ' from ' + esc(it.product) : ''}${it.checked ? ` · priced ${nice(it.checked)}` : ''}</small></div>
   <button class="pr" data-act="sedit" data-k="${esc(it.id)}" aria-label="Edit ${esc(it.name)}"><b>${wk(weeklyCost(it))}</b><small>${it.pack != null ? money(it.pack) + (it.unit || ' pack') : 'a week'}</small></button>
   ${editing === it.id ? editor(it) : ''}</div>`;
 }
@@ -66,7 +66,7 @@ export function vShop() {
   const summary =
     items.length || aud()
       ? `<div class="card row sb" style="align-items:flex-end">
-  <div style="flex:1;min-width:0"><small>Weekly shop, pro-rated</small><div class="money">${wk(total())}</div>
+  <div style="flex:1;min-width:0"><small>Weekly food cost</small><div class="money">${wk(total())}</div>
   ${items.length ? `<div class="prog" role="progressbar" aria-label="Items in the ${aud() ? 'trolley' : 'bag'}" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${haveN}"><i ${twAttr('shopbag')} style="${tw('shopbag', 'width', ((haveN / items.length) * 100).toFixed(1) + '%', '0%')}"></i></div>` : ''}
   <small>${haveN === items.length && items.length ? `Everything's in the ${aud() ? 'trolley' : 'bag'}.` : `${haveN} of ${items.length} in the ${aud() ? 'trolley' : 'bag'}.`}${aud() ? ` Template prices checked ${nice(S.shop.checked, true)}.` : ''}</small></div>
   ${aud() ? `<button class="switch" data-act="trim" aria-pressed="${S.shop.trim}"><i></i><span><b>Hardcore trim</b><br><small>Save ${money(sum(TRIM, (t) => t[1]))} a week</small></span></button>` : ''}</div>`
@@ -86,7 +86,7 @@ view('shop', vShop, undefined, () => ({ sub: 'Weekly groceries', title: 'Shoppin
 act({
   splan() {
     const had = S.shop.items.some((i) => i.id.startsWith('plan-'));
-    const fresh = planShopItems([0, 1, 2, 3, 4, 5, 6].map((d) => scaledPlanDay(d)), today());
+    const fresh = planShopItems([0, 1, 2, 3, 4, 5, 6].map((d) => scaledPlanDay(d)), '') // typical prices, not checked by the user, so no date;
     S.shop.items = mergePlanItems(S.shop.items, fresh);
     haptic('press');
     save();
