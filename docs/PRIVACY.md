@@ -22,9 +22,14 @@ The hosted app counts page views with Vercel Web Analytics so the developer can 
 
 The camera is used only while you scan a barcode, and only after you allow it. Images are processed on your device to read the barcode and are never saved or sent anywhere.
 
+## Notifications
+
+Reminders (weigh-in, food log, gym days) are off unless you turn them on in Settings. They are scheduled on your phone by the app itself; nothing is sent to a server to deliver them.
+
 ## Your control
 
-- **Back up:** Settings, Download backup saves a copy of your data as a file you control.
+- **Back up:** Settings, Save backup (Download backup on the website) saves a copy of your data as a file you control. In the Android app you choose where it goes, such as Google Drive or your phone's Files.
+- **Export:** Settings, Food log as a spreadsheet saves your food log as a CSV file you control.
 - **Delete:** Settings, Delete all my data erases everything the app has stored on the device. Uninstalling the app or clearing site data also removes it.
 
 ## Health information
