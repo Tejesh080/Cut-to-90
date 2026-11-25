@@ -25,7 +25,7 @@ export interface State {
   v: 2;
   profile: Profile | null;
   targets: Targets;
-  prefs: { plan: boolean; gymDays: number[]; haptics: boolean; currency: 'INR' | 'AUD' };
+  prefs: { plan: boolean; gymDays: number[]; haptics: boolean; currency: 'INR' | 'AUD'; crash?: boolean }; // crash: undefined means on
   days: Record<string, DayLog>;
   weights: Record<string, number>;
   myFoods: Food[];

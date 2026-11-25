@@ -6,6 +6,9 @@ import '@fontsource/host-grotesk/700.css';
 import './styles.css';
 import { ACT, FORMS, S, closeSheet, flushSave, go, render, reportError, route, setState, sheet, tab } from './app';
 import { initNative, isNative, setHaptics } from './native';
+import { startCrashReports } from './crash';
+
+declare const __APP_VERSION__: string;
 import { prune } from './logic';
 import { loadDB } from './foods';
 import { loadState, requestPersist } from './state';
@@ -79,6 +82,7 @@ if (LIVE && /claude|anthropic/i.test(location.hostname)) {
   setCurrency(S.prefs.currency);
   route();
   requestPersist();
+  startCrashReports(S.prefs.crash !== false, typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev', isNative() ? 'android' : 'web');
   void initNative({
     state: () => ({ sheetOpen: !!sheet, tab }),
     closeSheet,
