@@ -445,6 +445,26 @@ video.scan{width:100%;border-radius:18px;background:#000;aspect-ratio:4/3;object
 .aik b{font-size:18px;font-weight:600}.aik small{font-size:11px;white-space:nowrap}
 .aierr{padding-top:4px}
 
+/* ---------- Pro ---------- */
+.prodemo{padding:14px 16px;margin-top:2px}
+.proq{margin:0 0 10px;font-size:15px;color:var(--ink)}
+.prorow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.prorow span:first-child{display:flex;flex-direction:column}
+.prorow small{font-size:12px}
+.prosum{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.prosum b{margin-left:auto;color:var(--ink);font-size:14px}
+.prospark{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;flex:none;background:light-dark(#FDF1E7,#3A2414);color:light-dark(#B8560A,#F08A3C)}
+.prospark svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.properks{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.properks li{display:flex;align-items:center;gap:10px}
+.properks svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--okc);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.proprice{display:flex;align-items:baseline;gap:6px;margin:4px 0 12px}
+.proprice b{font-size:40px;font-weight:300;letter-spacing:-.04em}
+.procard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:var(--ink);cursor:pointer}
+.procard>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px}
+.procard b{font-size:16px}
+.procard i{width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg);margin-right:4px}
+
 /* ---------- motion ---------- */
 @keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
