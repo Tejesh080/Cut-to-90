@@ -64,8 +64,16 @@ Several people and agents work on this repo in parallel.
 Before the first launch (free app, India):
 1. Google sign-in and cloud sync with Supabase (Mumbai region), row-level security, and account deletion in the app and on the web. Design: `docs/superpowers/specs/2026-11-25-sign-in-and-sync-design.md`.
 2. Google Play release preparation from `docs/RELEASE_CHECKLIST.md`: app name and id, signing, store listing, declarations, real-phone tests, then a 14-day closed test with at least 12 testers.
-3. Haptics and motion polish, and store assets.
+3. Store assets that need the final name: icon, splash and the feature graphic. Phone screenshots are done (`docs/STORE_LISTING.md`).
 
-Built and waiting on sign-in and billing: AI food logging (`src/ai.ts`, `src/views/ai.ts`, Edge Function `ai-food`; design `docs/superpowers/specs/2026-11-26-ai-food-logging-design.md`). Built: the plan-based shopping list in rupees (`src/data/groceries.ts`).
+Built and waiting on sign-in and billing: AI food logging (`src/ai.ts`, `src/views/ai.ts`, Edge Function `ai-food`; design `docs/superpowers/specs/2026-11-26-ai-food-logging-design.md`).
+
+Built:
+- Plan-based shopping list in rupees (`src/data/groceries.ts`)
+- Weekly check-in with one safe calorie suggestion (`src/checkin.ts`, `src/views/checkin.ts`; design `docs/superpowers/specs/2026-11-26-weekly-check-in-design.md`)
+- Workout session progress, personal bests and finish summary (`src/session.ts`)
+- Home recipes, editable, with partly known nutrients flagged in `Food.x` (`src/recipe.ts`, `src/views/recipe.ts`)
+- Optional reminders as local notifications, re-planned on start and pause (`src/reminders.ts`, `src/views/remind.ts`)
+- Backups and a food log CSV saved through the Android share sheet (`saveText()` in `src/native.ts`, `src/export.ts`). The Android WebView cannot download blobs, so never use `<a download>` for files in the app.
 
 After the first launch: the ₹30 a month tier with Google Play Billing (switches AI logging on), and Australia.
