@@ -3,6 +3,8 @@ import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { SplashScreen } from '@capacitor/splash-screen';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { isReminderId, type Planned, type RemindKind } from './reminders';
 
 export const isNative = () => Capacitor.isNativePlatform();
 
@@ -48,6 +50,8 @@ interface NativeHooks {
   closeSheet: () => void;
   goToday: () => void;
   onPause: () => void;
+  /** A reminder notification was tapped. */
+  onReminder?: (kind: RemindKind) => void;
 }
 
 /** Wires up the Android app: back button, saving when the app goes to the background, and the splash screen. */
@@ -60,5 +64,38 @@ export async function initNative(h: NativeHooks) {
     else void App.exitApp();
   });
   await App.addListener('pause', () => h.onPause());
+  if (h.onReminder) {
+    const go = h.onReminder;
+    await LocalNotifications.addListener('localNotificationActionPerformed', (a) => {
+      const k = a.notification.extra?.kind as RemindKind | undefined;
+      if (k) go(k);
+    }).catch(() => {});
+  }
   await SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => {});
+}
+
+// ---------- reminders ----------
+/** Asks for permission to show notifications if it hasn't been granted. False on the website or when refused. */
+export async function notificationsAllowed(ask: boolean): Promise<boolean> {
+  if (!isNative()) return false;
+  try {
+    const p = await LocalNotifications.checkPermissions();
+    if (p.display === 'granted') return true;
+    if (!ask || p.display === 'denied') return false;
+    return (await LocalNotifications.requestPermissions()).display === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+/** Replaces our pending reminders with this plan. Other notifications are left alone. */
+export async function scheduleReminders(plan: Planned[]) {
+  if (!isNative()) return;
+  const pending = await LocalNotifications.getPending();
+  const ours = pending.notifications.filter((n) => isReminderId(n.id));
+  if (ours.length) await LocalNotifications.cancel({ notifications: ours.map((n) => ({ id: n.id })) });
+  if (!plan.length) return;
+  await LocalNotifications.schedule({
+    notifications: plan.map((r) => ({ id: r.id, title: r.title, body: r.body, schedule: { at: r.at, allowWhileIdle: true }, smallIcon: 'ic_stat_cut90', iconColor: '#111214', extra: { kind: r.kind } })),
+  });
 }
