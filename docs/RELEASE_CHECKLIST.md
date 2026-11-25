@@ -57,7 +57,8 @@ Use at least two phones: your S23 and a low-end Android phone (2 to 3 GB of RAM,
 
 First run
 - [ ] Fresh install, onboarding for each diet (veg, veg + egg, non-veg, Jain), and the calorie floor (a small woman's target never goes below 1,200 kcal).
-- [ ] Settings, Download backup works and the file opens.
+- [ ] Settings, Save backup opens the share sheet; save it to Drive or Files and check the file opens. Restore it on a second phone.
+- [ ] Settings, Food log as a spreadsheet: share it to Google Sheets or Excel and check the rows.
 
 Logging
 - [ ] Search "dal", "roti", "paneer", "poha", "chai": sensible Indian results first.

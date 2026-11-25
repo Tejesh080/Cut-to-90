@@ -4,6 +4,8 @@ import { App } from '@capacitor/app';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { isReminderId, type Planned, type RemindKind } from './reminders';
 
 export const isNative = () => Capacitor.isNativePlatform();
@@ -98,4 +100,29 @@ export async function scheduleReminders(plan: Planned[]) {
   await LocalNotifications.schedule({
     notifications: plan.map((r) => ({ id: r.id, title: r.title, body: r.body, schedule: { at: r.at, allowWhileIdle: true }, smallIcon: 'ic_stat_cut90', iconColor: '#111214', extra: { kind: r.kind } })),
   });
+}
+
+// ---------- saving files ----------
+/**
+ * Saves a text file. The website downloads it. The Android app's WebView can't download, so the file is written
+ * to the app's cache and handed to the share sheet, where the user picks Drive, Files, WhatsApp or email.
+ */
+export async function saveText(name: string, text: string, mime: string): Promise<'downloaded' | 'shared' | 'cancelled'> {
+  if (isNative()) {
+    const { uri } = await Filesystem.writeFile({ path: name, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
+    try {
+      await Share.share({ title: name, files: [uri], dialogTitle: 'Save or send' });
+      return 'shared';
+    } catch {
+      return 'cancelled'; // the user closed the share sheet
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return 'downloaded';
 }
