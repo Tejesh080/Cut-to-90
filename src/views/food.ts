@@ -108,6 +108,7 @@ function detailBody() {
   <h3 style="font-size:19px;margin-top:8px">Vitamins and minerals</h3><div id="fmic">${nutriKv(forGrams(f, F.grams))}</div>
   ${f.src === 'r' ? '<p class="note">Home recipe estimate, worked out from USDA ingredients for a typical home version.</p>' : ''}
   ${f.src === 'o' ? '<p class="note">From Open Food Facts, a crowd-sourced database. Check it against the label.</p>' : ''}
+  ${f.x?.length ? `<p class="note">Some ingredients have no data for ${f.x.map((k) => META[k].label.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())).join(', ')}, so those are at least the amounts shown.</p>` : ''}
   ${f.src === 'i' ? '<p class="note">Standard Indian recipe from the Indian Nutrient Databank. Home cooking varies, especially oil and ghee, so treat these as estimates. Vitamin B12 is not measured in this data.</p>' : ''}`;
 }
 
@@ -189,7 +190,7 @@ sheetView('food', () => {
       return {
         title: `Add to ${where}`,
         body: `${slotChips()}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search 12,000+ foods" aria-label="Search foods" value="${esc(F.q)}">
-        <div class="row" style="margin-top:10px;gap:8px"><button class="ghost sm" data-act="fmode" data-k="scan">Scan barcode</button><button class="ghost sm" data-act="fmode" data-k="custom">From label</button><button class="ghost sm" data-act="fmode" data-k="quick">Quick add</button></div>
+        <div class="row" style="margin-top:10px;gap:8px"><button class="ghost sm" data-act="fmode" data-k="scan">Scan barcode</button><button class="ghost sm" data-act="fmode" data-k="custom">From label</button><button class="ghost sm" data-act="fmode" data-k="quick">Quick add</button><button class="ghost sm" data-act="recipe">Home recipe</button></div>
         <div id="fres">${resultsHtml()}</div>`,
       };
   }
@@ -220,6 +221,27 @@ function pick(f: Food) {
   F.grams = defaultGrams(f);
   setMode('detail');
 }
+/** Shows a food's amount screen in the food sheet, for logging it to the meal the sheet was opened for. */
+export function showFood(f: Food) {
+  F.sel = f;
+  F.grams = defaultGrams(f);
+  F.mode = 'detail';
+  F.msg = '';
+  openSheet('food');
+  toTop();
+}
+/** Back to the food search, keeping the meal and date. */
+export function backToSearch() {
+  F.mode = 'search';
+  openSheet('food');
+  toTop();
+  focusSoon('#fq');
+}
+// Switching from another sheet keeps its scroll position; a different screen should start at the top.
+const toTop = () => {
+  const b = $('.sheet-b');
+  if (b) b.scrollTop = 0;
+};
 
 act({
   fslot(k) {

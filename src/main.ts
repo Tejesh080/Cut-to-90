@@ -22,6 +22,7 @@ import './views/progress';
 import './views/shop';
 import './views/settings';
 import './views/quick';
+import './views/recipe';
 import './views/pro';
 
 document.addEventListener('click', (e) => {

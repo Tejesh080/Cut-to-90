@@ -1,4 +1,4 @@
-import { NKEYS, type NVec } from './nutrients';
+import { NKEYS, type NKey, type NVec } from './nutrients';
 import { sig } from './util';
 
 /**
@@ -16,6 +16,8 @@ export interface Food {
   brand?: string;
   diet?: 'v' | 'e' | 'n';
   jain?: boolean;
+  /** Nutrients only partly known (a home recipe where some ingredients had no data); v holds the known part. */
+  x?: NKey[];
 }
 
 export const SRC_LABEL: Record<Food['src'], string> = { s: 'USDA', f: 'USDA', r: 'Home recipe', i: 'Indian recipe (INDB)', u: 'My food', o: 'Barcode' };

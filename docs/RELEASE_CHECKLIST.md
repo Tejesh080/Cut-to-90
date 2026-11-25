@@ -65,6 +65,7 @@ Logging
 - [ ] Quick add, then the vitamins card shows "at least" for missing data.
 - [ ] Today, "Ate this" on a plan meal; Swap; Not today.
 - [ ] Edit an entry's grams; delete an entry.
+- [ ] Home recipe: build a dal from 3 or 4 ingredients with a cooked weight, save it, log a serving, then find it again in search.
 
 Plans and training
 - [ ] Meals screen for each diet at a low (1,200) and high (2,600) kcal target: portions look like real food.
