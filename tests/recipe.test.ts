@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import type { Food } from '../src/foods';
+import { NKEYS, val, type NVec } from '../src/nutrients';
+import { buildRecipe, recipeIssue, recipeServing } from '../src/recipe';
+
+/** A per-100 g vector with the given energy and protein; other nutrients 1, or null where listed. */
+const vec = (kcal: number, protein: number, missing: string[] = []): NVec => NKEYS.map((k) => (k === 'kcal' ? kcal : k === 'protein' ? protein : missing.includes(k) ? null : 1));
+const food = (name: string, kcal: number, protein: number, o: Partial<Food> = {}, missing: string[] = []): Food => ({ id: name, name, src: 'i', v: vec(kcal, protein, missing), portions: [], ...o });
+
+const dal = food('Toor dal, dry', 340, 22, { diet: 'v', jain: true });
+const ghee = food('Ghee', 900, 0, { diet: 'v', jain: true });
+const onion = food('Onion', 40, 1, { diet: 'v' });
+const egg = food('Egg', 140, 13, { diet: 'e' });
+const chicken = food('Chicken', 165, 31, { diet: 'n' });
+const usda = food('Tomato', 18, 1, { src: 's' }, ['iron']);
+
+describe('home recipe', () => {
+  it('works out values per 100 g of the raw total and a serving size', () => {
+    const r = buildRecipe('u-1', 'Dal tadka', [{ f: dal, g: 200 }, { f: ghee, g: 20 }], 4, null);
+    expect(r.src).toBe('u');
+    expect(r.name).toBe('Dal tadka');
+    expect(val(r.v, 'kcal')).toBeCloseTo(((340 * 2 + 900 * 0.2) / 220) * 100, 0);
+    expect(r.portions).toEqual([['1 serving', 55]]);
+  });
+  it('uses the cooked weight when given, so water added in cooking is counted', () => {
+    const r = buildRecipe('u-1', 'Dal tadka', [{ f: dal, g: 200 }, { f: ghee, g: 20 }], 4, 1000);
+    expect(val(r.v, 'kcal')).toBeCloseTo(86, 0);
+    expect(r.portions).toEqual([['1 serving', 250]]);
+    const serving = recipeServing(r);
+    expect(val(serving, 'kcal')).toBeCloseTo((340 * 2 + 900 * 0.2) / 4, 0);
+    expect(val(serving, 'protein')).toBeCloseTo(11, 1);
+  });
+  it('marks the strictest diet of its ingredients, and Jain only when every ingredient is', () => {
+    expect(buildRecipe('a', 'x', [{ f: dal, g: 100 }, { f: ghee, g: 10 }], 1, null)).toMatchObject({ diet: 'v', jain: true });
+    expect(buildRecipe('a', 'x', [{ f: dal, g: 100 }, { f: onion, g: 50 }], 1, null)).toMatchObject({ diet: 'v', jain: false });
+    expect(buildRecipe('a', 'x', [{ f: dal, g: 100 }, { f: egg, g: 50 }], 1, null).diet).toBe('e');
+    expect(buildRecipe('a', 'x', [{ f: egg, g: 100 }, { f: chicken, g: 50 }], 1, null).diet).toBe('n');
+  });
+  it('leaves the diet unmarked when an ingredient has no diet information', () => {
+    const r = buildRecipe('a', 'x', [{ f: dal, g: 100 }, { f: usda, g: 50 }], 1, null);
+    expect(r.diet).toBeUndefined();
+    expect(r.jain).toBe(false);
+  });
+  it('keeps every known value and flags nutrients some ingredients had no data for', () => {
+    const r = buildRecipe('a', 'x', [{ f: dal, g: 100 }, { f: usda, g: 100 }], 1, null);
+    expect(r.x).toEqual(['iron']);
+    expect(val(r.v, 'iron')).toBeCloseTo(0.5, 5);
+    const full = buildRecipe('a', 'x', [{ f: dal, g: 100 }], 1, null);
+    expect(full.x).toBeUndefined();
+  });
+});
+
+describe('recipe checks', () => {
+  const items = [{ f: dal, g: 200 }];
+  it('needs a name, an ingredient, sensible servings and weights', () => {
+    expect(recipeIssue('', items, 4, null)).toBe('Give the recipe a name');
+    expect(recipeIssue('Dal', [], 4, null)).toBe('Add at least one ingredient');
+    expect(recipeIssue('Dal', [{ f: dal, g: 0 }], 4, null)).toBe('Enter grams for Toor dal, dry');
+    expect(recipeIssue('Dal', items, 0, null)).toBe('Servings must be between 1 and 50');
+    expect(recipeIssue('Dal', items, 51, null)).toBe('Servings must be between 1 and 50');
+    expect(recipeIssue('Dal', items, 4, 0)).toBe('Cooked weight must be more than 0 g');
+    expect(recipeIssue('Dal', items, 4, null)).toBeNull();
+    expect(recipeIssue('Dal', items, 4, 900)).toBeNull();
+  });
+});
+
+describe('logging a recipe', () => {
+  it("carries the recipe's partly known nutrients onto the log entry", async () => {
+    const { setState } = await import('../src/app');
+    const { defaultState } = await import('../src/state');
+    const { logFood } = await import('../src/logic');
+    setState(defaultState());
+    const r = buildRecipe('u-2', 'Tomato dal', [{ f: dal, g: 100 }, { f: usda, g: 100 }], 2, null);
+    const e = logFood('2026-11-26', 'l', r, 100);
+    expect(e.x).toEqual(['iron']);
+  });
+});

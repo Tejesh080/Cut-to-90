@@ -19,6 +19,7 @@ export const dayGaps = (d: string): Set<NKey> => nutrientGaps(S.days[d]?.e ?? []
 
 export function logFood(date: string, slot: Slot, f: Food, grams: number): Entry {
   const e: Entry = { id: uid(), slot, name: f.brand ? `${f.name} (${f.brand})` : f.name, fid: f.id, g: grams, v: forGrams(f, grams), t: Date.now() };
+  if (f.x?.length) e.x = [...f.x];
   dayLog(date).e.push(e);
   rememberFood(f);
   return e;
