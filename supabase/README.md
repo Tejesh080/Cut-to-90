@@ -19,6 +19,10 @@ Two choices differ from the first draft of the design (section 6), for simpler a
 - **One JSON table instead of a table per data type.** One security rule and one push and pull path to get right, and changes to the app's saved data need no database migration. Constraints still check the kind, id length (64 characters) and record size (64 kB).
 - **Writes only through `sync_push`**, a `security definer` function that always uses the caller's own user id and takes a per-user lock. Clients can read their own rows directly but cannot insert or update the table.
 
+## AI food logging (not live yet)
+
+`migrations/20261126000000_ai.sql` adds `entitlements` (who has Pro, written only by billing), `ai_usage` (AI logs per user per day) and the service-role-only functions `ai_take(user, cap)` and `ai_refund(user)`. `functions/ai-food/` is the Edge Function that checks Pro and the daily cap, then asks DeepSeek. Design: `docs/superpowers/specs/2026-11-26-ai-food-logging-design.md`. Neither is applied or deployed yet. The DeepSeek key goes in Supabase secrets as `DEEPSEEK_API_KEY`, never in the app.
+
 ## Security
 
 - Row level security is on. Signed-in users can select only their own rows. Signed-out requests can do nothing.

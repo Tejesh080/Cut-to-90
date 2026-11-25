@@ -1,0 +1,68 @@
+// ai-food: turns a meal description or photo into food items with portions.
+// Checks the caller is signed in and has Pro, takes one use from today's allowance, then asks DeepSeek.
+// Only the description or photo is sent to DeepSeek: never the user's name, email, id or body data.
+// Secrets (set in Supabase, never in the app): DEEPSEEK_API_KEY. Optional: AI_DAILY_CAP (default 30).
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { MODEL, buildMessages, checkInput, extractJson, sanitizeReply } from './sanitize.ts';
+
+const CAP = Number(Deno.env.get('AI_DAILY_CAP') ?? 30);
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return reply(405, { error: 'method' });
+
+  const url = Deno.env.get('SUPABASE_URL')!;
+  const auth = req.headers.get('Authorization') ?? '';
+  const userClient = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
+  const { data: who } = await userClient.auth.getUser();
+  if (!who?.user) return reply(401, { error: 'signin', message: 'Sign in to use AI logging' });
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return reply(400, { error: 'input', message: 'Send a description or a photo' });
+  }
+  const bad = checkInput(body);
+  if (bad) return reply(400, { error: 'input', message: bad });
+  const { text = '', image } = body as { text?: string; image?: string };
+
+  const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const { data: used, error } = await admin.rpc('ai_take', { p_user: who.user.id, p_cap: CAP });
+  if (error) return reply(500, { error: 'server', message: 'Something went wrong. Try again.' });
+  if (used === -1) return reply(402, { error: 'pro', message: 'AI logging is part of Cut to 90 Pro' });
+  if (used === -2) return reply(429, { error: 'limit', message: `You've used today's ${CAP} AI logs. They reset at midnight.`, left: 0 });
+
+  const key = Deno.env.get('DEEPSEEK_API_KEY');
+  const refund = () => admin.rpc('ai_refund', { p_user: who.user.id });
+  if (!key) {
+    await refund();
+    return reply(503, { error: 'off', message: 'AI logging is not switched on yet' });
+  }
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 25_000);
+    const res = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model: MODEL, messages: buildMessages(text.trim(), image), temperature: 0.2, max_tokens: 1200, ...(image ? {} : { response_format: { type: 'json_object' } }) }),
+    });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error(`provider ${res.status}`);
+    const out = await res.json();
+    const clean = sanitizeReply(extractJson(String(out?.choices?.[0]?.message?.content ?? '')));
+    if (!clean) throw new Error('unreadable answer');
+    return reply(200, { ...clean, left: Math.max(0, CAP - Number(used)) });
+  } catch (e) {
+    await refund();
+    console.error('ai-food', String(e).slice(0, 200));
+    return reply(502, { error: 'provider', message: "Couldn't read that meal right now. Try again, or search instead." });
+  }
+});
