@@ -94,6 +94,17 @@ export const planMeal = (date: string, slotIdx: number, s: Pick<State, 'profile'
   return scaledPlanDay(planDayFor(date), s)[slotIdx];
 };
 
+/** Days in a row with something logged, counting back from today (or from yesterday if today is still empty). */
+export function streak(todayIso: string, days: Record<string, DayLog> = S.days): number {
+  let d = days[todayIso]?.e.length ? todayIso : addDays(todayIso, -1);
+  let n = 0;
+  while (days[d]?.e.length && n < 3650) {
+    n++;
+    d = addDays(d, -1);
+  }
+  return n;
+}
+
 /** Drop food logs older than ~13 months to keep storage small (weights and workouts are kept). */
 export function prune(todayIso: string) {
   const cut = addDays(todayIso, -400);

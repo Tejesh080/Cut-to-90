@@ -1,10 +1,8 @@
-import '@fontsource/barlow/400.css';
-import '@fontsource/barlow/500.css';
-import '@fontsource/barlow/600.css';
-import '@fontsource/barlow/700.css';
-import '@fontsource/barlow-condensed/600.css';
-import '@fontsource/barlow-condensed/700.css';
-import '@fontsource/barlow-condensed/800.css';
+import '@fontsource/host-grotesk/300.css';
+import '@fontsource/host-grotesk/400.css';
+import '@fontsource/host-grotesk/500.css';
+import '@fontsource/host-grotesk/600.css';
+import '@fontsource/host-grotesk/700.css';
 import './styles.css';
 import { ACT, FORMS, S, closeSheet, flushSave, go, render, reportError, route, setState, sheet, tab } from './app';
 import { initNative, isNative, setHaptics } from './native';
@@ -19,6 +17,7 @@ import './views/train';
 import './views/progress';
 import './views/shop';
 import './views/settings';
+import './views/quick';
 
 document.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');

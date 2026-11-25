@@ -57,7 +57,7 @@ const dayChips = (days: number[]) =>
 let wDays = [0, 1, 3, 4];
 let wPlan = true;
 function vWelcome() {
-  return `<section class="band"><div class="wrap"><p class="date">Free, private, works offline</p><h1>Cut to your goal weight, one plate at a time.</h1>
+  return `<section class="band"><div class="wrap"><h1>Cut to your goal weight, one plate at a time.</h1>
   <p class="kc">Log any food with full vitamins and minerals, follow a 4-day strength plan with video demos, and watch your weight trend.</p></div></section>
   <section class="wrap"><form data-form="welcome" class="card form" style="margin-top:4px">
   <h3 class="full">About you</h3>${profileFields({})}
@@ -68,13 +68,13 @@ function vWelcome() {
   <p class="note full">Your data stays on this device. Cut to 90 is a general fitness and nutrition tool, not medical advice. If you're pregnant, have a medical condition or a history of disordered eating, talk to your doctor before dieting.</p>
   <button class="btn wide full">Start</button></form></section>`;
 }
-view('welcome', vWelcome);
+view('welcome', vWelcome, undefined, () => ({ sub: 'Free, private, works offline', title: 'Welcome to Cut to 90' }));
 
 // ---------- settings ----------
 function vSettings() {
   const p = S.profile!,
     T = S.targets;
-  return `<section class="wrap"><h2 style="margin-top:4px">Settings</h2>
+  return `<section class="wrap">
   <form data-form="profile" class="card form"><h3 class="full">Profile and targets</h3>${profileFields(p)}
   <div class="full" id="tprev">${targetPreview(p)}</div><button class="btn blue full">Save and recalculate targets</button></form>
   <form data-form="targets" class="card form" style="margin-top:16px"><h3 class="full">Custom daily targets</h3>
@@ -98,7 +98,7 @@ function vSettings() {
   <p>Cut to 90 ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020.</p>
   <p class="note">General fitness and wellness information only. Not a medical device and not medical advice. <a href="privacy.html">Privacy policy</a></p></div></section>`;
 }
-view('settings', vSettings);
+view('settings', vSettings, undefined, () => ({ sub: 'Your targets, plan and data', title: 'Settings' }));
 
 // ---------- live target preview ----------
 document.addEventListener('input', (e) => {

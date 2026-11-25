@@ -1,4 +1,4 @@
-import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetView, toast } from '../app';
+import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetClosers, sheetView, toast } from '../app';
 import { SRC_LABEL, dbReady, defaultGrams, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
 import { activePlan, dayLog, findEntry, logFood, logPlanMeal, logQuick, planDayFor, removeEntry, resizeEntry, scaledPlanDay } from '../logic';
 import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '../nutrients';
@@ -23,6 +23,11 @@ export function openLog(slot: Slot, date = today()) {
         dbError = true;
         if (F.mode === 'search') updateResults();
       });
+}
+/** Opens the food sheet straight on the barcode scanner. */
+export function openScan(slot: Slot) {
+  openLog(slot);
+  setMode('scan');
 }
 export function openEntry(id: string) {
   Object.assign(F, { mode: 'edit', edit: id, msg: '' });
@@ -409,5 +414,6 @@ function stopScan() {
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
 }
+sheetClosers.push(stopScan);
 document.addEventListener('keydown', (e) => e.key === 'Escape' && stopScan());
 document.addEventListener('visibilitychange', () => document.hidden && stopScan());
