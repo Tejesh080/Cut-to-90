@@ -20,7 +20,7 @@ const PLATES: Record<Slot, string> = {
   s: '<circle cx="25" cy="27" r="11" fill="#F6F1E4" stroke="#E2DACB" stroke-width="1.4"/><circle cx="25" cy="27" r="7.5" fill="#FBF7EC"/><path d="M33 38c4-6 11-7 15-3-4 1-6 4-7 9-3-1-6-3-8-6Z" fill="#F28C38"/><path d="M28 44c4-3 10-3 13 1-4 0-6 2-8 5-2-1-4-3-5-6Z" fill="#F39A4E"/>',
   d: '<circle cx="23" cy="35" r="11" fill="#FBF8F1" stroke="#ECE6DA" stroke-width="1"/><circle cx="41" cy="24" r="9" fill="#E8A93A"/><circle cx="39" cy="22" r="2" fill="#F2C266"/><circle cx="40" cy="42" r="8" fill="#B8743A"/><circle cx="38" cy="40" r="1.8" fill="#79B04A"/><circle cx="42" cy="43" r="1.8" fill="#79B04A"/>',
 };
-const plate = (s: Slot, on: boolean) =>
+export const plate = (s: Slot, on: boolean) =>
   `<svg class="plate${on ? '' : ' off'}" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="31" r="28" fill="#FFFFFF" stroke="#E6E2D9" stroke-width="1.5"/><circle cx="32" cy="31" r="22" fill="none" stroke="#F1EEE7" stroke-width="1"/>${PLATES[s]}</svg>`;
 const tick = (cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`.replace('<svg', `<svg class="${cls}"`);
 const plus = plusSvg.replace('<svg', '<svg style="width:18px;height:18px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round"');

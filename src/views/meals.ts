@@ -3,7 +3,7 @@ import { activePlan, logPlanMeal, planDayFor, scaledPlanDay } from '../logic';
 import { DIETS, add, dietOf, nutrientGaps, val, zero } from '../nutrients';
 import { SLOTS, SLOT_NAME } from '../state';
 import { DAYS, esc, fmt, today } from '../util';
-import { prepCard } from './today';
+import { plate, prepCard } from './today';
 import { microCard } from './micro';
 import { logged } from '../feedback';
 
@@ -30,11 +30,11 @@ function vMeals() {
   return `<section class="wrap"><div class="card row sb" style="padding:10px 16px">
   <span><b>Suggest on Today</b><br><small>Tick off, swap or ignore</small></span><button class="switch" aria-label="Suggest meals on Today" data-act="plantoggle" aria-pressed="${S.prefs.plan}"><i></i></button></div>
   <p class="note" style="margin-top:6px">${intro}</p>
-  <div class="chips" role="group" aria-label="Day">${DAYS.map((n, i) => `<button class="chip" data-act="mday" data-k="${i}" aria-pressed="${i === day}">${n}${i === dow ? ' (today)' : ''}</button>`).join('')}</div>
-  <div class="tot"><div class="stat"><b>${Math.round(val(tot, 'protein'))} g</b><small>protein</small></div><div class="stat"><b>${fmt(val(tot, 'kcal'))}</b><small>kcal</small></div><div class="stat"><b>${Math.round(val(tot, 'fibre'))} g</b><small>fibre</small></div><div class="stat"><b>${fmt(val(tot, 'sodium'))}</b><small>mg sodium</small></div></div>
+  <div class="chips" role="group" aria-label="Day">${DAYS.map((n, i) => `<button class="chip" data-act="mday" data-k="${i}" aria-pressed="${i === day}">${i === dow ? 'Today' : n}</button>`).join('')}</div>
+  <div class="card mstats"><div><b class="num">${fmt(val(tot, 'kcal'))}</b><small>kcal</small></div><div><b class="num">${Math.round(val(tot, 'protein'))}<span>g</span></b><small>protein</small></div><div><b class="num">${Math.round(val(tot, 'fibre'))}<span>g</span></b><small>fibre</small></div><div><b class="num">${fmt(val(tot, 'sodium'))}<span>mg</span></b><small>sodium</small></div></div>
   <div class="slots">${plan
     .map(
-      (m, i) => `<div class="meal"><div class="mt"><span class="sw" style="--c:${['#ffc82e', '#e0352b', '#ffffff', '#22a159'][i]}"></span><div><small>${SLOT_NAME[SLOTS[i]]}</small><br><b>${esc(m.name)}</b></div></div>
+      (m, i) => `<div class="meal"><div class="mt">${plate(SLOTS[i], true)}<div><small>${SLOT_NAME[SLOTS[i]]}</small><br><b>${esc(m.name)}</b></div></div>
     <div class="mn"><b>${Math.round(val(m.v, 'protein'))} g</b><br><small>${fmt(val(m.v, 'kcal'))} kcal</small></div><p>${esc(m.text)}</p>
     <div><button class="ghost sm" data-act="mlog" data-k="${i}">Log to today</button></div></div>`,
     )

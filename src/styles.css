@@ -484,6 +484,24 @@ video.scan{width:100%;border-radius:18px;background:#000;aspect-ratio:4/3;object
 .tday{font-size:13px;color:var(--mute);min-height:20px;margin:6px 2px 4px}
 .tday b{color:var(--ink);font-weight:600}
 
+/* ---------- Training and Meals ---------- */
+.nextup{margin-top:12px;padding:18px}
+.nextup h2{font-size:28px;margin:6px 0 2px;letter-spacing:-.02em}
+.upill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.02em;padding:3px 9px;border-radius:10px;background:var(--ink);color:var(--onink)}
+.exl{list-style:none;margin:12px 0 14px;padding:0;counter-reset:ex}
+.exl li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line);font-size:14px;counter-increment:ex}
+.exl li:first-child{border-top:0}
+.exl li span::before{content:counter(ex);display:inline-block;min-width:22px;color:var(--mute);font-variant-numeric:tabular-nums}
+.exl li b{font-weight:600;white-space:nowrap}
+.sesd summary{min-height:48px}
+.sesd summary>span{flex:1;display:flex;flex-direction:column}
+.sesd summary small{font-weight:400}
+.mstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:14px 12px;margin:10px 0 12px;text-align:center}
+.mstats b{display:block;font-size:22px;font-weight:300;letter-spacing:-.03em;line-height:1.1}
+.mstats b span{font-size:12px;font-weight:500;color:var(--mute);margin-left:2px;letter-spacing:0}
+.mstats small{font-size:11px}
+.meal .mt .plate{margin-top:2px}
+
 /* ---------- motion ---------- */
 @keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
