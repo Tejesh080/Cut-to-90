@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ErrorEvent } from '@sentry/browser';
-import { maskNumbers, pageOnly, scrub } from '../src/crash';
+import { maskNumbers, pageOnly, reportsAllowed, scrub } from '../src/crash';
 import { migrate } from '../src/state';
 
 describe('crash reports carry nothing personal', () => {
@@ -42,5 +42,19 @@ describe('crash reports carry nothing personal', () => {
     expect(old.prefs.crash !== false).toBe(true);
     const off = migrate({ prefs: { plan: true, gymDays: [], haptics: true, currency: 'INR', crash: false }, days: {}, weights: {}, targets: {} });
     expect(off.prefs.crash).toBe(false);
+  });
+});
+
+describe('where crash reports run', () => {
+  it('runs in the Android app, whose internal address is https://localhost', () => {
+    expect(reportsAllowed('localhost', 'android')).toBe(true);
+  });
+  it('runs on the live website', () => {
+    expect(reportsAllowed('cut-to-90.vercel.app', 'web')).toBe(true);
+  });
+  it('stays off for a local dev server and inside Claude previews', () => {
+    expect(reportsAllowed('localhost', 'web')).toBe(false);
+    expect(reportsAllowed('127.0.0.1', 'web')).toBe(false);
+    expect(reportsAllowed('abc.claudeusercontent.com', 'web')).toBe(false);
   });
 });

@@ -104,9 +104,9 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
     last = lastSets(k, s.id),
     tp = topOfRange(range),
     sec = /s$/.test(range);
-  let hint = 'First time: pick a weight you could lift 2 more times than the target.';
+  let hint = 'First time: pick a weight you could lift for 2 more reps than the target.';
   if (last) {
-    const ls = last.map((x) => `${x.kg || 0}${sec ? '' : ' kg'} x ${x.r || 0}`).join(', ');
+    const ls = last.map((x) => `${x.kg || 0}${sec ? '' : ' kg'} × ${x.r || 0}`).join(', ');
     const hit = tp != null && last.length >= n && last.every((x) => +x.r >= tp);
     hint = `Last time: ${ls}. ` + (hit ? (sec ? 'Add 10 seconds or a plate on your back.' : 'You hit the top of the range: add 2.5 kg or the next dumbbell.') : 'Beat it by one rep on at least one set.');
   }

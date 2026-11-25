@@ -25,7 +25,7 @@ const bodyFields = (p: Partial<Profile>) => `<label>Age<input name="age" type="n
   <label>Current weight (kg)<input name="start" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.startKg ?? ''}" placeholder="90"></label>`;
 const goalField = (p: Partial<Profile>) =>
   `<label>Goal weight (kg)<input name="goal" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.goalKg ?? ''}" placeholder="80"></label>`;
-const planFields = (p: Partial<Profile>) => `<label class="full">Activity<select name="activity">${ACTIVITY.map((a) => `<option value="${a.v}" ${a.v === (p.activity ?? 1.55) ? 'selected' : ''}>${a.label}: ${a.hint}</option>`).join('')}</select></label>
+const planFields = (p: Partial<Profile>) => `<label class="full">Activity<select name="activity">${ACTIVITY.map((a) => `<option value="${a.v}" ${a.v === (p.activity ?? 1.55) ? 'selected' : ''}>${a.label}</option>`).join('')}</select></label>
   <label class="full">Pace<select name="pace">${PACES.map((x) => `<option value="${x}" ${x === (p.pace ?? 0.5) ? 'selected' : ''}>Lose ${x} kg a week${x === 0.5 ? ' (recommended)' : x === 1 ? ' (aggressive)' : ''}</option>`).join('')}</select></label>`;
 
 function profileFields(p: Partial<Profile>) {
@@ -43,6 +43,8 @@ function readProfile(f: HTMLFormElement, preview = false): Profile | string {
     g = num(d.get('goal'));
   if (age == null || age < 18) return 'Cut to 90 is built for adults 18 and over.';
   if (h == null || h < 120 || h > 230) return 'Enter your height in cm';
+  // Before a goal is typed, the live preview invites one instead of showing what reads like an error.
+  if (preview && g == null && s != null && s >= 35) return 'Enter a goal weight to see your daily targets';
   if (s == null || g == null || s < 35 || g < 35) return 'Enter your current and goal weight in kg';
   if (g >= s) return 'Set a goal weight below your current weight';
   if (g / (h / 100) ** 2 < 18.5) return 'That goal is below a healthy weight for your height. Please choose a higher goal.';
@@ -129,13 +131,13 @@ function vSettings() {
   <p class="note" style="margin:12px 0 4px">Gym days</p>${dayChips(S.prefs.gymDays)}</div>
   ${remindCard()}
   <div class="card" style="margin-top:16px"><h3>Your data</h3>
-  <p class="note">Your log, weights and workouts are stored on this device only and never sent to a server. The app counts anonymous page views (no cookies, nothing from your log). Back up before changing phones or clearing browser data.</p>
+  <p class="note">Your log, weights and workouts are stored on this device only and never sent to a server. ${isNative() ? 'Back up before changing phones or uninstalling the app.' : 'The website counts anonymous page views (no cookies, nothing from your log). Back up before changing phones or clearing browser data.'}</p>
   <div class="row"><button class="ghost" data-act="export">${isNative() ? 'Save backup' : 'Download backup'}</button><label class="ghost" style="cursor:pointer;flex-direction:row;color:var(--ink);font-size:14px;font-weight:600">Restore backup<input id="importf" type="file" accept="application/json,.json" hidden></label></div>
   <div class="row" style="margin-top:10px"><button class="ghost" data-act="exportcsv">Food log as a spreadsheet</button></div>
   <p class="note" style="margin-top:6px">Every logged food with its date, meal, grams, calories and macros, as a CSV file for Excel, Google Sheets or your dietitian.</p>
   <div class="row" style="margin-top:10px"><button class="ghost danger" data-act="wipe">${wipeArm ? 'Tap again to delete everything' : 'Delete all my data'}</button></div></div>
   <div class="card" style="margin-top:16px"><h3>About</h3>
-  <p>Cut to 90 ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020.</p>
+  <p>Cut to 90 ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024). Paneer: Indian Food Composition Tables 2017 (ICMR-NIN). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020.</p>
   <p class="note">General fitness and wellness information only. Not a medical device and not medical advice. <a href="privacy.html">Privacy policy</a></p></div></section>`;
 }
 view('settings', vSettings, undefined, () => ({ sub: 'Your targets, plan and data', title: 'Settings' }));

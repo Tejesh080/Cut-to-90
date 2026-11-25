@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { calcTargets, microTargets, bmr, I, checkCustomTargets, kcalFloor, dietOf, type Profile } from '../src/nutrients';
+import { ACTIVITY, calcTargets, microTargets, bmr, I, checkCustomTargets, kcalFloor, dietOf, type Profile } from '../src/nutrients';
 import { setDB, search, forGrams, fromOFF, tokens, getFood, defaultGrams } from '../src/foods';
 import { avg7, weeklyRate, stalled, wEntries } from '../src/trend';
 import { migrate } from '../src/state';
 import { weeklyCost, SHOP_TEMPLATE } from '../src/data/shop';
 import { PLAN } from '../src/data/plan';
-import { addDays, fmt, money } from '../src/util';
+import { addDays, fmt, money, signedKg } from '../src/util';
 
 const raw = JSON.parse(readFileSync(new URL('../public/foods.json', import.meta.url), 'utf8'));
 setDB(raw);
@@ -127,6 +127,53 @@ describe('food database', () => {
   });
 });
 
+describe('Indian food data (November 2026 audit)', () => {
+  const first = (q: string) => search(q)[0];
+  const kcalOf = (f: { v: (number | null)[]; portions: [string, number][] }) => ((f.v[I.kcal] ?? 0) * (f.portions[0]?.[1] ?? 100)) / 100;
+  it('has real paneer: about 305 kcal, 19 g protein and 2 g carbs per 100 g', () => {
+    const p = first('paneer');
+    expect(p.name).toBe('Paneer');
+    expect(p.v[I.kcal]).toBeCloseTo(305, -1);
+    expect(p.v[I.protein]).toBeGreaterThan(17);
+    expect(p.v[I.carbs]).toBeLessThan(5);
+  });
+  it('finds the plain food first for everyday Indian searches', () => {
+    expect(first('curd').name).toMatch(/^Yogurt, whole milk, plain/);
+    expect(first('salad').name).toMatch(/^Salad, kachumber/);
+    expect(first('brown bread').name).toBe('Bread, whole wheat');
+    expect(first('chai').name).toMatch(/^Chai/);
+    expect(first('maggi').name).toMatch(/^Instant noodles/);
+    expect(first('moong dal').name).toMatch(/^Moong dal/);
+  });
+  it('has the everyday foods people searched for and did not find', () => {
+    for (const q of ['gulab jamun', 'jalebi', 'jeera rice', 'pongal', 'chicken tikka', 'paneer bhurji', 'poori', 'medu vada', 'bhatura', 'kachori', 'dal tadka'])
+      expect(search(q).length, q).toBeGreaterThan(0);
+  });
+  it('offers a sensible first portion for everyday foods', () => {
+    const odd = /linear inch|cubic inch|surface inch|school container|snack-size|in shell|^1 nut$/i;
+    for (const q of ['banana', 'milk', 'mango', 'brown bread', 'peanuts', 'almonds', 'tea', 'guava', 'curd', 'rice', 'roti', 'egg'])
+      expect(first(q).portions[0]?.[0] ?? '100 g', q).not.toMatch(odd);
+    expect(kcalOf(first('tea'))).toBeLessThan(120); // a cup of chai, not a 360 ml US "small"
+  });
+  it('never offers a whole batch as one serving', () => {
+    const tandoori = search('tandoori chicken').find((f) => f.name === 'Tandoori chicken')!;
+    expect(kcalOf(tandoori)).toBeLessThan(600);
+    const jamun = search('gulab jamun')[0];
+    expect(kcalOf(jamun)).toBeLessThan(250);
+  });
+  it('counts only the oil a deep-fried dish absorbs', () => {
+    for (const q of ['poori', 'samosa', 'medu vada', 'gulab jamun']) {
+      const f = search(q).find((x) => x.src === 'i');
+      if (f) expect(f.v[I.fat]!, f.name).toBeLessThan(30);
+    }
+  });
+  it('gives plant dishes from the Indian databank no vitamin D', () => {
+    expect(first('roti').v[I.vitD] ?? 0).toBe(0);
+    const rajma = search('rajma curry').find((f) => /Rajmah curry/.test(f.name))!;
+    expect(rajma.v[I.vitD] ?? 0).toBe(0);
+  });
+});
+
 describe('meal plan', () => {
   it('has 7 days of 4 meals with full nutrient data', () => {
     expect(PLAN).toHaveLength(7);
@@ -190,5 +237,24 @@ describe('formatting', () => {
     expect(money(45.5, 'INR')).toBe('₹45.50');
     expect(money(9.99, 'AUD')).toBe('$9.99');
     expect(fmt(1234567)).toBe('12,34,567');
+  });
+});
+
+describe('signed weight changes', () => {
+  it('shows a sign for real changes', () => {
+    expect(signedKg(-2.46)).toBe('-2.5');
+    expect(signedKg(1)).toBe('+1.0');
+    expect(signedKg(-0.123, 2)).toBe('-0.12');
+  });
+  it('never shows minus zero or plus zero', () => {
+    expect(signedKg(0)).toBe('0.0');
+    expect(signedKg(-0.04)).toBe('0.0');
+    expect(signedKg(0.004, 2)).toBe('0.00');
+  });
+});
+
+describe('activity choices', () => {
+  it('fit on one line of a phone dropdown, which cuts longer text off', () => {
+    for (const a of ACTIVITY) expect(a.label.length, a.label).toBeLessThanOrEqual(30);
   });
 });

@@ -67,7 +67,7 @@ describe('matching AI items to the food database', () => {
     ['roti', item({})],
     ['dal', item({ name: 'Dal tadka', search: 'dal tadka', grams: 180, kcal: 230 })],
     ['chicken curry', item({ name: 'Chicken curry', search: 'chicken curry', grams: 200, kcal: 280 })],
-    ['pulao', item({ name: 'Jeera rice', search: 'jeera rice', grams: 150, kcal: 250 })],
+    ['jeera rice', item({ name: 'Jeera rice', search: 'jeera rice', grams: 150, kcal: 250 })],
     ['raita', item({ name: 'Cucumber raita', search: 'raita', grams: 100, kcal: 60 })],
     ['paneer curry', item({ name: 'Paneer butter masala', search: 'paneer butter masala', grams: 200, kcal: 420 })],
     ['idli', item({ name: 'Idli', search: 'idli', grams: 120, kcal: 160 })],
