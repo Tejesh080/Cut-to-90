@@ -1,0 +1,367 @@
+// Drives the debug APK on an Android emulator and saves full-screen screenshots and logs, to catch what only
+// goes wrong inside the Android app: status bar and gesture bar overlap, the on-screen keyboard, dark mode,
+// the splash screen and the back button. Run by .github/workflows/android-check.yml; read the artifact it uploads.
+import { _android as android } from 'playwright-core';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+const OUT = process.env.OUT || 'emu-out';
+const PKG = 'com.cutto90.app';
+mkdirSync(OUT, { recursive: true });
+const lines = [];
+const note = (s) => {
+  lines.push(s);
+  console.log(s);
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const [device] = await android.devices({ omitDriverInstall: true });
+device.setDefaultTimeout(45000);
+const sh = async (c) => String(await device.shell(c));
+note(`device ${device.model()} sdk ${(await sh('getprop ro.build.version.sdk')).trim()} webview ${(await sh("dumpsys webviewupdate | grep -m1 'Current WebView package'")).trim()}`);
+
+let n = 0;
+async function shot(name) {
+  const f = `${OUT}/${String(++n).padStart(2, '0')}-${name}.png`;
+  await device.screenshot({ path: f });
+  note(`shot ${f}`);
+}
+async function step(name, fn) {
+  try {
+    await fn();
+  } catch (e) {
+    note(`STEP FAILED ${name}: ${String(e?.message ?? e).split('\n')[0]}`);
+  }
+}
+
+// Show the on-screen keyboard even though the emulator also has a hardware keyboard.
+await sh('settings put secure show_ime_with_hard_keyboard 1');
+await sh('cmd uimode night no');
+await sh('logcat -c');
+
+// Records errors, rejected promises and every toast the app shows, from the first line of the page.
+const WATCH = `window.__seen = [];
+addEventListener('error', (e) => __seen.push('error: ' + (e.error && e.error.stack || e.message)));
+addEventListener('unhandledrejection', (e) => __seen.push('rejection: ' + (e.reason && e.reason.stack || e.reason)));
+addEventListener('DOMContentLoaded', () => {
+  const box = document.getElementById('toastbox');
+  if (box) new MutationObserver(() => { const t = box.textContent.trim(); if (t) __seen.push('toast: ' + t); }).observe(box, { childList: true, subtree: true });
+});`;
+async function seen(label) {
+  const s = await page.evaluate(() => window.__seen ?? ['(watcher missing)']).catch((e) => [`(could not read: ${e.message})`]);
+  note(`seen ${label}: ${JSON.stringify(s)}`);
+}
+
+let page = null;
+async function launch(label) {
+  await sh(`am force-stop ${PKG}`);
+  await sleep(800);
+  await sh(`am start -n ${PKG}/.MainActivity`);
+  await sleep(450);
+  await shot(`${label}-splash`);
+  await sleep(5000);
+  const wv = await device.webView({ pkg: PKG });
+  page = await wv.page();
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') note(`console.${m.type()}: ${m.text()}`);
+  });
+  page.on('pageerror', (e) => note(`pageerror: ${e.message}`));
+  await page.waitForSelector('#view > *:not(.boot)', { timeout: 20000 });
+  await shot(`${label}-first-screen`);
+  // Reload once with the watcher in place so start-up errors are caught too.
+  await page.addInitScript(WATCH);
+  await page.reload();
+  await page.waitForSelector('#view > *:not(.boot)', { timeout: 20000 });
+  await sleep(1500);
+  await seen(`${label} start`);
+}
+
+// Where the WebView sits on screen, in device pixels, from the accessibility tree.
+async function webviewBox() {
+  for (let i = 0; i < 4; i++) {
+    const xml = await sh('timeout 25 uiautomator dump /sdcard/u.xml >/dev/null 2>&1; cat /sdcard/u.xml');
+    const m = xml.match(/class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+    if (m) return { x: +m[1], y: +m[2], w: +m[3] - +m[1], h: +m[4] - +m[2] };
+    await sleep(1000);
+  }
+  throw new Error('WebView not found in the accessibility tree');
+}
+/** A real finger tap on an element, so Android opens the keyboard the way it does for a person. */
+async function tap(sel) {
+  const el = page.locator(sel).first();
+  await el.scrollIntoViewIfNeeded();
+  await sleep(300);
+  const b = await el.boundingBox();
+  if (!b) throw new Error(`no box for ${sel}`);
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  const wv = await webviewBox();
+  await sh(`input tap ${Math.round(wv.x + (b.x + b.width / 2) * dpr)} ${Math.round(wv.y + (b.y + b.height / 2) * dpr)}`);
+  await sleep(1200);
+}
+const back = async () => {
+  await sh('input keyevent 4');
+  await sleep(1000);
+};
+const hideKeyboard = async () => {
+  const on = (await sh('dumpsys input_method | grep -m1 mInputShown')).includes('true');
+  if (on) await back();
+};
+async function metrics(label) {
+  const m = await page.evaluate(() => {
+    const cs = getComputedStyle(document.documentElement);
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;top:0;left:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
+    document.body.appendChild(probe);
+    const ps = getComputedStyle(probe);
+    const r = {
+      href: location.href,
+      inner: `${innerWidth}x${innerHeight}`,
+      visual: visualViewport ? `${Math.round(visualViewport.width)}x${Math.round(visualViewport.height)}` : 'none',
+      dpr: devicePixelRatio,
+      dark: matchMedia('(prefers-color-scheme: dark)').matches,
+      reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      capTop: cs.getPropertyValue('--safe-area-inset-top').trim(),
+      capBottom: cs.getPropertyValue('--safe-area-inset-bottom').trim(),
+      envTop: ps.paddingTop,
+      envBottom: ps.paddingBottom,
+      bg: getComputedStyle(document.body).backgroundColor,
+      fontSize: getComputedStyle(document.body).fontSize,
+      overflowX: document.documentElement.scrollWidth > innerWidth,
+    };
+    probe.remove();
+    return r;
+  });
+  note(`metrics ${label}: ${JSON.stringify(m)}`);
+}
+const go = async (hash) => {
+  await page.evaluate((h) => {
+    location.hash = h;
+    scrollTo(0, 0);
+  }, hash);
+  await sleep(1100);
+};
+const bottom = async () => {
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await sleep(700);
+};
+
+// ---------- 1. First launch, light mode, onboarding ----------
+await launch('light-first');
+await shot('light-welcome');
+await metrics('welcome');
+await step('onboarding', async () => {
+  await page.click('[data-act=psex][data-k=m]');
+  await tap('input[name=age]');
+  await shot('light-welcome-keyboard');
+  await hideKeyboard();
+  for (const [k, v] of [['age', '29'], ['height', '176'], ['start', '98']]) await page.fill(`input[name=${k}]`, v);
+  await page.click('[data-act=wstep][data-k="2"]');
+  await sleep(600);
+  await shot('light-welcome-step2');
+  await page.fill('input[name=goal]', '86');
+  await page.click('[data-act=wstep][data-k="3"]');
+  await sleep(600);
+  await shot('light-welcome-step3');
+  await page.click('[data-act=pdiet][data-k=veg]');
+  await page.click('form[data-form=welcome] .s3 button:not([type=button])');
+  await sleep(1500);
+});
+await shot('light-today-empty');
+await metrics('today');
+await step('today bottom', async () => {
+  await bottom();
+  await shot('light-today-empty-bottom');
+});
+
+// ---------- 2. Food search and the keyboard ----------
+await step('food search', async () => {
+  await go('today');
+  await tap('[data-act=logslot]');
+  await shot('light-search-open');
+  await tap('#fq');
+  await shot('light-search-keyboard');
+  await sh('input text dal');
+  await sleep(2500);
+  await shot('light-search-typed');
+  await hideKeyboard();
+  await page.click('#fres .ri >> nth=0');
+  await sleep(1000);
+  await shot('light-food-detail');
+  await tap('#fg');
+  await shot('light-food-grams-keyboard');
+  await hideKeyboard();
+  await back();
+  await shot('light-after-back-from-sheet');
+});
+
+// ---------- 3. Quick add and weight sheet ----------
+await step('quick add', async () => {
+  await go('today');
+  await tap('[data-act=quickadd]');
+  await shot('light-quickadd');
+  await back();
+  await shot('light-quickadd-back');
+});
+await step('weigh-in on Today', async () => {
+  await go('today');
+  await tap('form[data-form=wtoday] input[name=kg]');
+  await shot('light-weighin-keyboard');
+  await hideKeyboard();
+});
+
+await seen('light onboarding, search, quick add');
+
+// ---------- 4. Seed a realistic 6 weeks of history ----------
+await step('seed', async () => {
+  for (const k of ['b', 'l', 's', 'd']) {
+    await page.click(`[data-act=plate][data-k=${k}]`).catch(() => {});
+    await sleep(200);
+  }
+  await sleep(800);
+  await page.evaluate(async () => {
+    const db = await new Promise((res) => {
+      const q = indexedDB.open('cutto90', 1);
+      q.onsuccess = () => res(q.result);
+    });
+    const s = await new Promise((res) => {
+      const q = db.transaction('kv').objectStore('kv').get('state');
+      q.onsuccess = () => res(q.result);
+    });
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const t = new Date();
+    const base = s.days[iso(t)]?.e ?? [];
+    for (let i = 1; i <= 45; i++) {
+      const d = new Date(t);
+      d.setDate(d.getDate() - i);
+      const k = iso(d);
+      if (i % 9 !== 4) s.days[k] = { e: base.map((e, j) => ({ ...e, id: k + j, v: e.v.map((x) => (x == null ? x : x * (0.86 + ((i * 17) % 9) / 60))) })), steps: i % 3 ? 1 : 0 };
+      if (i % 4 !== 2) s.weights[k] = Math.round((98 - (45 - i) * 0.075 + Math.sin(i * 1.3) * 0.35) * 10) / 10;
+    }
+    if (s.days[iso(t)]) s.days[iso(t)].e = base.filter((e) => e.slot === 'b' || e.slot === 'l');
+    await new Promise((res) => {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(s, 'state');
+      tx.oncomplete = res;
+    });
+  });
+  await page.reload();
+  await page.waitForSelector('#view > *:not(.boot)');
+  await sleep(1500);
+});
+
+// ---------- 5. Every tab, top and bottom ----------
+for (const t of ['today', 'meals', 'train', 'progress', 'shop', 'settings']) {
+  await step(`tab ${t}`, async () => {
+    await go(t);
+    await shot(`light-${t}`);
+    await bottom();
+    await shot(`light-${t}-bottom`);
+  });
+}
+await step('progress weight keyboard', async () => {
+  await go('progress');
+  await tap('form[data-form=weigh] input[name=kg]');
+  await shot('light-progress-weigh-keyboard');
+  await hideKeyboard();
+});
+await step('shop list', async () => {
+  await go('shop');
+  await page.click('[data-act=splan]').catch(() => {});
+  await sleep(800);
+  await shot('light-shop-list');
+});
+
+// ---------- 6. Training session and rest timer ----------
+await step('session', async () => {
+  await go('train');
+  await page.click('[data-act=start]');
+  await sleep(1200);
+  await shot('light-session');
+  const kg = page.locator('.ex input').first();
+  if (await kg.count()) {
+    await tap('.ex input');
+    await shot('light-session-keyboard');
+    await hideKeyboard();
+  }
+});
+
+// ---------- 7. Back button rules ----------
+await step('back button', async () => {
+  await go('meals');
+  await back();
+  note(`after back on Meals: ${await page.evaluate(() => location.hash)}`);
+  await shot('light-back-from-meals');
+});
+
+// ---------- 8. Settings: reminders permission, backup share sheet ----------
+await step('reminder permission', async () => {
+  await go('settings');
+  await tap('[data-act=remind][data-k=weigh]');
+  await shot('light-reminder-permission');
+  await back();
+  await sleep(800);
+  await shot('light-reminder-after');
+});
+await step('backup share sheet', async () => {
+  await go('settings');
+  const b = page.locator('button', { hasText: /Save backup/ }).first();
+  await b.scrollIntoViewIfNeeded();
+  await b.click();
+  await sleep(2500);
+  await shot('light-backup-share');
+  await back();
+});
+
+await seen('light tabs, session, settings');
+
+// ---------- 9. Dark mode: switched while open, then a fresh start ----------
+await step('dark live switch', async () => {
+  await go('today');
+  await sh('cmd uimode night yes');
+  await sleep(2500);
+  await shot('dark-live-switch');
+  await metrics('dark live switch');
+});
+await launch('dark-cold');
+await metrics('dark cold start');
+for (const t of ['today', 'meals', 'train', 'progress', 'shop', 'settings']) {
+  await step(`dark tab ${t}`, async () => {
+    await go(t);
+    await shot(`dark-${t}`);
+  });
+}
+await step('dark search keyboard', async () => {
+  await go('today');
+  await tap('[data-act=logslot]');
+  await tap('#fq');
+  await shot('dark-search-keyboard');
+  await hideKeyboard();
+  await back();
+});
+
+await seen('dark');
+
+// ---------- 10. Large text, as many people set it ----------
+await sh('cmd uimode night no');
+await sh('settings put system font_scale 1.3');
+await launch('bigtext');
+await metrics('font scale 1.3');
+for (const t of ['today', 'meals', 'progress']) {
+  await step(`bigtext ${t}`, async () => {
+    await go(t);
+    await shot(`bigtext-${t}`);
+  });
+}
+await sh('settings put system font_scale 1.0');
+
+// ---------- 11. The device log ----------
+await seen('end');
+const logcat = await sh('logcat -d -v brief');
+writeFileSync(
+  `${OUT}/logcat.txt`,
+  logcat
+    .split('\n')
+    .filter((l) => /Capacitor|chromium|AndroidRuntime|cutto90|SplashScreen|WebView|^E\//.test(l))
+    .join('\n'),
+);
+writeFileSync(`${OUT}/run.txt`, lines.join('\n') + '\n');
+await device.close();
