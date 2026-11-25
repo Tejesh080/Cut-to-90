@@ -328,6 +328,19 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .rest{overflow:hidden;isolation:isolate}
 .rest>*:not(.rbar){position:relative}
 .rbar{position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--onink) 13%,transparent);transform-origin:left;transform:scaleX(var(--f,1));transition:transform 250ms linear;pointer-events:none}
+/* weekly check-in on Progress */
+.ckin{padding:18px}
+.ckh{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.ckgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 10px}
+.ckgrid>div{background:var(--panel);border-radius:14px;padding:12px 12px 10px}
+.ckgrid b{display:block;font-size:26px;font-weight:300;letter-spacing:-.03em;line-height:1.1}
+.ckgrid b span{font-size:14px;color:var(--mute);font-weight:400;margin-left:1px}
+.ckgrid small{display:flex;align-items:center;gap:4px;margin-top:2px;font-size:12px}
+.ckgrid small svg{width:13px;height:13px;flex:none;fill:none;stroke:var(--okc);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ckw{font-size:14px;margin:0 2px 12px}
+.ckadv{border-top:1px solid var(--line);padding-top:12px}
+.ckadv p{margin:0 0 12px;font-size:14px;line-height:1.45}
+.ckadv p:last-child{margin-bottom:0}
 /* active session: progress card, current and finished exercises, finish summary */
 .sprog{margin-top:12px;padding:16px 18px}
 .sp1{display:flex;align-items:baseline;gap:8px}
