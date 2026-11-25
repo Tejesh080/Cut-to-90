@@ -43,7 +43,7 @@ The longest wait is the closed test: 12 testers opted in for 14 days in a row, t
 ## 5. App content declarations (Claude drafts the answers, Owner submits)
 
 - [ ] **Privacy policy** in the listing and inside the app (in the app already, under Settings).
-- [ ] **Data safety form**. Today the developer collects no personal data: everything stays on the phone; barcode numbers go to Open Food Facts and videos load from YouTube. This changes completely once sign-in ships (see `docs/superpowers/specs/2026-11-25-sign-in-and-sync-design.md`, section 11).
+- [ ] **Data safety form**. Today the developer collects no personal data: everything stays on the phone; barcode numbers go to Open Food Facts and videos load from YouTube. This changes completely once sign-in ships (see `docs/superpowers/specs/2026-11-25-sign-in-and-sync-design.md`, section 11). Crash reports (Sentry, on by default, switch in Settings) mean declaring **App info and performance: Crash logs and Diagnostics**, collected, not shared, not linked to the user, used for app functionality and analytics; data is encrypted in transit. In Sentry, turn on Project settings, Security and privacy, **Prevent storing of IP addresses**.
 - [ ] **Account deletion questions**. Today: the app has no accounts. Once sign-in ships, deletion must be possible inside the app and through a web link given in the form.
 - [ ] **Health apps declaration**. Every app must complete it. Select "Nutrition and weight management" and "Activity and fitness". No Health Connect access.
 - [ ] **Content rating** questionnaire.
@@ -85,7 +85,7 @@ Phone behaviour
 - [ ] Recruit 15 to 20 testers (Google needs at least 12 opted in for 14 days in a row; spares cover drop-outs). Family, friends, gym mates, colleagues.
 - [ ] Create a closed testing track, upload the signed bundle, add testers by email list or Google Group, share the opt-in link.
 - [ ] Ask testers to actually use the app every few days and send feedback; Google asks about your testing when you apply for production.
-- [ ] Watch Play Console's crash and ANR reports during the test.
+- [ ] Watch Play Console's crash and ANR reports and the Sentry project `tejesh-25/cut-to-90` during the test.
 - [ ] After 14 full days with 12 or more opted in, apply for production access and answer the questions.
 
 ## 8. Production

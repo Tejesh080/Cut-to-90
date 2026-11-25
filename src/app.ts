@@ -1,6 +1,7 @@
 import { writeState, type State } from './state';
 import { $, esc } from './util';
 import { settle } from './motion';
+import { noteEarlyError } from './crash';
 import { haptic } from './native';
 import { trackView } from './analytics';
 
@@ -42,6 +43,7 @@ const errors: { t: number; msg: string }[] = [];
 let errorShown = false;
 export const recentErrors = () => errors.slice();
 export function reportError(e: unknown) {
+  noteEarlyError(e);
   const msg = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
   errors.push({ t: Date.now(), msg: msg.slice(0, 300) });
   if (errors.length > 20) errors.shift();
