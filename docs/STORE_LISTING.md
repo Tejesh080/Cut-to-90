@@ -41,14 +41,16 @@ Cut to 90 is a general fitness and nutrition tool, not medical advice. If you ar
 - Tags: calorie counter, diet plan, weight loss, workout tracker, nutrition
 
 ## Screenshots (phone, 9:16, at least 1080 px wide)
-Captions to set above each screenshot, in order:
+First set made on 26 November 2026: 1080 x 1920 PNGs, caption above a framed screen, light mode, a 29-year-old veg user 3.5 kg into a cut. They show no app name or icon, so they stay valid when the name changes. In order:
 1. "Calories and protein at a glance" (Today, calorie card and macro card)
-2. "Indian food, full nutrition" (food search for "paneer", then the food detail)
+2. "Indian food, full nutrition" (food detail for dal, with vitamins and minerals)
 3. "A meal plan that fits your diet" (Meals, veg plan)
-4. "Snap or describe a meal" (AI check screen; only once Pro is live)
+4. "A weekly check-in that keeps you on track" (Progress, weekly check-in)
 5. "Train with a 4-day plan" (Training, up-next card)
 6. "Trends that show real progress" (Progress, weight trend)
 7. "Your grocery list, in rupees" (Shop, built from the plan)
+
+Once Pro is live, add "Snap or describe a meal" (the AI check screen) as the second screenshot. Retake the set after any visible design change.
 
 ## Data safety form (current build)
 | Question | Answer |
