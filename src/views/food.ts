@@ -1,5 +1,5 @@
 import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetClosers, sheetView, toast } from '../app';
-import { SRC_LABEL, dbReady, defaultGrams, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
+import { SRC_LABEL, chipLabel, dbReady, defaultGrams, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
 import { activePlan, dayLog, findEntry, forgetFood, logFood, logPlanMeal, logQuick, planDayFor, removeEntry, resizeEntry, scaledPlanDay } from '../logic';
 import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
@@ -97,7 +97,7 @@ function dietMark(f: Food) {
 function detailBody() {
   const f = F.sel!;
   const chips = [['100 g', 100] as [string, number], ...f.portions]
-    .map(([l, g], i) => `<button class="chip" data-act="fpor" data-k="${g}" aria-pressed="${Math.abs(F.grams - g) < 0.01}">${esc(l)}${i ? ` <small>${fmt(g)} g</small>` : ''}</button>`)
+    .map(([l, g], i) => `<button class="chip" data-act="fpor" data-k="${g}" aria-pressed="${Math.abs(F.grams - g) < 0.01}">${esc(i ? chipLabel(l, g) : l)}${i ? ` <small>${fmt(g)} g</small>` : ''}</button>`)
     .join('');
   return `<p style="margin-top:4px"><span class="tag">${SRC_LABEL[f.src]}</span>${dietMark(f)}<b>${esc(f.name)}</b>${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</p>
   <label>Amount in grams<input id="fg" type="number" inputmode="decimal" min="1" step="1" value="${Math.round(F.grams * 10) / 10}"></label>

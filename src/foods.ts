@@ -315,6 +315,12 @@ export function search(q: string, extra: Food[] = [], recentIds: (number | strin
 /** Nutrients for `grams` of a food (values are per 100 g). */
 export const forGrams = (f: Pick<Food, 'v'>, grams: number): NVec => f.v.map((x) => (x == null ? null : sig((x * grams) / 100)));
 
+/** A portion's label for a chip that also shows its grams: "1 bowl (150 g)" becomes "1 bowl". */
+export function chipLabel(label: string, grams: number) {
+  const m = /\s*\(([\d.,]+)\s*g\)$/.exec(label);
+  return m && Math.abs(parseFloat(m[1].replace(/,/g, '')) - grams) < 0.6 ? label.slice(0, m.index) : label;
+}
+
 export function defaultGrams(f: Food) {
   return f.portions[0]?.[1] ?? 100;
 }

@@ -258,3 +258,16 @@ describe('activity choices', () => {
     for (const a of ACTIVITY) expect(a.label.length, a.label).toBeLessThanOrEqual(30);
   });
 });
+
+describe('portion chip label', () => {
+  it('drops grams the chip already shows beside the label', async () => {
+    const { chipLabel } = await import('../src/foods');
+    expect(chipLabel('1 bowl (150 g)', 150)).toBe('1 bowl');
+    expect(chipLabel('1 serving (50 g)', 50)).toBe('1 serving');
+    expect(chipLabel('1 cup', 240)).toBe('1 cup');
+    // Volumes and other notes stay: they say something the grams do not.
+    expect(chipLabel('1 glass (250 ml)', 258)).toBe('1 glass (250 ml)');
+    expect(chipLabel('1 piece (yield after cooking)', 85)).toBe('1 piece (yield after cooking)');
+    expect(chipLabel('1 slice (30 g)', 28)).toBe('1 slice (30 g)');
+  });
+});
