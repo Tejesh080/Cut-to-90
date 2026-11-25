@@ -12,24 +12,28 @@ let sexPick: Sex = 'm';
 let dietPick: Diet | null = null;
 let wipeArm = false;
 
+const sexSeg = () =>
+  `<div class="full"><small>Sex (for energy and nutrient targets)</small><div class="seg" role="group" style="margin-top:4px">${(['m', 'f'] as Sex[])
+    .map((s) => `<button type="button" data-act="psex" data-k="${s}" aria-pressed="${s === sexPick}">${s === 'm' ? 'Male' : 'Female'}</button>`)
+    .join('')}</div></div>`;
+const dietSeg = () =>
+  `<div class="full"><small>What do you eat? (for meal suggestions)</small><div class="seg" role="group" style="margin-top:4px">${DIETS.map((d) => `<button type="button" data-act="pdiet" data-k="${d.v}" aria-pressed="${d.v === dietPick}">${d.label}</button>`).join('')}</div></div>`;
+const bodyFields = (p: Partial<Profile>) => `<label>Age<input name="age" type="number" inputmode="numeric" min="18" max="100" required value="${p.age ?? ''}" placeholder="30"></label>
+  <label>Height (cm)<input name="height" type="number" inputmode="decimal" step="any" min="120" max="230" required value="${p.heightCm ?? ''}" placeholder="175"></label>
+  <label>Current weight (kg)<input name="start" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.startKg ?? ''}" placeholder="90"></label>`;
+const goalField = (p: Partial<Profile>) =>
+  `<label>Goal weight (kg)<input name="goal" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.goalKg ?? ''}" placeholder="80"></label>`;
+const planFields = (p: Partial<Profile>) => `<label class="full">Activity<select name="activity">${ACTIVITY.map((a) => `<option value="${a.v}" ${a.v === (p.activity ?? 1.55) ? 'selected' : ''}>${a.label}: ${a.hint}</option>`).join('')}</select></label>
+  <label class="full">Pace<select name="pace">${PACES.map((x) => `<option value="${x}" ${x === (p.pace ?? 0.5) ? 'selected' : ''}>Lose ${x} kg a week${x === 0.5 ? ' (recommended)' : x === 1 ? ' (aggressive)' : ''}</option>`).join('')}</select></label>`;
+
 function profileFields(p: Partial<Profile>) {
   sexPick = p.sex ?? sexPick;
   dietPick = p.diet ?? dietPick;
-  return `<div class="full"><small>Sex (for energy and nutrient targets)</small><div class="seg" role="group" style="margin-top:4px">${(['m', 'f'] as Sex[])
-    .map((s) => `<button type="button" data-act="psex" data-k="${s}" aria-pressed="${s === sexPick}">${s === 'm' ? 'Male' : 'Female'}</button>`)
-    .join('')}</div></div>
-  <div class="full"><small>What do you eat? (for meal suggestions)</small><div class="seg" role="group" style="margin-top:4px">${DIETS
-    .map((d) => `<button type="button" data-act="pdiet" data-k="${d.v}" aria-pressed="${d.v === dietPick}">${d.label}</button>`)
-    .join('')}</div></div>
-  <label>Age<input name="age" type="number" inputmode="numeric" min="18" max="100" required value="${p.age ?? ''}" placeholder="30"></label>
-  <label>Height (cm)<input name="height" type="number" inputmode="decimal" step="any" min="120" max="230" required value="${p.heightCm ?? ''}" placeholder="175"></label>
-  <label>Current weight (kg)<input name="start" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.startKg ?? ''}" placeholder="90"></label>
-  <label>Goal weight (kg)<input name="goal" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.goalKg ?? ''}" placeholder="80"></label>
-  <label class="full">Activity<select name="activity">${ACTIVITY.map((a) => `<option value="${a.v}" ${a.v === (p.activity ?? 1.55) ? 'selected' : ''}>${a.label}: ${a.hint}</option>`).join('')}</select></label>
-  <label class="full">Pace<select name="pace">${PACES.map((x) => `<option value="${x}" ${x === (p.pace ?? 0.5) ? 'selected' : ''}>Lose ${x} kg a week${x === 0.5 ? ' (recommended)' : x === 1 ? ' (aggressive)' : ''}</option>`).join('')}</select></label>`;
+  return sexSeg() + dietSeg() + bodyFields(p) + goalField(p) + planFields(p);
 }
 
-function readProfile(f: HTMLFormElement): Profile | string {
+/** The profile in a form, or the reason it isn't complete. `preview` skips the diet question (targets don't depend on it). */
+function readProfile(f: HTMLFormElement, preview = false): Profile | string {
   const d = new FormData(f);
   const age = num(d.get('age')),
     h = num(d.get('height')),
@@ -40,8 +44,8 @@ function readProfile(f: HTMLFormElement): Profile | string {
   if (s == null || g == null || s < 35 || g < 35) return 'Enter your current and goal weight in kg';
   if (g >= s) return 'Set a goal weight below your current weight';
   if (g / (h / 100) ** 2 < 18.5) return 'That goal is below a healthy weight for your height. Please choose a higher goal.';
-  if (!dietPick) return 'Choose what you eat: veg, veg + egg, non-veg or Jain';
-  return { sex: sexPick, age, heightCm: h, startKg: s, goalKg: g, activity: num(d.get('activity')) ?? 1.55, pace: num(d.get('pace')) ?? 0.5, diet: dietPick };
+  if (!dietPick && !preview) return 'Choose what you eat: veg, veg + egg, non-veg or Jain';
+  return { sex: sexPick, age, heightCm: h, startKg: s, goalKg: g, activity: num(d.get('activity')) ?? 1.55, pace: num(d.get('pace')) ?? 0.5, diet: dietPick ?? 'veg' };
 }
 
 function targetPreview(p: Profile | string) {
@@ -58,17 +62,45 @@ const dayChips = (days: number[]) =>
 const wDays = [0, 1, 3, 4];
 let wPlan = true;
 function vWelcome() {
-  return `<section class="band"><div class="wrap"><h1>Cut to your goal weight, one plate at a time.</h1>
-  <p class="kc">Log any food with full vitamins and minerals, follow a 4-day strength plan with video demos, and watch your weight trend.</p></div></section>
-  <section class="wrap"><form data-form="welcome" class="card form" style="margin-top:4px">
-  <h3 class="full">About you</h3>${profileFields({})}
-  <div class="full" id="tprev"><p class="note">Fill in your details to see your daily targets.</p></div>
-  <h3 class="full" style="margin-top:6px">How do you want to eat?</h3>
-  <div class="full"><button type="button" class="switch" data-act="wplan" aria-pressed="${wPlan}"><i></i><span><b>Suggest meals from the high-protein plan</b><br><small>A budget week of meals you can tick off, swap or ignore. Turn off to just log what you eat.</small></span></button></div>
-  <h3 class="full" style="margin-top:6px">Gym days</h3><div class="full">${dayChips(wDays)}</div>
-  <p class="note full">Your data stays on this device. Cut to 90 is a general fitness and nutrition tool, not medical advice. If you're pregnant, have a medical condition or a history of disordered eating, talk to your doctor before dieting.</p>
-  <button class="btn wide full">Start</button></form></section>`;
+  const back = (n: number) => `<button type="button" class="ghost" data-act="wstep" data-k="${n}">Back</button>`;
+  const next = (n: number) => `<button type="button" class="btn" data-act="wstep" data-k="${n}" style="flex:1">Continue</button>`;
+  return `<section class="wrap"><form data-form="welcome" class="wz" data-step="1" novalidate>
+  <div class="wzh" aria-hidden="true"><div class="steps"><i class="on"></i><i></i><i></i></div></div>
+  <p class="sr" id="wzc" aria-live="polite">Step 1 of 3</p>
+  <div class="ws s1">
+   <h1 class="wzt">Cut to your goal weight, one plate at a time.</h1>
+   <p class="kc">Log any food with full vitamins and minerals, follow a 4-day strength plan with video demos, and watch your weight trend. Free, private and offline.</p>
+   <div class="card form"><h3 class="full">About you</h3>${sexSeg()}${bodyFields({})}</div>
+   <div class="row wzn">${next(2)}</div>
+  </div>
+  <div class="ws s2">
+   <h2 class="wzt">Your goal</h2>
+   <div class="card form">${goalField({})}${planFields({})}</div>
+   <div class="card" id="tprev" style="margin-top:12px"><p class="note">Fill in your goal to see your daily targets.</p></div>
+   <div class="row wzn">${back(1)}${next(3)}</div>
+  </div>
+  <div class="ws s3">
+   <h2 class="wzt">How you eat and train</h2>
+   <div class="card form">${dietSeg()}
+    <div class="full"><button type="button" class="switch" data-act="wplan" aria-pressed="${wPlan}"><i></i><span><b>Suggest meals from the high-protein plan</b><br><small>A budget week of meals you can tick off, swap or ignore. Turn off to just log what you eat.</small></span></button></div></div>
+   <div class="card" style="margin-top:12px"><h3>Gym days</h3><p class="note">Four sessions rotate through the week. Pick the days you can train.</p>${dayChips(wDays)}</div>
+   <p class="note" style="margin-top:12px">Your data stays on this device. Cut to 90 is a general fitness and nutrition tool, not medical advice. If you're pregnant, have a medical condition or a history of disordered eating, talk to your doctor before dieting.</p>
+   <div class="row wzn">${back(2)}<button class="btn" style="flex:1">Start</button></div>
+  </div></form></section>`;
 }
+
+/** Moves the welcome form between its three steps without re-rendering, so typed values stay. */
+function wizardStep(f: HTMLFormElement, n: number) {
+  f.dataset.step = String(n);
+  f.querySelectorAll('.steps i').forEach((d, i) => d.classList.toggle('on', i < n));
+  const c = $('#wzc');
+  if (c) c.textContent = `Step ${n} of 3`;
+  const t = $('#tprev');
+  if (n === 2 && t) t.innerHTML = targetPreview(readProfile(f, true));
+  window.scrollTo(0, 0);
+  f.querySelector<HTMLElement>(`.s${n} input, .s${n} button`)?.focus({ preventScroll: true });
+}
+
 view('welcome', vWelcome, undefined, () => ({ sub: 'Free, private, works offline', title: 'Welcome to Cut to 90' }));
 
 // ---------- settings ----------
@@ -108,7 +140,7 @@ document.addEventListener('input', (e) => {
   const f = (e.target as HTMLElement).closest('form');
   if (f && (f.dataset.form === 'welcome' || f.dataset.form === 'profile')) {
     const el = $('#tprev');
-    if (el) el.innerHTML = targetPreview(readProfile(f));
+    if (el) el.innerHTML = targetPreview(readProfile(f, true));
   }
 });
 
@@ -118,14 +150,30 @@ act({
     el.parentElement!.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
     const f = el.closest('form');
     const t = $('#tprev');
-    if (f && t) t.innerHTML = targetPreview(readProfile(f));
+    if (f && t) t.innerHTML = targetPreview(readProfile(f, true));
   },
   psex(k, el) {
     sexPick = k as Sex;
     el.parentElement!.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
     const f = el.closest('form');
     const t = $('#tprev');
-    if (f && t) t.innerHTML = targetPreview(readProfile(f));
+    if (f && t) t.innerHTML = targetPreview(readProfile(f, true));
+  },
+  wstep(k, el) {
+    const f = el.closest('form') as HTMLFormElement,
+      to = +k,
+      from = +(f.dataset.step ?? 1);
+    if (to > from) {
+      // Check this step's fields before moving on; the browser explains what is wrong.
+      const fields = [...f.querySelectorAll<HTMLInputElement>(`.s${from} input, .s${from} select`)];
+      if (!fields.every((i) => i.reportValidity())) return haptic('warning');
+      if (from === 2) {
+        const p = readProfile(f, true);
+        if (typeof p === 'string') return toast(p);
+      }
+    }
+    haptic('tap');
+    wizardStep(f, to);
   },
   wplan(_k, el) {
     wPlan = !wPlan;
