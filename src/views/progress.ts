@@ -103,8 +103,8 @@ function drawW(s: SVGSVGElement) {
     t1 = Math.max(parseDate(es[es.length - 1][0]).getTime(), t0 + 6 * 864e5);
   const av = es.map((e) => [e[0], avg7(es, e[0])!] as [string, number]);
   const vals = es.map((e) => e[1]).concat(av.map((a) => a[1]));
-  let lo = Math.floor(Math.min(...vals) - 0.5),
-    hi = Math.ceil(Math.max(...vals) + 0.5);
+  const lo = Math.floor(Math.min(...vals) - 0.5);
+  let hi = Math.ceil(Math.max(...vals) + 0.5);
   if (hi - lo < 2) hi = lo + 2;
   const L = 36,
     R = 10,
