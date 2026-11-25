@@ -19,10 +19,10 @@ function vTrain() {
     ws = weekStart(d),
     days = S.prefs.gymDays;
   const did = new Set(sessions().filter((s) => s.done && s.date >= ws).map((s) => dowOf(s.date)));
-  return `<section class="wrap"><h2 style="margin-top:4px">Training</h2>
+  return `<section class="wrap">
   <p class="note">Four sessions on rotation: Upper A, Lower A, Upper B, Lower B. Miss a day and the next session just waits for you. Change your gym days in Settings.</p>
   <div class="week">${DAYS.map((n, i) => `<div class="wd ${days.includes(i) ? 'gym' : ''} ${did.has(i) ? 'did' : ''} ${i === dowOf(d) ? 'now' : ''}">${n}<i></i></div>`).join('')}</div>
-  <p class="note">Red ring: planned gym day. Green: done.</p>
+  <p class="note">Dark ring: planned gym day. Green: done.</p>
   <div class="sess">${ORDER.map((k) => {
     const p = PROG[k];
     return `<div class="card"><h3>${p.n} <small>${p.t}${k === nd ? ', up next' : ''}</small></h3><ol>${p.x.map((x) => `<li>${EX[x[0]].n}: ${x[1]} x ${x[2]}</li>`).join('')}</ol><button class="${k === nd ? 'btn' : 'ghost'}" data-act="start" data-k="${k}">Start ${p.n}</button></div>`;
@@ -33,7 +33,7 @@ function vTrain() {
 
 function vSession(s: Session) {
   const p = PROG[s.day];
-  return `<section class="wrap"><small>${nice(s.date)}, started ${new Date(s.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}</small><h2 style="margin:0">${p.n}: ${p.t}</h2>
+  return `<section class="wrap">
   ${p.x.map((x) => exCard(s, x)).join('')}
   <div class="ex"><div class="exh"><h3>Finisher: incline walk</h3><span class="tgt">10 to 15 min</span></div><p class="note">Treadmill at 10 to 12% incline, about 5 km/h. Easy enough to talk.</p></div>
   <div class="row" style="margin:18px 0"><button class="btn" data-act="finish">Finish workout</button><button class="ghost" data-act="discard">${discardArm ? 'Tap again to discard' : 'Discard'}</button></div></section>`;
@@ -71,7 +71,12 @@ function exCard(s: Session, [k, n, range, rest]: Prescription) {
   ${open ? `${player(k)}<ul class="cues">${e.c.map((c) => `<li>${c}</li>`).join('')}</ul>${videoOn.has(k) ? `<button class="link" data-act="vstop" data-k="${k}">Close video</button>` : `<button class="link" data-act="vphoto" data-k="${k}">${photoOn.has(k) ? 'Stop photo demo' : 'Show start and end positions instead'}</button>`}` : ''}</div>`;
 }
 
-view('train', vTrain);
+view('train', vTrain, undefined, () => {
+  const s = S.active ? S.lifts[S.active] : null;
+  if (!s) return { sub: 'Four sessions on rotation', title: 'Training' };
+  const p = PROG[s.day];
+  return { sub: `${nice(s.date)}, started ${new Date(s.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}`, title: `${p.n}: ${p.t}` };
+});
 
 // ---------- rest timer ----------
 let rest: { end: number; name: string; done?: boolean } | null = null;

@@ -27,7 +27,7 @@ function weightCard() {
     if (st) warn = `<div class="warn">Your 7-day average has barely moved in 3 weeks (${st.from.toFixed(1)} to ${st.to.toFixed(1)} kg). Check portions by weighing rice and oil for a few days, or trim about 150 kcal.</div>`;
   }
   return `<div class="card"><h3>Body weight</h3>
-  <form class="row" data-form="weigh" style="margin:8px 0;align-items:flex-end"><label>Date<input name="date" type="date" value="${today()}" max="${today()}"></label><label style="flex:1">Weight (kg)<input name="kg" type="number" inputmode="decimal" step="any" min="30" max="300" placeholder="${p.startKg}"></label><button class="btn blue">Log</button></form>
+  <form data-form="weigh" style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto;gap:8px;margin:8px 0;align-items:end"><label>Date<input name="date" type="date" value="${today()}" max="${today()}"></label><label>Weight (kg)<input name="kg" type="number" inputmode="decimal" step="any" min="30" max="300" placeholder="${p.startKg}"></label><button class="btn blue">Log</button></form>
   ${stats}${warn}
   <div class="fig"><svg id="wchart" aria-label="Weight chart with 7-day average"></svg></div>
   <p class="note">Dots are daily weigh-ins; the line is the 7-day average. Weigh in each morning on the same scale and judge progress by the line.</p>
@@ -71,7 +71,7 @@ function vProgress() {
     const path = pts.map((v, i) => `${pts.length === 1 ? 40 : ((i / (pts.length - 1)) * 76 + 2).toFixed(1)},${(26 - ((v - mn) / rg) * 24).toFixed(1)}`).join(' ');
     return `<div class="lift"><span><b>${EX[k].n}</b><br><small>estimated 1 rep max</small></span><span class="num" style="font-size:22px;font-weight:700;text-align:right">${b.toFixed(0)} kg<br><small>${b >= a ? '+' : ''}${(b - a).toFixed(1)} kg</small></span><svg viewBox="0 0 80 28" aria-hidden="true"><polyline points="${path}" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--blue)"/>${pts.length === 1 ? `<circle cx="40" cy="14" r="3" fill="currentColor" style="color:var(--blue)"/>` : ''}</svg></div>`;
   }).join('');
-  return `<section class="wrap"><h2 style="margin-top:4px">Progress</h2>
+  return `<section class="wrap">
   ${weightCard()}
   <div class="grid2">${nutritionCard()}<div class="card"><h3>Strength</h3>${lifts || '<p class="empty">Finish a workout to start tracking your main lifts.</p>'}</div></div>
   <div class="card" style="margin-top:16px"><h3>Recent workouts</h3>${done.length ? `<ul class="list">${done.slice(0, 10).map((s) => {
@@ -121,7 +121,7 @@ function drawW(s: SVGSVGElement) {
   s.innerHTML = g + dots + line + xl;
 }
 
-view('progress', vProgress, hookChart);
+view('progress', vProgress, hookChart, () => ({ sub: 'Weight, eating and strength', title: 'Progress' }));
 
 act({
   wdel(k) {
