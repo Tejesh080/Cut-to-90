@@ -43,7 +43,7 @@ function vMeals() {
   ${prepCard(d)}
   <div class="card" style="margin-top:16px"><h3>About these numbers</h3>
   <p>${about}</p>
-  <p class="note">This is a general meal template, not medical or dietetic advice. Check pack labels, and talk to a GP or dietitian if hunger gets severe, your training suffers, or you have a medical condition.</p></div></section>`;
+  <p class="note">This is a general meal template, not medical or dietetic advice. Check pack labels, and talk to a doctor or dietitian if hunger gets severe, your training suffers, or you have a medical condition.</p></div></section>`;
 }
 view('meals', vMeals, undefined, () => ({ sub: `Scaled to ${fmt(S.targets.kcal)} kcal a day`, title: 'Meal plan' }));
 

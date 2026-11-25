@@ -3,7 +3,7 @@ import { avg7, dayTotals, sessions, stalled, wEntries, weeklyRate } from '../log
 import { trendSeries, trendSummary, type Metric, type TrendPt } from '../trend';
 import { haptic } from '../native';
 import { val } from '../nutrients';
-import { $, DAYS, MON, esc, fmt, nice, num, parseDate, sum, today } from '../util';
+import { $, DAYS, MON, esc, fmt, nice, num, parseDate, signedKg, sum, today } from '../util';
 import { EX, MAIN_LIFTS, PROG, e1rm } from '../data/workouts';
 import { checkIn, checkinCard } from './checkin';
 
@@ -25,7 +25,7 @@ function weightCard(warnings = true) {
         proj = cur <= p.goalKg ? 'Goal reached' : `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
       } else proj = 'Not trending down yet';
     }
-    stats = `<div class="stats"><div class="stat"><b>${cur.toFixed(1)}</b><small>7-day avg kg</small></div><div class="stat"><b>${lost >= 0 ? '-' : '+'}${Math.abs(lost).toFixed(1)}</b><small>kg since ${p.startKg}</small></div><div class="stat"><b>${Math.max(0, cur - p.goalKg).toFixed(1)}</b><small>kg to ${p.goalKg}</small></div><div class="stat"><b>${rate == null ? '-' : (rate > 0 ? '+' : '') + rate.toFixed(2)}</b><small>kg per week</small></div></div><p class="note">Projected goal date: <b>${proj}</b></p>`;
+    stats = `<div class="stats"><div class="stat"><b>${cur.toFixed(1)}</b><small>7-day avg kg</small></div><div class="stat"><b>${signedKg(-lost)}</b><small>kg since ${p.startKg}</small></div><div class="stat"><b>${Math.max(0, cur - p.goalKg).toFixed(1)}</b><small>kg to ${p.goalKg}</small></div><div class="stat"><b>${rate == null ? '-' : signedKg(rate, 2)}</b><small>kg per week</small></div></div><p class="note">Projected goal date: <b>${proj}</b></p>`;
     if (warnings && rate != null && rate < -1.2) warn = `<div class="warn">You're losing more than 1 kg a week. That's fast enough to cost muscle; consider eating a little more.</div>`;
     const st = stalled(es);
     if (warnings && st) warn = `<div class="warn">Your 7-day average has barely moved in 3 weeks (${st.from.toFixed(1)} to ${st.to.toFixed(1)} kg). Check portions by weighing rice and oil for a few days, or trim about 150 kcal.</div>`;
