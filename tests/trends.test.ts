@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { trendSeries, trendSummary } from '../src/trend';
+
+const W = { '2026-11-20': 100, '2026-11-22': 99.6, '2026-11-26': 99.0 };
+const eaten = (d: string) => (d === '2026-11-25' ? { kcal: 2100, protein: 150 } : d === '2026-11-26' ? { kcal: 1900, protein: 130 } : { kcal: 0, protein: 0 });
+
+describe('Trends series', () => {
+  it('lists the last n days ending today, oldest first', () => {
+    const s = trendSeries('k', 7, '2026-11-26', W, eaten);
+    expect(s.map((p) => p.d)).toEqual(['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26']);
+  });
+  it('leaves days with nothing eaten empty instead of zero', () => {
+    const s = trendSeries('k', 3, '2026-11-26', W, eaten);
+    expect(s.map((p) => p.v)).toEqual([null, 2100, 1900]);
+    expect(trendSeries('p', 3, '2026-11-26', W, eaten).map((p) => p.v)).toEqual([null, 150, 130]);
+  });
+  it('gives weigh-ins and the 7-day average for weight', () => {
+    const s = trendSeries('w', 7, '2026-11-26', W, eaten);
+    expect(s[0]).toEqual({ d: '2026-11-20', v: 100, a: 100 });
+    expect(s[1]).toEqual({ d: '2026-11-21', v: null, a: 100 });
+    expect(s[6].v).toBe(99);
+    expect(s[6].a).toBeCloseTo((100 + 99.6 + 99) / 3, 5);
+  });
+  it('summarises weight as the latest average and the change, and food as the logged-day average', () => {
+    const w = trendSummary('w', trendSeries('w', 7, '2026-11-26', W, eaten));
+    expect(w.now).toBeCloseTo(99.533, 2);
+    expect(w.change).toBeCloseTo(-0.467, 2);
+    expect(w.days).toBe(3);
+    expect(trendSummary('k', trendSeries('k', 7, '2026-11-26', W, eaten))).toEqual({ now: 2000, change: null, days: 2 });
+    expect(trendSummary('k', trendSeries('k', 7, '2026-11-26', {}, () => ({ kcal: 0, protein: 0 })))).toEqual({ now: null, change: null, days: 0 });
+  });
+});
+
+describe('chart axis', () => {
+  it('uses round steps', async () => {
+    const { niceStep } = await import('../src/views/progress');
+    expect([0.3, 0.6, 1.2, 4, 700, 1063, 3000].map(niceStep)).toEqual([0.5, 1, 2, 5, 1000, 2000, 5000]);
+  });
+});

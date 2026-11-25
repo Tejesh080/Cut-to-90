@@ -476,6 +476,25 @@ h1.wzt{font-size:clamp(28px,8vw,34px)}
 .ws>.kc{margin:0 0 14px}
 .wzn{margin-top:16px;flex-wrap:nowrap}
 
+/* ---------- Trends ---------- */
+.trend{padding:14px 14px 10px}
+.thead{display:flex;flex-direction:column;gap:2px;margin:14px 2px 2px}
+.tbig{font-size:clamp(40px,12vw,52px);font-weight:300;letter-spacing:-.045em;line-height:1.05}
+.tbig span{font-size:16px;font-weight:500;letter-spacing:0;color:var(--mute);margin-left:6px}
+.tfig{min-height:200px;margin:4px -4px 0}
+.tfig svg{touch-action:pan-y;cursor:crosshair;outline:none;-webkit-user-select:none;user-select:none}
+.tfig svg:focus-visible{outline:2px solid var(--pro);outline-offset:2px;border-radius:12px}
+.tline{fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+.tarea{fill:var(--ink);opacity:.06}
+.tdot{fill:var(--mute);opacity:.55}
+.tbar{fill:var(--ink)}.tbar.over{fill:var(--over)}.tbar.pro{fill:var(--pro)}
+.tmiss{fill:var(--track)}
+.ttarget{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:4 4}
+.tguide{stroke:var(--ink);stroke-width:1;opacity:.35}
+.tsel{fill:var(--card);stroke:var(--ink);stroke-width:2.5}
+.tday{font-size:13px;color:var(--mute);min-height:20px;margin:6px 2px 4px}
+.tday b{color:var(--ink);font-weight:600}
+
 /* ---------- motion ---------- */
 @keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
