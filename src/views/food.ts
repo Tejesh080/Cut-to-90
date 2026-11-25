@@ -1,6 +1,6 @@
 import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetClosers, sheetView, toast } from '../app';
 import { SRC_LABEL, dbReady, defaultGrams, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
-import { activePlan, dayLog, findEntry, logFood, logPlanMeal, logQuick, planDayFor, removeEntry, resizeEntry, scaledPlanDay } from '../logic';
+import { activePlan, dayLog, findEntry, forgetFood, logFood, logPlanMeal, logQuick, planDayFor, removeEntry, resizeEntry, scaledPlanDay } from '../logic';
 import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
 import { $, esc, fmt, num, sig, today, uid } from '../util';
@@ -10,6 +10,7 @@ import { haptic } from '../native';
 type Mode = 'search' | 'detail' | 'custom' | 'quick' | 'scan' | 'edit' | 'swap';
 const F = { mode: 'search' as Mode, slot: 'b' as Slot, date: '', q: '', sel: null as Food | null, grams: 100, edit: '', msg: '' };
 let results: Food[] = [];
+let forgetArm = false;
 let dbError = false;
 
 export function openLog(slot: Slot, date = today()) {
@@ -104,7 +105,9 @@ function detailBody() {
   <div id="fprev">${nutriBoxes(forGrams(f, F.grams))}</div>
   ${slotChips()}
   <button class="btn wide" data-act="fadd">Add to ${SLOT_NAME[F.slot].toLowerCase()}</button>
-  <div class="row" style="justify-content:center;margin-top:4px"><button class="link" data-act="fmode" data-k="search">Back to search</button></div>
+  <div class="row" style="justify-content:center;margin-top:4px"><button class="link" data-act="fmode" data-k="search">Back to search</button>${
+    S.myFoods.some((m) => m.id === f.id) ? `<button class="link danger" data-act="fforget">${forgetArm ? 'Tap again to delete' : 'Delete from my foods'}</button>` : ''
+  }</div>
   <h3 style="font-size:19px;margin-top:8px">Vitamins and minerals</h3><div id="fmic">${nutriKv(forGrams(f, F.grams))}</div>
   ${f.src === 'r' ? '<p class="note">Home recipe estimate, worked out from USDA ingredients for a typical home version.</p>' : ''}
   ${f.src === 'o' ? '<p class="note">From Open Food Facts, a crowd-sourced database. Check it against the label.</p>' : ''}
@@ -217,6 +220,7 @@ document.addEventListener('input', (e) => {
 });
 
 function pick(f: Food) {
+  forgetArm = false;
   F.sel = f;
   F.grams = defaultGrams(f);
   setMode('detail');
@@ -258,6 +262,24 @@ act({
   fpick(k) {
     const f = results[+k];
     if (f) pick(f);
+  },
+  fforget() {
+    const f = F.sel;
+    if (!f) return;
+    if (!forgetArm) {
+      forgetArm = true;
+      renderSheet();
+      setTimeout(() => {
+        forgetArm = false;
+      }, 4000);
+      return;
+    }
+    forgetArm = false;
+    forgetFood(f.id);
+    save();
+    toast(`Deleted ${f.name}. Meals you already logged keep it.`);
+    setMode('search');
+    focusSoon('#fq');
   },
   fpor(k) {
     F.grams = +k;
