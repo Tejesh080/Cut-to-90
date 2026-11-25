@@ -1,9 +1,10 @@
 import { remindCard } from './remind';
-import { S, act, flushSave, forms, go, render, save, setState, toast, view } from '../app';
+import { S, act, flushSave, forms, go, render, reportError, save, setState, toast, view } from '../app';
 import { ACTIVITY, DIETS, PACES, calcTargets, checkCustomTargets, kcalFloor, type Diet, type Profile, type Sex } from '../nutrients';
 import { defaultState, isValidBackup, migrate } from '../state';
-import { haptic, isNative, setHaptics } from '../native';
+import { haptic, isNative, saveText, setHaptics } from '../native';
 import { setCrashReports } from '../crash';
+import { foodLogCsv } from '../export';
 import { $, DAYS, esc, fmt, num, setCurrency, today } from '../util';
 
 declare const __APP_VERSION__: string;
@@ -129,7 +130,9 @@ function vSettings() {
   ${remindCard()}
   <div class="card" style="margin-top:16px"><h3>Your data</h3>
   <p class="note">Your log, weights and workouts are stored on this device only and never sent to a server. The app counts anonymous page views (no cookies, nothing from your log). Back up before changing phones or clearing browser data.</p>
-  <div class="row"><button class="ghost" data-act="export">Download backup</button><label class="ghost" style="cursor:pointer;flex-direction:row;color:var(--ink);font-size:16px">Restore backup<input id="importf" type="file" accept="application/json,.json" hidden></label></div>
+  <div class="row"><button class="ghost" data-act="export">${isNative() ? 'Save backup' : 'Download backup'}</button><label class="ghost" style="cursor:pointer;flex-direction:row;color:var(--ink);font-size:14px;font-weight:600">Restore backup<input id="importf" type="file" accept="application/json,.json" hidden></label></div>
+  <div class="row" style="margin-top:10px"><button class="ghost" data-act="exportcsv">Food log as a spreadsheet</button></div>
+  <p class="note" style="margin-top:6px">Every logged food with its date, meal, grams, calories and macros, as a CSV file for Excel, Google Sheets or your dietitian.</p>
   <div class="row" style="margin-top:10px"><button class="ghost danger" data-act="wipe">${wipeArm ? 'Tap again to delete everything' : 'Delete all my data'}</button></div></div>
   <div class="card" style="margin-top:16px"><h3>About</h3>
   <p>Cut to 90 ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020.</p>
@@ -208,16 +211,26 @@ act({
     save();
     render(true);
   },
-  export() {
-    const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `cut-to-90-backup-${today()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast('Backup downloaded');
+  async export() {
+    try {
+      const r = await saveText(`cut-to-90-backup-${today()}.json`, JSON.stringify(S, null, 1), 'application/json');
+      if (r === 'downloaded') toast('Backup downloaded');
+    } catch (e) {
+      reportError(e);
+      toast('Could not save the backup. Try again.');
+    }
+  },
+  async exportcsv() {
+    const n = Object.values(S.days).reduce((a, d) => a + d.e.length, 0);
+    if (!n) return toast('Nothing logged yet');
+    try {
+      // The byte-order mark makes Excel read the file as UTF-8.
+      const r = await saveText(`cut-to-90-food-log-${today()}.csv`, '\ufeff' + foodLogCsv(S.days), 'text/csv');
+      if (r === 'downloaded') toast('Food log downloaded');
+    } catch (e) {
+      reportError(e);
+      toast('Could not save the food log. Try again.');
+    }
   },
   wipe() {
     if (!wipeArm) {
