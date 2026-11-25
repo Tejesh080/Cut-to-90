@@ -273,7 +273,7 @@ input,select,textarea{font-size:16px;min-height:48px;padding:10px 14px;border-ra
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pro);box-shadow:0 0 0 3px color-mix(in srgb,var(--pro) 22%,transparent)}
 input[type=search]{border-radius:24px;padding-left:44px;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A8E95' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E") 15px 50%/19px no-repeat}
 textarea{min-height:90px}
-input[type=date]{padding:10px 8px;font-size:15px}
+input[type=date]{padding:10px 6px;font-size:14px}
 .form{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 .form .full{grid-column:1/-1}
 .seg{display:flex;padding:3px;gap:3px;border-radius:16px;background:light-dark(rgba(17,18,20,.06),rgba(255,255,255,.07))}

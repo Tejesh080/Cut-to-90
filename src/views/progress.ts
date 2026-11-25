@@ -27,7 +27,7 @@ function weightCard() {
     if (st) warn = `<div class="warn">Your 7-day average has barely moved in 3 weeks (${st.from.toFixed(1)} to ${st.to.toFixed(1)} kg). Check portions by weighing rice and oil for a few days, or trim about 150 kcal.</div>`;
   }
   return `<div class="card"><h3>Body weight</h3>
-  <form data-form="weigh" style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto;gap:8px;margin:8px 0;align-items:end"><label>Date<input name="date" type="date" value="${today()}" max="${today()}"></label><label>Weight (kg)<input name="kg" type="number" inputmode="decimal" step="any" min="30" max="300" placeholder="${p.startKg}"></label><button class="btn blue">Log</button></form>
+  <form data-form="weigh" style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:8px;margin:8px 0;align-items:end"><label>Date<input name="date" type="date" value="${today()}" max="${today()}"></label><label>Weight (kg)<input name="kg" type="number" inputmode="decimal" step="any" min="30" max="300" placeholder="${p.startKg}"></label><button class="btn blue">Log</button></form>
   ${stats}${warn}
   <div class="fig"><svg id="wchart" aria-label="Weight chart with 7-day average"></svg></div>
   <p class="note">Dots are daily weigh-ins; the line is the 7-day average. Weigh in each morning on the same scale and judge progress by the line.</p>
