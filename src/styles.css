@@ -465,6 +465,17 @@ video.scan{width:100%;border-radius:18px;background:#000;aspect-ratio:4/3;object
 .procard b{font-size:16px}
 .procard i{width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg);margin-right:4px}
 
+/* ---------- welcome steps ---------- */
+.wz .ws{display:none}
+.wz[data-step="1"] .s1,.wz[data-step="2"] .s2,.wz[data-step="3"] .s3{display:block;animation:rise 520ms var(--out) both}
+.wzh{padding:6px 0 4px}
+.wzh .steps{margin:0}
+.wzh .steps i{transition:background-color 300ms var(--out)}
+.wzt{margin:10px 0 8px}
+h1.wzt{font-size:clamp(28px,8vw,34px)}
+.ws>.kc{margin:0 0 14px}
+.wzn{margin-top:16px;flex-wrap:nowrap}
+
 /* ---------- motion ---------- */
 @keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
