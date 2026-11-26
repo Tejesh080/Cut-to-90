@@ -28,10 +28,32 @@ let transport: AiTransport | null = AI_DEMO ? demoTransport : null;
 export const setAiTransport = (t: AiTransport | null) => {
   transport = t;
 };
+/** Back to how the app was built: off, or sample answers in a demo build. */
+export const resetAiTransport = () => {
+  transport = AI_DEMO ? demoTransport : null;
+};
 export const aiReady = () => transport !== null;
 export async function askAi(input: { text?: string; image?: string }): Promise<AiResult> {
   if (!transport) throw new AiError('off', 'AI logging is coming with Cut to 90 Pro');
   return transport(input);
+}
+
+/** One request to the ai-food Edge Function with the given headers, turned into a result or a clear error. */
+async function post(fnUrl: string, headers: Record<string, string>, input: { text?: string; image?: string }, fetcher: typeof fetch): Promise<AiResult> {
+  let res: Response;
+  try {
+    res = await fetcher(fnUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(input) });
+  } catch {
+    throw new AiError('network', "You're offline. Search or quick add works without a connection.");
+  }
+  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!res.ok) {
+    const code = (body?.error as AiError['code']) ?? 'server';
+    throw new AiError(code, String(body?.message ?? 'Something went wrong. Try again.'));
+  }
+  const clean = sanitizeReply(body);
+  if (!clean) throw new AiError('provider', "Couldn't read that meal right now. Try again, or search instead.");
+  return { ...clean, left: typeof body?.left === 'number' ? body.left : undefined };
 }
 
 /** Talks to the ai-food Edge Function. `token` gives the signed-in user's access token. */
@@ -39,21 +61,16 @@ export function httpTransport(fnUrl: string, token: () => Promise<string | null>
   return async (input) => {
     const t = await token();
     if (!t) throw new AiError('signin', 'Sign in to use AI logging');
-    let res: Response;
-    try {
-      res = await fetcher(fnUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` }, body: JSON.stringify(input) });
-    } catch {
-      throw new AiError('network', "You're offline. Search or quick add works without a connection.");
-    }
-    const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!res.ok) {
-      const code = (body?.error as AiError['code']) ?? 'server';
-      throw new AiError(code, String(body?.message ?? 'Something went wrong. Try again.'));
-    }
-    const clean = sanitizeReply(body);
-    if (!clean) throw new AiError('provider', "Couldn't read that meal right now. Try again, or search instead.");
-    return { ...clean, left: typeof body?.left === 'number' ? body.left : undefined };
+    return post(fnUrl, { Authorization: `Bearer ${t}` }, input, fetcher);
   };
+}
+
+/**
+ * Talks to the ai-food Edge Function as a tester, before sign-in exists: the project's public key gets the
+ * request through the gateway and the tester code, checked on the server, stands in for a signed-in Pro user.
+ */
+export function testerTransport(fnUrl: string, anonKey: string, code: string, fetcher: typeof fetch = fetch): AiTransport {
+  return (input) => post(fnUrl, { Authorization: `Bearer ${anonKey}`, apikey: anonKey, 'x-tester-code': code }, input, fetcher);
 }
 
 // ---------- matching to our database ----------

@@ -75,3 +75,27 @@ describe('AI allowance', () => {
     expect(use.rows.map((r) => r.user_id)).toEqual([A]);
   });
 });
+
+describe('AI allowance for testers (no sign-in yet)', () => {
+  const takeT = async (cap = 3) => (await db.query<{ n: number }>('select public.ai_take_tester($1) as n', [cap])).rows[0].n;
+
+  it('counts every tester use together up to the daily cap, then refuses', async () => {
+    expect(await asServer(() => takeT(3))).toBe(1);
+    expect(await asServer(() => takeT(3))).toBe(2);
+    expect(await asServer(() => takeT(3))).toBe(3);
+    expect(await asServer(() => takeT(3))).toBe(-2);
+  });
+
+  it('gives a use back after a provider failure, never below zero', async () => {
+    await asServer(() => takeT(3));
+    await asServer(() => db.exec('select public.ai_refund_tester()'));
+    await asServer(() => db.exec('select public.ai_refund_tester()'));
+    expect(await asServer(() => takeT(3))).toBe(1);
+  });
+
+  it('cannot be called or read from the app, signed in or not', async () => {
+    await expect(asUser(db, A, () => db.query('select public.ai_take_tester(3)'))).rejects.toThrow();
+    await expect(asUser(db, null, () => db.query('select public.ai_take_tester(3)'))).rejects.toThrow();
+    await expect(asUser(db, A, () => db.query('select * from public.ai_tester_usage'))).rejects.toThrow();
+  });
+});
