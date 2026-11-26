@@ -40,3 +40,35 @@ export function stepWeek(end: string, days: Record<string, DayLog>, goal: number
     return { date, n: stepsOf(days[date]), done: stepsDone(days[date], goal) };
   });
 }
+
+// ---------- counts read from the phone (Health Connect) ----------
+
+/** Adds hourly step counts into one total per day, using the day on the phone. Empty or broken hours are left out. */
+export function stepsByDay(samples: { startDate: string; value: number }[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const s of samples) {
+    const t = new Date(s.startDate);
+    if (Number.isNaN(t.getTime()) || !(s.value > 0)) continue;
+    const day = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    out[day] = (out[day] ?? 0) + s.value;
+  }
+  for (const k of Object.keys(out)) out[k] = Math.round(out[k]);
+  return out;
+}
+
+/**
+ * Puts the phone's counts into the saved days. A day the phone has a count for takes it (replacing a typed count
+ * or an old tick); a day it has nothing for is left alone. Returns how many days changed.
+ */
+export function applySteps(days: Record<string, DayLog>, byDay: Record<string, number>): number {
+  let changed = 0;
+  for (const [day, n] of Object.entries(byDay)) {
+    if (!(n > 0)) continue;
+    const L = (days[day] ??= { e: [] });
+    if (L.st === n && L.steps == null) continue;
+    L.st = n;
+    delete L.steps;
+    changed++;
+  }
+  return changed;
+}

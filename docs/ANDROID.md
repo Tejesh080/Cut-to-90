@@ -62,3 +62,7 @@ From then on, every push to `main` also builds a signed `cut-to-90-release-aab`,
 - Barcode scanning asks for the camera only when you tap Scan.
 - Technique videos play inside the app. They load through `https://cut-to-90.vercel.app/yt.html`, so they work once this branch is merged and deployed.
 - Everything except videos and barcode lookups works in flight mode.
+
+## Health Connect (steps)
+
+The app reads the daily step count through `@capgo/capacitor-health`. The plugin's manifest declares every health permission it can use; `android/app/src/main/AndroidManifest.xml` removes all of them except `READ_STEPS`, and `scripts/check-permissions.mjs` fails the build if any other health permission is in the merged manifest. Health Connect needs Android 8 (API 26), so that is now the lowest Android version the app installs on (it was Android 7). On Android 14 and later Health Connect is part of the system and counts steps from the phone itself; on older versions the user needs the Health Connect app.

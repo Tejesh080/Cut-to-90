@@ -19,7 +19,7 @@ import { setCurrency, today } from './util';
 import './views/today';
 import './views/food';
 import './views/foodlog';
-import './views/steps';
+import { syncSteps } from './views/steps';
 import './views/meals';
 import './views/train';
 import './views/progress';
@@ -67,6 +67,7 @@ document.addEventListener('visibilitychange', () => {
     return;
   }
   applyTextScale(); // the phone's text size may have changed while the app was in the background
+  void syncSteps(); // pick up the steps walked since the app was last open
   if (today() !== lastDay) {
     lastDay = today();
     render();
@@ -93,6 +94,7 @@ applyTextScale();
   setHaptics(S.prefs.haptics !== false);
   setCurrency(S.prefs.currency);
   route();
+  void syncSteps();
   requestPersist();
   startCrashReports(S.prefs.crash !== false, typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev', isNative() ? 'android' : 'web');
   void initNative({
