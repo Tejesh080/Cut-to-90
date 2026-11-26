@@ -162,11 +162,11 @@ describe('dashboard tiles', () => {
   });
   it('lists which of the seven days ending on a day had their steps ticked', async () => {
     const { S } = await import('../src/app');
-    const { stepDays } = await import('../src/views/todaybits');
+    const { stepWeek } = await import('../src/steps');
     S.days['2026-11-26'] = { e: [], steps: 1 };
     S.days['2026-11-24'] = { e: [], steps: 1 };
     S.days['2026-11-23'] = { e: [], steps: 0 };
-    expect(stepDays('2026-11-26')).toEqual([false, false, false, false, true, false, true]);
+    expect(stepWeek('2026-11-26', S.days, 10000).map((d) => d.done)).toEqual([false, false, false, false, true, false, true]);
   });
 });
 

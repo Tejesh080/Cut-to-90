@@ -20,7 +20,8 @@ export interface Entry {
   items?: [number | string, number][]; // what a plan meal was made of, as [plan food id, grams], so each item can be changed later
   t: number;
 }
-export interface DayLog { e: Entry[]; steps?: 0 | 1; hide?: Partial<Record<Slot, 1>> }
+/** st: steps counted or typed for the day. steps: the old yes or no tick from before counts existed. */
+export interface DayLog { e: Entry[]; st?: number; steps?: 0 | 1; hide?: Partial<Record<Slot, 1>> }
 export interface SetRow { kg: number | ''; r: number | ''; ok: 0 | 1 }
 export interface Session { id: string; day: string; date: string; ex: Record<string, SetRow[]>; t0: number; t1?: number; done: 0 | 1 }
 
@@ -28,7 +29,7 @@ export interface State {
   v: 2;
   profile: Profile | null;
   targets: Targets;
-  prefs: { plan: boolean; gymDays: number[]; haptics: boolean; currency: 'INR' | 'AUD'; crash?: boolean; adjusted?: string; remind?: RemindPrefs }; // crash: undefined means on. adjusted: when the weekly check-in last changed the calorie target
+  prefs: { plan: boolean; gymDays: number[]; haptics: boolean; currency: 'INR' | 'AUD'; crash?: boolean; adjusted?: string; remind?: RemindPrefs; stepGoal?: number }; // crash: undefined means on. adjusted: when the weekly check-in last changed the calorie target
   days: Record<string, DayLog>;
   weights: Record<string, number>;
   myFoods: Food[];

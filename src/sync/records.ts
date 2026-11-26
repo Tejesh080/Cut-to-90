@@ -32,7 +32,7 @@ export function toRecords(s: State): RecMap {
   put('profile', 'prefs', { value: s.prefs });
   for (const [day, log] of Object.entries(s.days)) {
     for (const e of log.e) put('entry', e.id, { ...e, day });
-    if (log.steps != null || log.hide) put('day', day, { steps: log.steps ?? null, hide: log.hide ?? null });
+    if (log.steps != null || log.st != null || log.hide) put('day', day, { steps: log.steps ?? null, st: log.st ?? null, hide: log.hide ?? null });
   }
   for (const [day, kg] of Object.entries(s.weights)) put('weight', day, { kg });
   for (const [id, session] of Object.entries(s.lifts)) if (session.done) put('session', id, { ...session });
@@ -69,6 +69,8 @@ export function applyRecord(s: State, kind: Kind, id: string, data: RecData | nu
       const log = dayLog(s, id);
       if (data?.steps != null) log.steps = data.steps as 0 | 1;
       else delete log.steps;
+      if (typeof data?.st === 'number') log.st = data.st;
+      else delete log.st;
       if (data?.hide) log.hide = data.hide as DayLog['hide'];
       else delete log.hide;
       return;

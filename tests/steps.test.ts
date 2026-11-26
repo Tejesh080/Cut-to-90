@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { STEP_GOAL, parseSteps, stepGoal, stepWeek, stepsDone, stepsOf } from '../src/steps';
+import { defaultState, migrate, type DayLog } from '../src/state';
+import { applyRecord, toRecords } from '../src/sync/records';
+
+describe('steps as a number', () => {
+  it('reads what a person types, with or without separators', () => {
+    expect(parseSteps('7432')).toBe(7432);
+    expect(parseSteps('7,432')).toBe(7432);
+    expect(parseSteps(' 12 500 ')).toBe(12500);
+    expect(parseSteps('0')).toBe(0);
+  });
+
+  it('refuses anything that is not a believable step count', () => {
+    expect(parseSteps('')).toBeNull();
+    expect(parseSteps('abc')).toBeNull();
+    expect(parseSteps('-5')).toBeNull();
+    expect(parseSteps('7432.5')).toBeNull();
+    expect(parseSteps('250001')).toBeNull();
+  });
+
+  it('uses 10,000 as the goal until the person sets their own, within sensible limits', () => {
+    expect(stepGoal({})).toBe(STEP_GOAL);
+    expect(stepGoal({ stepGoal: 8000 })).toBe(8000);
+    expect(stepGoal({ stepGoal: 50 })).toBe(1000);
+    expect(stepGoal({ stepGoal: 999999 })).toBe(100000);
+    expect(stepGoal({ stepGoal: NaN })).toBe(STEP_GOAL);
+  });
+
+  it('knows the count for a day, and that a day with no count has none', () => {
+    expect(stepsOf({ e: [], st: 6400 })).toBe(6400);
+    expect(stepsOf({ e: [] })).toBeNull();
+    expect(stepsOf(undefined)).toBeNull();
+  });
+
+  it('counts a day as done when the count reaches the goal, and keeps old ticked days as done', () => {
+    expect(stepsDone({ e: [], st: 10000 }, 10000)).toBe(true);
+    expect(stepsDone({ e: [], st: 9999 }, 10000)).toBe(false);
+    expect(stepsDone({ e: [], steps: 1 }, 10000)).toBe(true); // ticked before counts existed
+    expect(stepsDone({ e: [], steps: 1, st: 4000 }, 10000)).toBe(false); // a real count wins over an old tick
+    expect(stepsDone(undefined, 10000)).toBe(false);
+  });
+
+  it('lays out the seven days ending on a day, oldest first', () => {
+    const days: Record<string, DayLog> = { '2026-11-26': { e: [], st: 12000 }, '2026-11-24': { e: [], steps: 1 }, '2026-11-20': { e: [], st: 3000 } };
+    const w = stepWeek('2026-11-26', days, 10000);
+    expect(w.map((d) => d.date)).toEqual(['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26']);
+    expect(w.map((d) => d.n)).toEqual([3000, null, null, null, null, null, 12000]);
+    expect(w.map((d) => d.done)).toEqual([false, false, false, false, true, false, true]);
+  });
+});
+
+describe('saving step counts', () => {
+  it('keeps counts and the goal through a save from before they existed', () => {
+    const old = JSON.parse(JSON.stringify(defaultState()));
+    old.days = { '2026-11-20': { e: [], steps: 1 } };
+    const s = migrate(old);
+    expect(s.days['2026-11-20'].steps).toBe(1);
+    expect(stepGoal(s.prefs)).toBe(STEP_GOAL);
+  });
+
+  it('carries the count through sync records', () => {
+    const s = defaultState();
+    s.days = { '2026-11-26': { e: [], st: 7432 } };
+    const back = defaultState();
+    for (const r of toRecords(s).values()) applyRecord(back, r.kind, r.id, r.data);
+    expect(back.days['2026-11-26'].st).toBe(7432);
+  });
+});

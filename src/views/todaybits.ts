@@ -107,5 +107,3 @@ export function latestWeight(d: string): { date: string; kg: number } | null {
   return date ? { date, kg: S.weights[date] } : null;
 }
 
-/** Whether steps were ticked on each of the seven days ending on a day, oldest first. */
-export const stepDays = (end: string): boolean[] => Array.from({ length: 7 }, (_, i) => !!S.days[addDays(end, i - 6)]?.steps);
