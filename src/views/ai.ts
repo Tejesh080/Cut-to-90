@@ -1,5 +1,5 @@
 import { S, act, closeSheet, openSheet, render, renderSheet, save, sheetClosers, sheetView, toast } from '../app';
-import { AiError, aiRow, askAi, gramStep, photoToDataUrl, rowFood, rowVec, setRowGrams, setRowValue, useSource, type AiRow } from '../ai';
+import { AiError, aiRow, askAi, gramStep, labelFor, photoToDataUrl, rowFood, rowVec, setRowGrams, setRowValue, useSource, wantsLabel, type AiRow } from '../ai';
 import { SRC_LABEL, dbReady, loadDB } from '../foods';
 import { logFood } from '../logic';
 import { I, val, type NKey, type NVec } from '../nutrients';
@@ -33,6 +33,8 @@ const A = {
   sample: false,
   msg: '',
   code: '' as AiError['code'] | '',
+  /** The row whose label photo is being read, or -1. */
+  reading: -1,
 };
 let run = 0;
 
@@ -42,7 +44,7 @@ const cam = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6
 const EXAMPLES = ['2 rotis, dal tadka and cucumber raita', '3 idli with sambar and coconut chutney', '1 plate chicken biryani and a glass of chaas', 'Poha with peanuts and a cup of chai'];
 
 export function openAi(from: 'describe' | 'photo', slot: Slot, date = today()) {
-  Object.assign(A, { mode: from, from, slot, date, text: '', image: '', rows: [], fix: '', open: new Set(), note: '', msg: '', code: '', sample: false });
+  Object.assign(A, { mode: from, from, slot, date, text: '', image: '', rows: [], fix: '', open: new Set(), note: '', msg: '', code: '', sample: false, reading: -1 });
   openSheet('ai');
   if (from === 'describe') setTimeout(() => $<HTMLTextAreaElement>('#ait')?.focus(), 120);
   if (!dbReady()) loadDB().catch(() => {});
@@ -63,13 +65,14 @@ function describeBody() {
   <textarea id="ait" class="aitext" maxlength="500" rows="4" placeholder="What did you eat? For example: 2 rotis, a bowl of dal tadka and some cucumber raita">${esc(A.text)}</textarea>
   <div class="chips aiex" aria-label="Examples">${EXAMPLES.map((e, i) => `<button class="chip" data-act="aiex" data-k="${i}">${esc(e)}</button>`).join('')}</div>
   <button class="btn wide aigo" data-act="aiask">${spark}Estimate</button>
+  <p class="note ailblhint">Packaged food? <button class="link" data-act="aitophoto">Take a photo of the label</button> for the exact numbers.</p>
   <p class="note" style="margin-top:10px">Only what you type is sent to the AI, never your name or weight. You check every item before it's saved.</p>`;
 }
 
 function photoBody() {
   const shot = A.image
     ? `<div class="aishot has"><img src="${A.image}" alt="Your meal photo"><label class="ghost sm aire">Retake<input id="aif" type="file" accept="image/*" capture="environment" hidden></label></div>`
-    : `<label class="aishot"><span class="qi">${cam}</span><b>Take or choose a photo</b><small>Whole plate in frame, from above works best</small><input id="aif" type="file" accept="image/*" capture="environment" hidden></label>`;
+    : `<label class="aishot"><span class="qi">${cam}</span><b>Take or choose a photo</b><small>Whole plate in frame from above, or the nutrition label of a pack</small><input id="aif" type="file" accept="image/*" capture="environment" hidden></label>`;
   return `${slotChips()}${shot}
   <label style="margin-top:12px">Anything the photo can't show? (optional)<input id="ait" maxlength="200" placeholder="e.g. cooked in ghee, 2 spoons of sugar in the chai" value="${esc(A.text)}"></label>
   <button class="btn wide aigo" data-act="aiask" ${A.image ? '' : 'disabled'} style="margin-top:12px">${spark}Estimate</button>
@@ -141,6 +144,20 @@ function srcHtml(r: AiRow, i: number) {
   return `<span class="tag est">AI estimate</span>No close match in the food database${flag}`;
 }
 
+/**
+ * Whether to offer a photo of the label for a row: a packaged food the AI estimated, or the only item when the
+ * AI's note points to the label.
+ */
+const showLabel = (r: AiRow) => r.keep && r.it.from !== 'label' && (wantsLabel(r.it) || (A.rows.length === 1 && /\blabel\b/i.test(A.note)));
+
+/** Take a photo of the label, or choose one, for one row. The label's numbers then replace the estimate. */
+function labelHtml(r: AiRow, i: number) {
+  if (!showLabel(r)) return '';
+  if (A.reading === i) return `<p class="ailbl busy" role="status"><span class="aispark">${spark}</span>Reading the label</p>`;
+  const off = A.reading >= 0 ? ' aria-disabled="true"' : '';
+  return `<div class="ailbl"><label class="ghost"${off}>${cam}Photo of the label<input type="file" accept="image/*" capture="environment" hidden data-ailbl="${i}"${A.reading >= 0 ? ' disabled' : ''}></label><label class="link"${off}>or choose one<input type="file" accept="image/*" hidden data-ailbl="${i}"${A.reading >= 0 ? ' disabled' : ''}></label><small>For the exact numbers off the pack</small></div>`;
+}
+
 function rowHtml(r: AiRow, i: number) {
   const v = rowVec(r),
     on = r.keep ? '' : ' disabled';
@@ -151,6 +168,7 @@ function rowHtml(r: AiRow, i: number) {
   <div class="aichips" id="aic${i}">${chipsHtml(v)}</div>
   <div class="aiq"><div class="estep"><button data-act="aiminus" data-k="${i}" aria-label="Less"${on}>−</button><input data-ai="g" data-i="${i}" type="text" inputmode="decimal" autocomplete="off" value="${Math.round(r.g * 10) / 10}" aria-label="Grams of ${esc(r.name)}"${on}><button data-act="aiplus" data-k="${i}" aria-label="More"${on}>+</button></div>
   <span class="num aik"><b id="aik${i}">${fmt(Math.round(val(v, 'kcal')))}</b><small id="aiu${i}">${gramsLine(r)}</small></span></div>
+  ${labelHtml(r, i)}
   <details class="emore aimore" data-i="${i}"${A.open.has(i) ? ' open' : ''}><summary>Calories and nutrients</summary>
   <div class="evals">${FIELDS.map(([k, l]) => `<label>${l}<input data-ai="nk" data-i="${i}" data-nk="${k}" type="number" inputmode="decimal" step="any" min="0" value="${boxVal(v, k)}"${v[I[k]] == null ? ' placeholder="Not known"' : ''}${on}></label>`).join('')}</div></details></li>`;
 }
@@ -221,11 +239,43 @@ sheetView('ai', () => {
   }
 });
 
+/** Reads a photo of one row's label and puts the label's numbers in place of the estimate. */
+async function readLabel(i: number, file: Blob) {
+  const r = A.rows[i];
+  if (!r || A.reading >= 0) return;
+  const mine = run;
+  let image: string;
+  try {
+    image = await photoToDataUrl(file);
+  } catch {
+    return toast("Couldn't open that photo. Try another one.");
+  }
+  A.reading = i;
+  haptic('tap');
+  renderSheet();
+  const out = await labelFor(r, image, S.myFoods);
+  if (mine !== run) return;
+  A.reading = -1;
+  if (typeof out === 'string') {
+    haptic('warning');
+    toast(out);
+  } else {
+    A.rows[i] = out.row;
+    if (out.left != null) A.left = out.left;
+    if (/\blabel\b/i.test(A.note)) A.note = '';
+    A.open.add(i);
+    haptic('success');
+    toast('Numbers from the label');
+  }
+  renderSheet();
+}
+
 async function ask() {
   const text = A.text.trim();
   if (A.from === 'describe' && text.length < 3) return toast('Describe what you ate first');
   if (A.from === 'photo' && !A.image) return toast('Take or choose a photo first');
   const mine = ++run;
+  A.reading = -1; // a label being read for the last answer no longer matters
   // What the person says is wrong goes with the photo or description on another try.
   const said = [text, A.fix.trim()].filter(Boolean).join('. ');
   A.mode = 'thinking';
@@ -264,6 +314,12 @@ act({
     haptic('tap');
   },
   aiask: () => void ask(),
+  aitophoto() {
+    // What was typed stays, as the note that goes with the photo.
+    Object.assign(A, { mode: 'photo', from: 'photo', image: '' });
+    haptic('tap');
+    renderSheet();
+  },
   aiminus(k) {
     const r = A.rows[+k];
     if (!r) return;
@@ -372,6 +428,7 @@ if (typeof document !== 'undefined') {
   );
   document.addEventListener('change', async (e) => {
     const t = e.target as HTMLInputElement;
+    if (t.dataset?.ailbl != null && t.files?.[0]) return void readLabel(Number(t.dataset.ailbl), t.files[0]);
     if (t.id !== 'aif' || !t.files?.[0]) return;
     const t0 = performance.now();
     try {

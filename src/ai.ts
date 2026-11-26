@@ -131,9 +131,18 @@ export function matchFood(it: AiItem, extra: Food[] = []): Food | null {
 
 const scale = (v: NVec, f: number): NVec => v.map((x) => (x == null ? null : x * f));
 
-/** The AI's own numbers for an item, per 100 g. Nutrients it gave no figure for stay unknown. */
+const LABEL_KEYS = ['kcal', 'protein', 'carbs', 'fat', 'satfat', 'sugar', 'fibre', 'sodium'] as const;
+
+/**
+ * The AI's own numbers for an item, per 100 g. A label's per 100 g column is used as printed, so a portion is
+ * worked out here rather than by the model. Nutrients it gave no figure for stay unknown.
+ */
 export function aiPer100(it: AiItem): NVec {
   const v = NKEYS.map(() => null) as NVec;
+  if (it.from === 'label' && it.per100) {
+    for (const k of LABEL_KEYS) v[I[k]] = it.per100[k] ?? null;
+    return v;
+  }
   if (!(it.grams > 0)) return v;
   const per = (x: number | null | undefined) => (x == null ? null : (x / it.grams) * 100);
   for (const k of ['kcal', 'protein', 'carbs', 'fat', 'satfat', 'sugar', 'fibre', 'sodium'] as const) v[I[k]] = per(it[k]);
@@ -162,12 +171,13 @@ export interface AiRow {
 
 /**
  * A new row for an AI item. Numbers read from a label are never swapped for a database food. A database match is
- * used first only when it is close to what the AI saw; otherwise the AI's numbers come first and the match is
- * offered.
+ * used first only when it is close to what the AI saw, and never for a packaged food: the database holds generic
+ * and home or restaurant versions (USDA tiramisu is 353 kcal per 100 g, a supermarket pack nearer 270), so the
+ * AI's pack estimate comes first. Otherwise the AI's numbers come first and the match is offered.
  */
 export function aiRow(it: AiItem, extra: Food[] = []): AiRow {
   const food = it.from === 'label' ? null : matchFood(it, extra);
-  return { it, food, use: food && close(food, it) ? 'food' : 'ai', g: it.grams, keep: true, name: it.name, own: null };
+  return { it, food, use: food && !it.packaged && close(food, it) ? 'food' : 'ai', g: it.grams, keep: true, name: it.name, own: null };
 }
 /** The row's numbers per 100 g: typed ones first, then the chosen source. */
 export const rowPer100 = (r: AiRow): NVec => r.own ?? (r.use === 'food' && r.food ? r.food.v : aiPer100(r.it));
@@ -199,6 +209,27 @@ export function rowFood(r: AiRow, id: string): Food {
   if (r.use === 'food' && r.food && !r.own) return r.food;
   const label = (r.it.portion || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim() || '1 serving';
   return { id, name: r.name.trim() || r.it.name, src: 'u', v: rowPer100(r), portions: [[label, r.it.grams]] };
+}
+
+// ---------- a photo of the label ----------
+/** Whether a photo of the label would give this item's exact numbers: a packaged food the AI only estimated. */
+export const wantsLabel = (it: AiItem) => !!it.packaged && it.from !== 'label';
+
+/**
+ * Reads the label of one item from a photo. Only the food's name and the amount on screen go with the photo. The
+ * label's numbers replace the estimate under the label's name, keeping the amount the person has on screen.
+ * Returns the new row and the AI logs left, or what to tell the person.
+ */
+export async function labelFor(r: AiRow, image: string, extra: Food[] = []): Promise<{ row: AiRow; left?: number } | string> {
+  let res: AiResult;
+  try {
+    res = await askAi({ text: `Nutrition label of ${r.name.trim() || r.it.name}. I ate ${Math.round(r.g * 10) / 10} g.`, image });
+  } catch (e) {
+    return e instanceof AiError ? e.message : 'Something went wrong. Try again.';
+  }
+  const it = res.items.find((x) => x.from === 'label');
+  if (!it) return "Couldn't read a nutrition label in that photo. Try a closer, sharper one.";
+  return { row: { ...aiRow(it, extra), g: r.g }, left: res.left };
 }
 
 /** Step size for the portion buttons: about a tenth of the portion, in round grams. */

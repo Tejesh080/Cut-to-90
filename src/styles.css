@@ -682,6 +682,16 @@ video.scan{width:100%;border-radius:18px;background:#000;aspect-ratio:4/3;object
 .aimore summary{min-height:40px}
 .aimore .evals{padding-top:8px}
 .aifix{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}
+/* A photo of a pack's label, for the exact numbers of a packaged food the AI only estimated. */
+.ailbl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:10px}
+.ailbl .ghost{display:inline-flex;flex-direction:row;align-items:center;gap:8px;cursor:pointer}
+.ailbl .ghost svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ailbl .link{cursor:pointer;min-height:44px;display:inline-flex;align-items:center}
+.ailbl [aria-disabled=true]{opacity:.45;pointer-events:none}
+.ailbl small{flex-basis:100%;color:var(--mute);font-size:12px}
+.ailbl.busy{color:var(--mute);font-size:14px;gap:8px}
+.ailblhint{margin-top:10px;line-height:1.6}
+.ailblhint .link{font-size:inherit;min-height:0;padding:4px 2px;vertical-align:baseline}
 .aifix .ghost{align-self:flex-start}
 .aitime{margin-top:6px;font-size:11px}
 
