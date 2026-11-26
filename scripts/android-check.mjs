@@ -16,32 +16,45 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const [device] = await android.devices({ omitDriverInstall: true });
 device.setDefaultTimeout(45000);
+let n = 0;
+const failedSteps = [];
+// If the emulator itself goes away, nothing after it can work. Stop at once with one clear line rather than fail
+// every later step, so a dead emulator costs seconds and not the rest of the job's time limit.
+function stopIfGone(e) {
+  if (!/Device is closed/.test(String(e?.message ?? e))) return;
+  const before = failedSteps.length ? ` Steps that failed before that: ${failedSteps.join(', ')}.` : '';
+  console.log(`THE EMULATOR WENT AWAY after ${n} screenshots. That is the test machine, not the app.${before}`);
+  process.exit(2);
+}
 const sh = async (c) => {
   try {
     return String(await device.shell(c));
   } catch (e) {
     note(`shell failed (${c}): ${String(e?.message ?? e).split('\n')[0]}`);
+    stopIfGone(e);
     return '';
   }
 };
 note(`device ${device.model()} sdk ${(await sh('getprop ro.build.version.sdk')).trim()} webview ${(await sh("dumpsys webviewupdate | grep -m1 'Current WebView package'")).trim()}`);
 
-let n = 0;
 async function shot(name, fast = false) {
   const f = `${OUT}/${String(++n).padStart(2, '0')}-${name}.png`;
   // The emulator draws in software and lags behind the page; wait for the page to paint a fresh frame first.
   if (page && !fast) await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50))))).catch(() => {});
   if (!fast) await sleep(1500);
-  await device.screenshot({ path: f });
+  await device.screenshot({ path: f }).catch((e) => {
+    stopIfGone(e);
+    throw e;
+  });
   note(`shot ${f}`);
 }
-const failedSteps = [];
 async function step(name, fn) {
   try {
     await fn();
   } catch (e) {
     failedSteps.push(name);
     note(`STEP FAILED ${name}: ${String(e?.message ?? e).split('\n')[0]}`);
+    stopIfGone(e);
   }
 }
 
