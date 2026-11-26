@@ -1,5 +1,5 @@
 // Pure helpers for the active workout screen and its finish summary.
-import { e1rm, type Prescription } from './data/workouts';
+import { EX, PROG, e1rm, type Exercise, type Prescription } from './data/workouts';
 import type { Session, SetRow } from './state';
 
 const timed = (range: string) => /s$/.test(range);
@@ -64,4 +64,100 @@ export function sessionSummary(s: Session, history: Session[], plan: Prescriptio
 export function restLeft(r: { end: number; total: number }, now: number) {
   const ms = r.end - now;
   return { left: Math.ceil(ms / 1000), frac: Math.min(1, Math.max(0, ms / (r.total * 1000))) };
+}
+
+// ---------- changing a workout while doing it ----------
+// A workout starts from the programme. The first change gives it its own list of exercises, so the programme
+// itself never changes and the next session starts from the programme again.
+
+const blank = (n: number): SetRow[] => Array.from({ length: n }, () => ({ kg: '', r: '', ok: 0 }));
+
+/** The exercises of a workout: its own list once it was changed, otherwise the programme's. */
+export const planOf = (s: Session): Prescription[] => s.plan ?? PROG[s.day]?.x ?? [];
+
+function own(s: Session): Prescription[] {
+  return (s.plan ??= (PROG[s.day]?.x ?? []).map((x): Prescription => [...x]));
+}
+
+/** An exercise from the library, or one of the person's own (keys starting "u:" carry their name). */
+export function exOf(k: string): Exercise {
+  return EX[k] ?? { n: k.startsWith('u:') ? k.slice(2) : k, m: 'Your exercise', v: '', c: [] };
+}
+
+/** The key for an exercise of the person's own, from the name they typed. Null when the name is empty. */
+export function customKey(name: string): string | null {
+  // Letters, digits and a few plain marks only: the name goes into the page and into "exercise|set|field" keys.
+  const n = name
+    .replace(/[^\p{L}\p{N} \-/()+.,]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40);
+  return n ? `u:${n[0].toUpperCase()}${n.slice(1)}` : null;
+}
+
+/** Swaps one exercise for another in the same place, keeping its sets, reps and rest. The new one starts empty. */
+export function swapExercise(s: Session, from: string, to: string): boolean {
+  const plan = planOf(s);
+  const i = plan.findIndex((x) => x[0] === from);
+  if (i < 0 || from === to || plan.some((x) => x[0] === to)) return false;
+  const mine = own(s);
+  mine[i] = [to, mine[i][1], mine[i][2], mine[i][3]];
+  delete s.ex[from];
+  s.ex[to] = blank(mine[i][1]);
+  return true;
+}
+
+/** Takes an exercise out of this workout, with its sets. The last exercise cannot be removed. */
+export function removeExercise(s: Session, k: string): boolean {
+  const plan = planOf(s);
+  if (plan.length <= 1 || !plan.some((x) => x[0] === k)) return false;
+  s.plan = own(s).filter((x) => x[0] !== k);
+  delete s.ex[k];
+  return true;
+}
+
+/** Adds an exercise at the end of this workout: three sets of 8 to 12, to fill in. */
+export function addExercise(s: Session, k: string, sets = 3, range = '8-12', rest = 90): boolean {
+  if (!k || planOf(s).some((x) => x[0] === k)) return false;
+  own(s).push([k, sets, range, rest]);
+  s.ex[k] = blank(sets);
+  return true;
+}
+
+const GROUP: [RegExp, string][] = [
+  [/chest/, 'chest'],
+  [/delt|shoulder/, 'shoulders'],
+  [/lat|back/, 'back'],
+  [/tricep/, 'triceps'],
+  [/bicep|forearm/, 'biceps'],
+  [/quad/, 'quads'],
+  [/glute/, 'glutes'],
+  [/hamstring/, 'hamstrings'],
+  [/cal(f|ves)/, 'calves'],
+  [/core|abs|hip flexor/, 'core'],
+];
+const groups = (k: string): string[] => {
+  const out: string[] = [];
+  for (const part of (EX[k]?.m ?? '').toLowerCase().split(',')) {
+    const g = GROUP.find(([re]) => re.test(part))?.[1];
+    if (g && !out.includes(g)) out.push(g);
+  }
+  return out;
+};
+
+/** Library exercises that work this one's main muscle, best match first: same main muscle, then most muscles shared. */
+export function alternatives(k: string): string[] {
+  const mine = groups(k);
+  if (!mine.length) return [];
+  return Object.keys(EX)
+    .filter((o) => o !== k)
+    .map((o) => {
+      const g = groups(o);
+      const shared = g.filter((x) => mine.includes(x)).length;
+      return { o, main: g[0] === mine[0] ? 1 : 0, works: g.includes(mine[0]), shared };
+    })
+    // It has to work this exercise's main muscle, not just share a helper muscle.
+    .filter((x) => x.works)
+    .sort((a, b) => b.main - a.main || b.shared - a.shared)
+    .map((x) => x.o);
 }
