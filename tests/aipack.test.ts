@@ -42,7 +42,10 @@ describe('a packaged food named without its label', () => {
     expect(row.food?.name).toBe('Tiramisu');
     expect(row.use).toBe('ai');
     expect(Math.round(val(rowVec(row), 'kcal'))).toBe(540);
-    expect(aiRow({ ...guess, kcal: 540, protein: 8, carbs: 66, fat: 26, packaged: false }).use).toBe('food');
+    // Even when the AI's own guess is as rich as the restaurant food, a pack keeps the AI's numbers first.
+    const rich = { ...guess, kcal: 700, protein: 11, carbs: 60, fat: 46 };
+    expect(aiRow({ ...rich, packaged: false }).use).toBe('food');
+    expect(aiRow(rich).use).toBe('ai');
   });
 
   it('never shows an em dash the model wrote', () => {

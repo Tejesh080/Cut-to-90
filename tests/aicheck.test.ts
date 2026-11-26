@@ -65,6 +65,17 @@ describe('matching a photo estimate to the food database', () => {
   });
 });
 
+describe('a database food that only looks close', () => {
+  it('keeps the AI numbers when the match is a quarter off, like a grilled breast with the skin eaten', () => {
+    // The AI test set: "150 g grilled chicken breast, no skin" came back right (248 kcal) and was swapped for
+    // "Chicken breast, grilled without sauce, skin eaten" at 309.
+    const row = aiRow({ name: 'Grilled chicken breast', search: 'grilled chicken breast', portion: '150 g', grams: 150, kcal: 248, protein: 46.5, carbs: 0, fat: 5.4, confidence: 'high' });
+    expect(row.use).toBe('ai');
+    expect(Math.round(val(rowVec(row), 'kcal'))).toBe(248);
+    expect(row.food).not.toBeNull(); // still one tap away
+  });
+});
+
 describe('changing an item before saving', () => {
   it('takes any amount typed in grams, and the numbers follow it', () => {
     const row = aiRow(pasta);

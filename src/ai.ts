@@ -83,12 +83,13 @@ const GENERIC = new Set(['masala', 'curry', 'sabzi', 'sabji', 'subzi', 'fry', 'g
 const within = (k: number, want: number, lo: number, hi: number) => k > 0 && (want <= 0 || (k / want >= lo && k / want <= hi));
 /**
  * Whether a matched database food is close enough to what the AI saw to use its numbers without asking: calories
- * per 100 g within a third either way, and protein not far off. A looser match is still offered, one tap away,
+ * per 100 g within about 15% either way, and protein not far off. A looser match is still offered, one tap away,
  * but the AI's numbers come first: a creamy chicken pasta at 156 kcal per 100 g once became a USDA chicken stew
- * at 108, logging a 649 kcal pack as 448.
+ * at 108, logging a 649 kcal pack as 448, and a skinless grilled chicken breast (248 kcal for 150 g) became one
+ * with the skin eaten (309), a quarter more, found by the AI test set.
  */
 function close(f: Food, it: AiItem): boolean {
-  if (!(it.grams > 0) || !within(val(f.v, 'kcal'), per100(it), 0.75, 1.34)) return false;
+  if (!(it.grams > 0) || !within(val(f.v, 'kcal'), per100(it), 0.87, 1.15)) return false;
   const p = (it.protein / it.grams) * 100;
   return Math.abs(val(f.v, 'protein') - p) <= Math.max(3, p * 0.5);
 }
