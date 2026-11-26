@@ -5,6 +5,7 @@ import type { DayLog, Entry, Session, Slot, State } from './state';
 import { addDays, iso, parseDate, sum, uid } from './util';
 import { PLAN_FOODS, planFactorFor, planFor, scalePlanDay, scalePlanMeal, type PlanMeal } from './data/plan';
 import { ORDER } from './data/workouts';
+import { noteUse } from './usage';
 
 // ---------- food log ----------
 export const dayLog = (d: string): DayLog => (S.days[d] ??= { e: [] });
@@ -32,6 +33,7 @@ export function logFood(date: string, slot: Slot, f: Food, grams: number): Entry
   if (f.x?.length) e.x = [...f.x];
   dayLog(date).e.push(e);
   rememberFood(f);
+  noteUse(S.used, f.id, grams);
   return e;
 }
 
@@ -72,6 +74,28 @@ export function logQuick(date: string, slot: Slot, name: string, kcal: number, p
   const e: Entry = { id: uid(), slot, name: name || 'Quick add', fid: null, g: null, v, t: logTime(date, slot) };
   dayLog(date).e.push(e);
   return e;
+}
+
+/**
+ * Copies the food of one day (or one meal of it) to another day as new entries, at the same time of day.
+ * Copying into today never stamps a time that has not happened yet. Returns how many were copied.
+ */
+export function copyEntries(from: string, to: string, slot?: Slot, now = Date.now()): number {
+  const src = (S.days[from]?.e ?? []).filter((e) => !slot || e.slot === slot);
+  if (!src.length || from === to) return 0;
+  const day = parseDate(to);
+  for (const e of src) {
+    const was = new Date(e.t);
+    const at = new Date(day);
+    at.setHours(was.getHours(), was.getMinutes(), 0, 0);
+    const copy: Entry = { ...e, v: [...e.v], id: uid(), t: Math.min(at.getTime(), now) };
+    if (e.x) copy.x = [...e.x];
+    if (e.items) copy.items = e.items.map(([id, g]): [number | string, number] => [id, g]);
+    dayLog(to).e.push(copy);
+    if (e.fid != null && e.g) noteUse(S.used, e.fid, e.g, now);
+  }
+  dayLog(to).e.sort((a, b) => a.t - b.t);
+  return src.length;
 }
 
 export function findEntry(id: string): { date: string; e: Entry } | null {

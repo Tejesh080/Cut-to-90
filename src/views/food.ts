@@ -1,6 +1,7 @@
 import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetClosers, sheetView, tab, toast } from '../app';
-import { SRC_LABEL, chipLabel, dbReady, defaultGrams, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
-import { activePlan, forgetFood, logFood, logPlanMeal, logQuick, planDayFor, removeEntry, scaledPlanDay } from '../logic';
+import { SRC_LABEL, chipLabel, dbReady, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
+import { activePlan, copyEntries, forgetFood, logFood, logPlanMeal, logQuick, peekDay, planDayFor, removeEntry, scaledPlanDay, totals } from '../logic';
+import { lastGrams, quickList, usedBefore } from '../usage';
 import { addedSummary, dayChoice, pickedDay, whereLabel } from '../foodlog';
 import { EDIT_DAYS_BACK } from '../entryedit';
 import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '../nutrients';
@@ -67,9 +68,10 @@ const slotChips = (act = 'fslot') =>
   `<div class="chips" role="group" aria-label="Meal">${SLOTS.map((s) => `<button class="chip" data-act="${act}" data-k="${s}" aria-pressed="${s === F.slot}">${SLOT_NAME[s]}</button>`).join('')}</div>`;
 
 function foodRow(f: Food, i: number) {
-  const g = defaultGrams(f),
+  // A food logged before is offered at the amount eaten last time; a new one at its usual portion.
+  const g = lastGrams(S.used, f),
     v = forGrams(f, g),
-    por = f.portions[0] ? esc(f.portions[0][0]) : '100 g';
+    por = usedBefore(S.used, f) ? `${fmt(g)} g, as last time` : f.portions[0] ? esc(f.portions[0][0]) : '100 g';
   // The row opens the amount screen; the + beside it adds the usual portion straight away.
   return `<div class="rq"><button class="ri" data-act="fpick" data-k="${i}"><b>${dietMark(f)}${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</b><small><span class="tag">${SRC_LABEL[f.src]}</span>${por} · ${Math.round(val(v, 'protein'))} g protein</small><span class="num">${fmt(val(v, 'kcal'))}<small style="display:block;font-size:11px;font-weight:500">kcal</small></span></button><button class="radd" data-act="fquick" data-k="${i}" aria-label="Add ${por} of ${esc(f.name)} now">${plusSvg}</button></div>`;
 }
@@ -81,12 +83,28 @@ function addedHtml() {
   return `<div class="card fadded" role="status"><span><b class="num">${a.n} food${a.n === 1 ? '' : 's'} added · ${fmt(a.kcal)} kcal</b><small>${esc(a.names)}</small></span><button class="link" data-act="fundo">Undo last</button><button class="btn" data-act="closesheet">Done</button></div>`;
 }
 
+/** Offers yesterday's food for the day and meal the sheet is on, when that would not double anything up. */
+function copyHtml() {
+  const src = peekDay(addDays(F.date, -1))?.e ?? [];
+  if (!src.length) return '';
+  const here = peekDay(F.date)?.e ?? [];
+  const from = F.date === today() ? 'yesterday' : 'the day before';
+  const meal = src.filter((e) => e.slot === F.slot);
+  const kcal = (es: typeof src) => `<small class="num">${fmt(val(totals(es), 'kcal'))} kcal</small>`;
+  const btns: string[] = [];
+  if (meal.length && !here.some((e) => e.slot === F.slot)) btns.push(`<button class="ghost sm" data-act="fcopy" data-k="slot">Same ${SLOT_NAME[F.slot].toLowerCase()} as ${from} ${kcal(meal)}</button>`);
+  if (!here.length) btns.push(`<button class="ghost sm" data-act="fcopy" data-k="day">Copy all of ${from} ${kcal(src)}</button>`);
+  return btns.length ? `<div class="fcopy">${btns.join('')}</div>` : '';
+}
+
 function resultsHtml() {
   if (!F.q.trim()) {
-    const mine = S.myFoods.filter((m) => !S.recent.some((r) => r.id === m.id));
-    results = [...S.recent, ...mine];
-    if (!results.length) return `<p class="empty">Type any food: roti, dal, paneer, egg, banana. Your recent foods will show up here.</p>`;
-    return `<p class="note" style="margin:10px 0 0">Recent and your own foods</p><div class="res">${results.map(foodRow).join('')}</div>`;
+    const q = quickList(S.recent, S.myFoods, S.used);
+    results = [...q.most, ...q.rest];
+    const copy = copyHtml();
+    if (!results.length) return `${copy}<p class="empty">Type any food: roti, dal, paneer, egg, banana. The foods you log most will show up here.</p>`;
+    const sec = (title: string, list: Food[], from: number) => (list.length ? `<p class="note" style="margin:10px 0 0">${title}</p><div class="res">${list.map((f, i) => foodRow(f, from + i)).join('')}</div>` : '');
+    return `${copy}${sec('Most used', q.most, 0)}${sec('Recent and your own foods', q.rest, q.most.length)}`;
   }
   results = search(F.q, S.myFoods, S.recent.map((r) => r.id));
   const loadingNote = !dbReady() ? `<p class="note">${dbError ? 'The food database could not load. Check your connection; your own foods still work.' : 'Loading the food database...'}</p>` : '';
@@ -246,7 +264,7 @@ document.addEventListener('input', (e) => {
 function pick(f: Food) {
   forgetArm = false;
   F.sel = f;
-  F.grams = defaultGrams(f);
+  F.grams = lastGrams(S.used, f);
   setMode('detail');
 }
 /** The food on the amount screen, if any. */
@@ -254,7 +272,7 @@ export const selectedFood = () => F.sel;
 /** Shows a food's amount screen in the food sheet, for logging it to the meal the sheet was opened for. */
 export function showFood(f: Food) {
   F.sel = f;
-  F.grams = defaultGrams(f);
+  F.grams = lastGrams(S.used, f);
   F.mode = 'detail';
   F.msg = '';
   openSheet('food');
@@ -283,9 +301,22 @@ act({
       /* already open, or not allowed here: the field still works by itself */
     }
   },
+  /** Copies yesterday's meal, or all of yesterday, into the day the sheet is on. */
+  fcopy(k) {
+    const n = copyEntries(addDays(F.date, -1), F.date, k === 'slot' ? F.slot : undefined);
+    if (!n) return;
+    const dl = dayLabel(F.date);
+    const to = k === 'slot' ? where() : dl === 'Today' || dl === 'Yesterday' ? dl.toLowerCase() : dl;
+    closeSheet();
+    landOnDay();
+    save();
+    render(true);
+    toast(`Copied ${n} food${n === 1 ? '' : 's'} to ${to}`);
+  },
   fslot(k) {
     F.slot = k as Slot;
     if (F.mode === 'search') {
+      if (!F.q.trim()) updateResults();
       document.querySelectorAll('[data-act=fslot]').forEach((c) => c.setAttribute('aria-pressed', String((c as HTMLElement).dataset.k === k)));
       $('#sheet-t')!.textContent = `Add to ${SLOT_NAME[F.slot].toLowerCase()}`;
     } else renderSheet();
@@ -347,9 +378,10 @@ act({
     const f = results[+k];
     if (!f) return;
     const { date, slot } = F;
-    const por = f.portions[0]?.[0] ?? '100 g';
+    const g = lastGrams(S.used, f);
+    const por = usedBefore(S.used, f) ? `${fmt(g)} g` : (f.portions[0]?.[0] ?? '100 g');
     landOnDay();
-    logged(date, () => F.added.push(logFood(date, slot, f, defaultGrams(f)).id), `Added ${por} to ${where()}`);
+    logged(date, () => F.added.push(logFood(date, slot, f, g).id), `Added ${por} to ${where()}`);
     save();
     render(true);
     renderSheet();

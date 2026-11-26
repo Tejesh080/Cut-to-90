@@ -80,6 +80,7 @@ Built:
 - Easy logging and fixing: a + on every search row, "Add and pick another", and an edit sheet for any logged food with its name, amount, plan meal items, nutrition, meal, date and time (`src/views/edit.ts`)
 - Any day on Today from the week strip, and a food log of every day (`src/views/foodlog.ts`)
 - Today as a dashboard: calorie and protein hero, then Macros, Nutrients, Weight and Steps tiles (`src/views/todaybits.ts`, `src/views/weight.ts`)
+- Log-first meals: an empty meal on Today leads with "Log breakfast" and shows the plan meal as a suggestion (`mealRow()` in `src/views/today.ts`). The log sheet opens on the most used foods at the amount eaten last time (`src/usage.ts`, `S.used`) and offers yesterday's meal or whole day (`copyEntries()` in `src/logic.ts`)
 - Every number on Today leads to the food behind it: the calorie card opens the food log, and the Macros and Nutrients tiles open a sheet with that day's food, one tap from editing (`sheetView('nutrition')` in `src/views/today.ts`)
 - Plan-based shopping list in rupees (`src/data/groceries.ts`)
 - Weekly check-in with one safe calorie suggestion (`src/checkin.ts`, `src/views/checkin.ts`; design `docs/superpowers/specs/2026-11-26-weekly-check-in-design.md`)
