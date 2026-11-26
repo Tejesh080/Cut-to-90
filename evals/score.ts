@@ -7,6 +7,8 @@ export interface Got {
   protein: number;
   carbs: number;
   fat: number;
+  /** Milligrams. */
+  sodium: number;
   label: boolean;
   items: number;
 }
@@ -20,6 +22,8 @@ export interface Want {
   protein?: number;
   carbs?: number;
   fat?: number;
+  /** Milligrams, the number most prone to unit mix-ups (g for mg, salt for sodium). Off by a tenth or 20 mg. */
+  sodium?: number;
   label?: boolean;
 }
 
@@ -36,6 +40,10 @@ export function score(got: Got, want: Want): { pass: boolean; why: string[] } {
     if (w == null) continue;
     const t = Math.max(2, w * 0.1);
     if (Math.abs(got[k] - w) > t) why.push(`${k} ${r1(got[k])} g, want ${w} g (${Math.round(w - t)} to ${Math.round(w + t)})`);
+  }
+  if (want.sodium != null) {
+    const t = Math.max(20, want.sodium * 0.1);
+    if (Math.abs(got.sodium - want.sodium) > t) why.push(`sodium ${Math.round(got.sodium)} mg, want ${want.sodium} mg (${Math.round(want.sodium - t)} to ${Math.round(want.sodium + t)})`);
   }
   if (want.label && !got.label) why.push('not read as a label');
   return { pass: !why.length, why };

@@ -13,10 +13,10 @@ const page = { found: true, name: 'Food Envy Tiramisu', per100: ENVY, url: 'http
 
 describe('looking a packaged food up online', () => {
   it('asks for the per 100 g column of that exact product from its own page, with web search on, and never a guess', () => {
-    const b = lookupBody('Tiramisu', 'Aldi Food Envy tiramisu, 200 g');
+    const b = lookupBody('Tiramisu', '200 g', 'Aldi Food Envy tiramisu, 200 g');
     expect(b.tools).toEqual([{ type: 'deepseek_web_search' }, { type: 'deepseek_read_url' }]);
     expect(b).not.toHaveProperty('response_format'); // not offered with web tools
-    expect(b.messages[1].content).toBe('Product: Tiramisu. The person wrote: Aldi Food Envy tiramisu, 200 g');
+    expect(b.messages[1].content).toBe('Product: Tiramisu. Amount eaten: 200 g. The whole meal, for context only: Aldi Food Envy tiramisu, 200 g');
     expect(LOOKUP_PROMPT).toMatch(/per 100 g/);
     expect(LOOKUP_PROMPT).toMatch(/"found":false/);
   });

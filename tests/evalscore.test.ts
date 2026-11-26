@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { gate, score } from '../evals/score';
 import { MODEL, providerBody } from '../supabase/functions/ai-food/sanitize';
 
-const got = (o: Partial<Parameters<typeof score>[0]> = {}) => ({ kcal: 536, protein: 7.8, carbs: 68, fat: 22, label: true, items: 1, ...o });
+const got = (o: Partial<Parameters<typeof score>[0]> = {}) => ({ kcal: 536, protein: 7.8, carbs: 68, fat: 22, sodium: 140, label: true, items: 1, ...o });
 
 describe('scoring one AI test case', () => {
   it('passes when calories are within the allowed share and the macros within a few grams', () => {
@@ -18,6 +18,13 @@ describe('scoring one AI test case', () => {
   it('allows at least 2 g, or a tenth, either way on a macro', () => {
     expect(score(got({ protein: 43.6 }), { kcal: 536, tol: 0.1, protein: 41.4 }).pass).toBe(true); // 41.4 ± 4.1
     expect(score(got({ protein: 3.9 }), { kcal: 536, tol: 0.1, protein: 7.8 }).pass).toBe(false); // 7.8 ± 2
+  });
+});
+
+describe('sodium', () => {
+  it('is scored when a case gives it, so a g for mg or salt for sodium mix-up fails', () => {
+    expect(score(got({ sodium: 70 }), { kcal: 536, tol: 0.03, sodium: 140 }).why).toEqual(['sodium 70 mg, want 140 mg (120 to 160)']);
+    expect(score(got({ sodium: 150 }), { kcal: 536, tol: 0.03, sodium: 140 }).pass).toBe(true);
   });
 });
 
