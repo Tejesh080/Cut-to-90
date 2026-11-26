@@ -1,9 +1,10 @@
 import { search, forGrams, type Food } from './foods';
-import { NKEYS, val, type NVec } from './nutrients';
+import { I, NKEYS, val, type NKey, type NVec } from './nutrients';
 import { sanitizeReply, type AiItem, type AiReply } from '../supabase/functions/ai-food/sanitize';
 
-// AI food logging, app side. The AI names the foods and portions; nutrients come from our own food database
-// wherever a sensible match exists, and from the AI's estimate only when nothing matches.
+// AI food logging, app side. The AI names the foods and portions. Numbers read off a nutrition label are used as
+// read. For a plate it estimated, nutrients come from our own food database when a close match exists (so the
+// vitamins come too), else from the AI. The person can switch between the two, type any amount and any number.
 
 export type { AiItem } from '../supabase/functions/ai-food/sanitize';
 export interface AiResult extends AiReply {
@@ -80,6 +81,17 @@ const STOP = new Set(['with', 'and', 'the', 'of', 'in', 'a', 'plain', 'home', 's
 /** Words that say how a dish is made rather than what it is; tried last. */
 const GENERIC = new Set(['masala', 'curry', 'sabzi', 'sabji', 'subzi', 'fry', 'gravy', 'rice', 'roti', 'dal', 'tadka', 'butter', 'sauce', 'bowl', 'salad', 'mix', 'special', 'dry']);
 const within = (k: number, want: number, lo: number, hi: number) => k > 0 && (want <= 0 || (k / want >= lo && k / want <= hi));
+/**
+ * Whether a matched database food is close enough to what the AI saw to use its numbers without asking: calories
+ * per 100 g within a third either way, and protein not far off. A looser match is still offered, one tap away,
+ * but the AI's numbers come first: a creamy chicken pasta at 156 kcal per 100 g once became a USDA chicken stew
+ * at 108, logging a 649 kcal pack as 448.
+ */
+function close(f: Food, it: AiItem): boolean {
+  if (!(it.grams > 0) || !within(val(f.v, 'kcal'), per100(it), 0.75, 1.34)) return false;
+  const p = (it.protein / it.grams) * 100;
+  return Math.abs(val(f.v, 'protein') - p) <= Math.max(3, p * 0.5);
+}
 
 /**
  * The database food for an AI item. First the whole query (and the item's name): the best-ranked hit whose
@@ -117,16 +129,76 @@ export function matchFood(it: AiItem, extra: Food[] = []): Food | null {
   return null;
 }
 
+const scale = (v: NVec, f: number): NVec => v.map((x) => (x == null ? null : x * f));
+
+/** The AI's own numbers for an item, per 100 g. Nutrients it gave no figure for stay unknown. */
+export function aiPer100(it: AiItem): NVec {
+  const v = NKEYS.map(() => null) as NVec;
+  if (!(it.grams > 0)) return v;
+  const per = (x: number | null | undefined) => (x == null ? null : (x / it.grams) * 100);
+  for (const k of ['kcal', 'protein', 'carbs', 'fat', 'satfat', 'sugar', 'fibre', 'sodium'] as const) v[I[k]] = per(it[k]);
+  return v;
+}
+
 /** Nutrients for `grams` of an item: from the matched food when there is one, else scaled from the AI estimate. */
 export function itemVec(it: AiItem, food: Food | null, grams: number): NVec {
-  if (food) return forGrams(food, grams);
-  const v = NKEYS.map(() => null) as NVec;
-  const f = grams / it.grams;
-  v[NKEYS.indexOf('kcal')] = Math.round(it.kcal * f);
-  v[NKEYS.indexOf('protein')] = Math.round(it.protein * f * 10) / 10;
-  v[NKEYS.indexOf('carbs')] = Math.round(it.carbs * f * 10) / 10;
-  v[NKEYS.indexOf('fat')] = Math.round(it.fat * f * 10) / 10;
-  return v;
+  return food ? forGrams(food, grams) : scale(aiPer100(it), grams / 100);
+}
+
+// ---------- one item on the check screen ----------
+/**
+ * An item the AI found, as the person changes it before saving. `use` says where its numbers come from: the
+ * matched database food or the AI. `own` holds numbers the person typed, per 100 g, so they follow the amount.
+ */
+export interface AiRow {
+  it: AiItem;
+  food: Food | null;
+  use: 'food' | 'ai';
+  g: number;
+  keep: boolean;
+  name: string;
+  own: NVec | null;
+}
+
+/**
+ * A new row for an AI item. Numbers read from a label are never swapped for a database food. A database match is
+ * used first only when it is close to what the AI saw; otherwise the AI's numbers come first and the match is
+ * offered.
+ */
+export function aiRow(it: AiItem, extra: Food[] = []): AiRow {
+  const food = it.from === 'label' ? null : matchFood(it, extra);
+  return { it, food, use: food && close(food, it) ? 'food' : 'ai', g: it.grams, keep: true, name: it.name, own: null };
+}
+/** The row's numbers per 100 g: typed ones first, then the chosen source. */
+export const rowPer100 = (r: AiRow): NVec => r.own ?? (r.use === 'food' && r.food ? r.food.v : aiPer100(r.it));
+/** The row's numbers for the amount on screen. */
+export const rowVec = (r: AiRow): NVec => scale(rowPer100(r), r.g / 100);
+
+/** A typed amount in grams. An empty, zero or silly amount changes nothing. */
+export function setRowGrams(r: AiRow, g: number) {
+  if (Number.isFinite(g) && g > 0 && g <= 5000) r.g = g;
+}
+/** A typed number for one nutrient, for the amount on screen. It is kept per 100 g, so it follows the amount. */
+export function setRowValue(r: AiRow, key: NKey, amount: number) {
+  if (!Number.isFinite(amount) || amount < 0 || !(r.g > 0)) return;
+  const own = [...rowPer100(r)];
+  own[I[key]] = (amount / r.g) * 100;
+  r.own = own;
+}
+/** Switches between the database food and the AI's numbers. Typed numbers belong to the old source, so they go. */
+export function useSource(r: AiRow, use: 'food' | 'ai') {
+  if (use === 'food' && !r.food) return;
+  r.use = use;
+  r.own = null;
+}
+/**
+ * The food to log for a row: the database food itself when it is used unchanged, else a food of its own carrying
+ * every number on screen, under the name shown, with the AI's portion as its usual amount.
+ */
+export function rowFood(r: AiRow, id: string): Food {
+  if (r.use === 'food' && r.food && !r.own) return r.food;
+  const label = (r.it.portion || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim() || '1 serving';
+  return { id, name: r.name.trim() || r.it.name, src: 'u', v: rowPer100(r), portions: [[label, r.it.grams]] };
 }
 
 /** Step size for the portion buttons: about a tenth of the portion, in round grams. */

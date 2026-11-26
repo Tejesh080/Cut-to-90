@@ -77,7 +77,7 @@ Before the first launch (free app, India):
 
 AI logging can be turned on for one phone with a tester code before sign-in exists (`src/tester.ts`, `src/config.ts`, the Pro sheet, and `testerOk()` in the Edge Function; secrets `AI_TESTER_CODE` and `DEEPSEEK_API_KEY` are set in Supabase by the owner, never in the repo or in chat).
 
-Built and waiting on sign-in and billing: AI food logging (`src/ai.ts`, `src/views/ai.ts`, Edge Function `ai-food`; design `docs/superpowers/specs/2026-11-26-ai-food-logging-design.md`).
+Built and waiting on sign-in and billing: AI food logging (`src/ai.ts`, `src/views/ai.ts`, Edge Function `ai-food`; design `docs/superpowers/specs/2026-11-26-ai-food-logging-design.md`). On the check screen every item can be renamed, given exact grams and exact numbers (`aiRow()`, `rowVec()`, `setRowGrams()`, `setRowValue()`, `rowFood()` in `src/ai.ts`). Numbers the AI read off a nutrition label (`from: 'label'`) are never replaced by a database food; for an estimate, a matched database food is used first only when it is close to what the AI saw, and either way the other source is one tap away. `supabase/functions/ai-food/sanitize.ts` is shared with the app: after changing it, deploy the Edge Function too.
 
 Built:
 - Easy logging and fixing: a + on every search row, "Add and pick another", and an edit sheet for any logged food with its name, amount, plan meal items, nutrition, meal, date and time (`src/views/edit.ts`)
