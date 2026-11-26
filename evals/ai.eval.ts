@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { setDB } from '../src/foods';
 import { val } from '../src/nutrients';
 import { aiRow, rowVec } from '../src/ai';
-import { extractJson, providerBody, sanitizeReply } from '../supabase/functions/ai-food/sanitize';
+import { LOOKUP_PROMPT, SYSTEM_PROMPT, readMeal, type AiBody, type AiReply } from '../supabase/functions/ai-food/sanitize';
 import { CASES, type Case } from './cases';
 import { gate, score, type Got } from './score';
 
@@ -18,49 +18,56 @@ setDB(JSON.parse(readFileSync(new URL('../public/foods.json', import.meta.url), 
 
 const dataUrl = (file: string) => `data:image/jpeg;base64,${readFileSync(new URL(`./images/${file}`, import.meta.url)).toString('base64')}`;
 
-/** One request as the Edge Function makes it, tried twice. Returns the model's text and the seconds it took. */
-async function ask(c: Case): Promise<{ text: string; s: number }> {
-  const body = JSON.stringify(providerBody(c.text.trim(), c.image ? dataUrl(c.image) : undefined));
+/** One exchange with the AI, kept for the report: what was sent and every word that came back. */
+interface Talk { ask: string; reply: string; s: number }
+
+/** One request as the Edge Function makes it, tried twice. Returns the model's text, and keeps the exchange. */
+async function send(body: AiBody, log: Talk[]): Promise<string> {
   const t0 = performance.now();
+  const user = body.messages[body.messages.length - 1].content;
+  const ask = `${body.tools ? 'ONLINE LOOKUP: ' : ''}${typeof user === 'string' ? user : `${(user as { text?: string }[])[0]?.text ?? ''} [with the photo]`}`;
   let last = '';
   for (let tries = 0; tries < 2; tries++) {
     try {
-      const res = await fetch(URL_AI, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${KEY}` }, body, signal: AbortSignal.timeout(60_000) });
+      const res = await fetch(URL_AI, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${KEY}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(90_000) });
       if (!res.ok) {
-        last = `provider ${res.status}`;
+        last = `provider ${res.status}: ${(await res.text()).slice(0, 200)}`;
         continue;
       }
       const out = await res.json();
       const ch = out?.choices?.[0];
-      return { text: `${String(ch?.message?.content ?? '')}${ch?.finish_reason && ch.finish_reason !== 'stop' ? ` [finish: ${ch.finish_reason}]` : ''}`, s: (performance.now() - t0) / 1000 };
+      const text = `${String(ch?.message?.content ?? '')}${ch?.finish_reason && ch.finish_reason !== 'stop' ? ` [finish: ${ch.finish_reason}]` : ''}`;
+      log.push({ ask, reply: text, s: (performance.now() - t0) / 1000 });
+      return text;
     } catch (e) {
       last = String(e);
     }
   }
+  log.push({ ask, reply: `NO ANSWER: ${last}`, s: (performance.now() - t0) / 1000 });
   throw new Error(last);
 }
 
 /** What the app would show for an answer: the totals of every item, using the app's own rows and sums. */
-function shown(text: string): Got | null {
-  const reply = sanitizeReply(extractJson(text));
-  if (!reply) return null;
+function shown(reply: AiReply): Got {
   const rows = reply.items.map((it) => aiRow(it));
-  if (process.env.EVAL_DEBUG) console.log(JSON.stringify(rows.map((r) => ({ it: r.it, food: r.food?.name, use: r.use }))));
   const sum = (k: 'kcal' | 'protein' | 'carbs' | 'fat') => rows.reduce((t, r) => t + val(rowVec(r), k), 0);
   return { kcal: sum('kcal'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat'), label: rows.length > 0 && rows.every((r) => r.it.from === 'label'), items: rows.length };
 }
 
-interface Result { c: Case; pass: boolean; hard: boolean; got: Got | null; why: string[]; s: number }
+interface Result { c: Case; pass: boolean; hard: boolean; got: Got | null; why: string[]; s: number; log: Talk[]; web: number }
 
 async function run(c: Case): Promise<Result> {
+  const log: Talk[] = [];
+  const t0 = performance.now();
+  const secs = () => (performance.now() - t0) / 1000;
   try {
-    const a = await ask(c);
-    const got = shown(a.text);
-    if (!got) return { c, pass: false, hard: !!c.hard, got: null, why: [`answer could not be read: ${a.text.replace(/\s+/g, ' ').replace(/\|/g, '/').replace(/^(.{120}).{40,}(.{360})$/, '$1 ... $2')}`], s: a.s };
+    const reply = await readMeal(c.text.trim(), c.image ? dataUrl(c.image) : undefined, (b) => send(b, log));
+    if (!reply) return { c, pass: false, hard: !!c.hard, got: null, why: ['answer could not be read'], s: secs(), log, web: 0 };
+    const got = shown(reply);
     const r = score(got, c.want);
-    return { c, pass: r.pass, hard: !!c.hard, got, why: r.why, s: a.s };
+    return { c, pass: r.pass, hard: !!c.hard, got, why: r.why, s: secs(), log, web: reply.items.filter((it) => it.from === 'web').length };
   } catch (e) {
-    return { c, pass: false, hard: !!c.hard, got: null, why: [`no answer: ${String(e).slice(0, 80)}`], s: 0 };
+    return { c, pass: false, hard: !!c.hard, got: null, why: [`no answer: ${String(e).slice(0, 80)}`], s: secs(), log, web: 0 };
   }
 }
 
@@ -82,18 +89,27 @@ async function all(cases: Case[], at = 4): Promise<Result[]> {
 function report(results: Result[]) {
   const g = gate(results);
   const row = (r: Result) =>
-    `| ${r.pass ? 'pass' : 'FAIL'}${r.hard ? ' (hard)' : ''} | ${r.c.id} | ${r.got ? Math.round(r.got.kcal) : '-'} | ${r.c.want.kcal} | ${r.s.toFixed(1)} s | ${r.why.join('; ') || ''} |`;
+    `| ${r.pass ? 'pass' : 'FAIL'}${r.hard ? ' (hard)' : ''} | ${r.c.id} | ${r.got ? Math.round(r.got.kcal) : '-'} | ${r.c.want.kcal} | ${r.web ? 'yes' : ''} | ${r.s.toFixed(1)} s | ${r.why.join('; ') || ''} |`;
+  const fence = (t: string) => `\n\`\`\`\n${t.replace(/```/g, "'''")}\n\`\`\`\n`;
+  const talk = (r: Result) =>
+    `<details><summary>${r.pass ? 'pass' : 'FAIL'}: ${r.c.id}</summary>\n\nRight answer: ${r.c.want.kcal} kcal (${r.c.source})\n${r.log.map((t, i) => `\n**${i + 1}. Sent** (${t.s.toFixed(1)} s):${fence(t.ask)}**Reply:**${fence(t.reply)}`).join('')}\n</details>`;
   const md = [
     `## AI test set: ${g.passed} of ${g.total} right${g.hardFails ? `, ${g.hardFails} hard case${g.hardFails === 1 ? '' : 's'} failed` : ''}: ${g.ok ? 'OK to merge' : 'NOT OK to merge'}`,
     '',
-    '| Result | Case | kcal shown | kcal right | Time | What was off |',
-    '| --- | --- | --- | --- | --- | --- |',
+    '| Result | Case | kcal shown | kcal right | Found online | Time | What was off |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
     ...results.map(row),
+    '',
+    '### What the AI was sent and what it replied',
+    '',
+    `The instructions sent with every meal (SYSTEM_PROMPT in supabase/functions/ai-food/sanitize.ts):${fence(SYSTEM_PROMPT)}`,
+    `The instructions sent with every online lookup (LOOKUP_PROMPT):${fence(LOOKUP_PROMPT)}`,
+    ...results.map(talk),
     '',
   ].join('\n');
   writeFileSync(new URL('./report.md', import.meta.url), md);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
-  console.log(md);
+  console.log(md.split('### What the AI')[0]);
   return g;
 }
 

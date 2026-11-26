@@ -140,7 +140,7 @@ const LABEL_KEYS = ['kcal', 'protein', 'carbs', 'fat', 'satfat', 'sugar', 'fibre
  */
 export function aiPer100(it: AiItem): NVec {
   const v = NKEYS.map(() => null) as NVec;
-  if (it.from === 'label' && it.per100) {
+  if ((it.from === 'label' || it.from === 'web') && it.per100) {
     for (const k of LABEL_KEYS) v[I[k]] = it.per100[k] ?? null;
     return v;
   }
@@ -177,7 +177,7 @@ export interface AiRow {
  * AI's pack estimate comes first. Otherwise the AI's numbers come first and the match is offered.
  */
 export function aiRow(it: AiItem, extra: Food[] = []): AiRow {
-  const food = it.from === 'label' ? null : matchFood(it, extra);
+  const food = it.from === 'label' || it.from === 'web' ? null : matchFood(it, extra);
   return { it, food, use: food && !it.packaged && close(food, it) ? 'food' : 'ai', g: it.grams, keep: true, name: it.name, own: null };
 }
 /** The row's numbers per 100 g: typed ones first, then the chosen source. */
@@ -214,7 +214,7 @@ export function rowFood(r: AiRow, id: string): Food {
 
 // ---------- a photo of the label ----------
 /** Whether a photo of the label would give this item's exact numbers: a packaged food the AI only estimated. */
-export const wantsLabel = (it: AiItem) => !!it.packaged && it.from !== 'label';
+export const wantsLabel = (it: AiItem) => !!it.packaged && (it.from ?? 'estimate') === 'estimate';
 
 /**
  * Reads the label of one item from a photo. Only the food's name and the amount on screen go with the photo. The
@@ -232,6 +232,15 @@ export async function labelFor(r: AiRow, image: string, extra: Food[] = []): Pro
   if (!it) return "Couldn't read a nutrition label in that photo. Try a closer, sharper one.";
   return { row: { ...aiRow(it, extra), g: r.g }, left: res.left };
 }
+
+/** The site of a web address, without www: "aldi.com.au". */
+export const siteOf = (url?: string) => {
+  try {
+    return new URL(url ?? '').hostname.replace(/^www\./, '');
+  } catch {
+    return 'the web';
+  }
+};
 
 /** Step size for the portion buttons: about a tenth of the portion, in round grams. */
 export const gramStep = (g: number) => (g <= 30 ? 5 : g <= 120 ? 10 : g <= 400 ? 25 : 50);
