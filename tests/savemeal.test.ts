@@ -58,3 +58,14 @@ describe('saving foods eaten together as one meal', () => {
     expect(mealFromEntries('u-4', 'Empty', [])).toBeNull();
   });
 });
+
+describe('a saved meal that is opened and saved again', () => {
+  it('keeps the "at least" mark of a food that was only partly known when it was logged', async () => {
+    const { buildRecipe } = await import('../src/recipe');
+    const partial = entry('Home sauce', 200, v(180, 4), { x: ['fibre'] });
+    const m = mealFromEntries('u-2', 'Sauce and bread', [partial, entry('Bread', 100, v(250, 9))])!;
+    expect(m.x).toEqual(['fibre']);
+    const again = buildRecipe(m.id as string, m.name, m.recipe!.items, 1, null);
+    expect(again.x).toEqual(['fibre']);
+  });
+});

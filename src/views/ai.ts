@@ -6,6 +6,7 @@ import { val } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
 import { $, clamp, esc, fmt, today } from '../util';
 import { logged } from '../feedback';
+import { forDayLabel, whereLabel } from '../foodlog';
 import { haptic } from '../native';
 import { openLog } from './food';
 
@@ -48,7 +49,12 @@ export function openAi(from: 'describe' | 'photo', slot: Slot, date = today()) {
 
 const slotChips = () =>
   `<div class="chips" role="group" aria-label="Meal">${SLOTS.map((s) => `<button class="chip" data-act="aislot" data-k="${s}" aria-pressed="${s === A.slot}">${SLOT_NAME[s]}</button>`).join('')}</div>`;
-const leftLine = () => (A.left != null ? `${A.left} AI log${A.left === 1 ? '' : 's'} left today` : 'Cut to 90 Pro');
+/** "For yesterday" and the like when the meal is going to a day other than today, with what follows it. */
+const withDay = (text: string) => {
+  const day = A.date ? forDayLabel(A.date, today()) : '';
+  return day ? `${esc(day)} · ${text}` : text;
+};
+const leftLine = () => withDay(A.left != null ? `${A.left} AI log${A.left === 1 ? '' : 's'} left today` : 'Cut to 90 Pro');
 
 function describeBody() {
   return `${slotChips()}
@@ -134,7 +140,7 @@ sheetView('ai', () => {
     case 'thinking':
       return { title: A.from === 'photo' ? 'Snap a meal' : 'Describe your meal', sub, body: thinkingBody() };
     case 'review':
-      return { title: 'Check and save', sub: A.left != null ? sub : 'Tap the amounts to adjust', body: reviewBody() };
+      return { title: 'Check and save', sub: A.left != null ? sub : withDay('Tap the amounts to adjust'), body: reviewBody() };
     case 'error':
       return { title: "That didn't work", sub, body: errorBody() };
     default:
@@ -220,7 +226,7 @@ act({
           }
         }
       },
-      `Added ${keep.length} item${keep.length === 1 ? '' : 's'} to ${SLOT_NAME[slot].toLowerCase()}`,
+      `Added ${keep.length} item${keep.length === 1 ? '' : 's'} to ${whereLabel(slot, d, today())}`,
     );
     save();
     closeSheet();

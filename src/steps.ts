@@ -33,6 +33,18 @@ export function stepsDone(L: DayLog | undefined, goal: number): boolean {
   return n != null ? n >= goal : !!L?.steps;
 }
 
+/** The number to show for a day: its count, or the goal for a day ticked as done before counts existed, else 0. */
+export function stepsShown(L: DayLog | undefined, goal: number): number {
+  return stepsOf(L) ?? (stepsDone(L, goal) ? goal : 0);
+}
+
+/** Removes the steps of a day: the count and an old tick, so the day no longer shows as done. */
+export function clearSteps(L: DayLog | undefined): void {
+  if (!L) return;
+  delete L.st;
+  delete L.steps;
+}
+
 /** The seven days ending on a day, oldest first, each with its count (if any) and whether the goal was reached. */
 export function stepWeek(end: string, days: Record<string, DayLog>, goal: number): { date: string; n: number | null; done: boolean }[] {
   return Array.from({ length: 7 }, (_, i) => {

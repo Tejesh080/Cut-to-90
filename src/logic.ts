@@ -2,7 +2,7 @@ import { S } from './app';
 import { forGrams, type Food } from './foods';
 import { add, dietOf, nutrientGaps, zero, type NKey, type NVec } from './nutrients';
 import type { DayLog, Entry, Session, Slot, State } from './state';
-import { addDays, iso, parseDate, sum, uid } from './util';
+import { addDays, dowOf, iso, parseDate, sum, uid, weekStart } from './util';
 import { PLAN_FOODS, planFactorFor, planFor, scalePlanDay, scalePlanMeal, type PlanMeal } from './data/plan';
 import { ORDER, PROG } from './data/workouts';
 import { cleanName } from './session';
@@ -170,6 +170,19 @@ export { wEntries, avg7, weeklyRate, stalled, type WEntry } from './trend';
 // ---------- training ----------
 export const sessions = (): Session[] =>
   Object.values(S.lifts).sort((a, b) => (b.date + (b.t0 || 0)).localeCompare(a.date + (a.t0 || 0)));
+
+/**
+ * The days of this week (0 is Monday) with at least one finished session, up to the week of the given day.
+ * A day counts once however many sessions it has, so Today and Train always show the same number.
+ */
+export function trainedDays(d: string): Set<number> {
+  const ws = weekStart(d);
+  return new Set(
+    sessions()
+      .filter((s) => s.done && s.date >= ws && s.date <= addDays(ws, 6))
+      .map((s) => dowOf(s.date)),
+  );
+}
 
 export function lastSets(k: string, exclude?: string) {
   for (const s of sessions()) {

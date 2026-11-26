@@ -2,7 +2,7 @@ import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheet,
 import { askSteps, canReadSteps, healthAvailable, openHealthSettings, readSteps } from '../health';
 import { dayLog, peekDay } from '../logic';
 import { haptic, isNative } from '../native';
-import { applySteps, parseSteps, stepGoal, stepWeek, stepsOf } from '../steps';
+import { applySteps, clearSteps, parseSteps, stepGoal, stepWeek, stepsDone, stepsOf, stepsShown } from '../steps';
 import { DAYS, dayLabel, dowOf, esc, fmt, today } from '../util';
 
 // The steps sheet, opened from the Steps tile on Today: the count for the day, the last week and the daily goal.
@@ -30,7 +30,7 @@ export function openSteps(d = today()) {
  * If they have since taken the permission back, the app quietly goes back to typed counts.
  */
 export async function syncSteps() {
-  if (!S.prefs.health || !isNative() || busy) return;
+  if (!S?.prefs.health || !isNative() || busy) return; // S is not there yet if the phone wakes the app mid start-up
   busy = true;
   try {
     if (!(await canReadSteps())) {
@@ -73,12 +73,14 @@ function weekBars(d: string, goal: number) {
 sheetView('steps', () => {
   const d = date || today(),
     goal = stepGoal(S.prefs),
-    n = stepsOf(peekDay(d));
+    L = peekDay(d),
+    n = stepsOf(L),
+    ticked = n == null && stepsDone(L, goal); // done before counts existed: no number was ever typed
   return {
     title: 'Steps',
     sub: d === today() ? 'Today' : esc(dayLabel(d)),
-    body: `<div class="card stsum"><div><small>${d === today() ? 'So far today' : 'That day'}</small><b class="num">${n != null ? fmt(n) : '0'}</b><small class="num">of ${fmt(goal)} steps</small></div>${weekBars(d, goal)}</div>
-    <form data-form="stepsave" class="form" style="margin-top:14px"><label class="full">Steps ${d === today() ? 'today' : 'that day'}<input name="n" type="text" inputmode="numeric" autocomplete="off" maxlength="9" value="${n ?? ''}" placeholder="e.g. 7,500"></label><button class="btn wide full">Save</button></form>
+    body: `<div class="card stsum"><div><small>${d === today() ? 'So far today' : 'That day'}</small><b class="num">${fmt(stepsShown(L, goal))}</b><small class="num">${ticked ? 'Goal reached' : `of ${fmt(goal)} steps`}</small></div>${weekBars(d, goal)}</div>
+    <form data-form="stepsave" class="form" style="margin-top:14px"><label class="full">Steps ${d === today() ? 'today' : 'that day'}<input name="n" type="text" inputmode="numeric" autocomplete="off" maxlength="9" value="${n ?? ''}" placeholder="e.g. 7,500"></label><button class="btn wide full">Save</button>${ticked ? '<p class="note full" style="margin:0">Marked as done before step counts were added. Type the count to replace it, or save it empty to clear it.</p>' : ''}</form>
     <form data-form="stepgoal" class="form stgoal"><label>Daily goal<input name="goal" type="text" inputmode="numeric" autocomplete="off" maxlength="7" value="${goal}"></label><button class="ghost">Set goal</button></form>
     ${healthCard()}`,
   };
@@ -89,8 +91,7 @@ forms({
     const raw = String(new FormData(f).get('n') || '').trim();
     const d = date || today();
     if (!raw) {
-      const L = peekDay(d);
-      if (L) delete L.st;
+      clearSteps(peekDay(d));
     } else {
       const n = parseSteps(raw);
       if (n == null) return toast('Enter a whole number of steps, like 7500');

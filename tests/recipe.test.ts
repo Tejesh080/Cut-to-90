@@ -142,3 +142,20 @@ describe('updating a food of your own', () => {
     expect(updateOwnFood({ ...a2, id: 'nope' })).toBe(false);
   });
 });
+
+describe('a recipe made from a food that is itself only partly known', () => {
+  // A home recipe whose tomato had no iron figure: its iron is "at least", marked in x.
+  const sauce = buildRecipe('u-s', 'Tomato sauce', [{ f: usda, g: 200 }, { f: ghee, g: 10 }], 2, null);
+
+  it('keeps the "at least" mark when that recipe goes into another one', () => {
+    expect(sauce.x).toContain('iron');
+    const pasta = buildRecipe('u-p', 'Dal with sauce', [{ f: dal, g: 100 }, { f: sauce, g: 100 }], 2, null);
+    expect(pasta.x).toContain('iron');
+    expect(pasta.x).not.toContain('protein');
+  });
+  it('still has the mark after the recipe is opened and saved again from its own ingredients', () => {
+    const first = buildRecipe('u-p', 'Dal with sauce', [{ f: dal, g: 100 }, { f: sauce, g: 100 }], 2, null);
+    const again = buildRecipe('u-p', 'Dal with sauce', first.recipe!.items, 2, null);
+    expect(again.x).toContain('iron');
+  });
+});

@@ -21,6 +21,9 @@ export const forms = (a: Record<string, (f: HTMLFormElement) => void>) => Object
 let saveTimer: number | undefined;
 let saveWarned = false;
 async function persist() {
+  // The phone can hide the app before the saved data has been read. There is nothing to save yet, and writing
+  // then would fail on an empty state.
+  if (!S) return true;
   const ok = await writeState(S);
   if (!ok && !saveWarned) {
     saveWarned = true;
