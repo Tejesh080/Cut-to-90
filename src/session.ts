@@ -70,11 +70,11 @@ export function restLeft(r: { end: number; total: number }, now: number) {
 // ---------- the person's own programme ----------
 /**
  * The one place the programme is read: the person's edited copy once they have changed anything, otherwise a
- * fresh copy of the built-in programme (PROG and ORDER in src/data/workouts.ts). Never read PROG or ORDER
+ * fresh copy of the built-in programme that is not kept, so a later app version can still improve the default (PROG and ORDER in src/data/workouts.ts). Never read PROG or ORDER
  * directly where the person's programme is meant; the built-in ones are only the default and the names of
  * sessions from old saves.
  */
-export const programme = (): Programme => (S.prog ??= defaultProgramme());
+export const programme = (): Programme => S.prog ?? defaultProgramme();
 
 // ---------- changing a workout while doing it ----------
 // A workout starts from the programme. The first change gives it its own list of exercises, so the programme

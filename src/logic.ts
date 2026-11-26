@@ -4,7 +4,7 @@ import { add, dietOf, nutrientGaps, zero, type NKey, type NVec } from './nutrien
 import type { DayLog, Entry, Session, Slot, State } from './state';
 import { addDays, dowOf, iso, parseDate, sum, uid, weekStart } from './util';
 import { PLAN_FOODS, planFactorFor, planFor, scalePlanDay, scalePlanMeal, type PlanMeal } from './data/plan';
-import { PROG, type Prescription } from './data/workouts';
+import { PROG, defaultProgramme, type Prescription, type Programme } from './data/workouts';
 import { cleanName, planOf, programme } from './session';
 import { noteUse } from './usage';
 
@@ -264,99 +264,125 @@ export function finishSession(s: Session, now = Date.now()) {
 }
 
 // ---------- editing the programme ----------
-// Every change goes through programme(), so the built-in PROG and ORDER are never touched. Each helper returns
+// Every change goes through editProgramme(), so the built-in PROG and ORDER are never touched. Each helper returns
 // false, changing nothing, when it would leave the programme in a state the person cannot train from.
+
+/**
+ * Makes one change to the person's programme. The change runs on their copy, or on a fresh copy of the built-in
+ * one that is kept only when the change worked, so reading or a refused change never freezes the default.
+ */
+function editProgramme(change: (p: Programme) => boolean): boolean {
+  const p = S.prog ?? defaultProgramme();
+  if (!change(p)) return false;
+  S.prog = p;
+  return true;
+}
 
 /** Renames a session of the programme. False when the name has nothing usable in it. */
 export function progRename(k: string, name: string): boolean {
-  const ses = programme().s[k];
   const n = cleanName(name);
-  if (!ses || !n) return false;
-  ses.n = n;
-  return true;
+  return editProgramme((p) => {
+    if (!p.s[k] || !n) return false;
+    p.s[k].n = n;
+    return true;
+  });
 }
 
 /** Swaps one exercise of a session for another in the same place, keeping its sets, reps and rest. */
 export function progSwapExercise(k: string, from: string, to: string): boolean {
-  const x = programme().s[k]?.x;
-  const i = x?.findIndex((r) => r[0] === from) ?? -1;
-  if (!x || i < 0 || from === to || !to || x.some((r) => r[0] === to)) return false;
-  x[i] = [to, x[i][1], x[i][2], x[i][3]];
-  return true;
+  return editProgramme((p) => {
+    const x = p.s[k]?.x;
+    const i = x?.findIndex((r) => r[0] === from) ?? -1;
+    if (!x || i < 0 || from === to || !to || x.some((r) => r[0] === to)) return false;
+    x[i] = [to, x[i][1], x[i][2], x[i][3]];
+    return true;
+  });
 }
 
 /** Adds an exercise at the end of a session: three sets of 8 to 12, 90 seconds of rest, to change there. */
 export function progAddExercise(k: string, key: string): boolean {
-  const x = programme().s[k]?.x;
-  if (!x || !key || x.some((r) => r[0] === key)) return false;
-  x.push([key, 3, '8-12', 90]);
-  return true;
+  return editProgramme((p) => {
+    const x = p.s[k]?.x;
+    if (!x || !key || x.some((r) => r[0] === key)) return false;
+    x.push([key, 3, '8-12', 90]);
+    return true;
+  });
 }
 
 /** Takes an exercise out of a session. The last one stays, so a session always has something to do. */
 export function progRemoveExercise(k: string, key: string): boolean {
-  const x = programme().s[k]?.x;
-  const i = x?.findIndex((r) => r[0] === key) ?? -1;
-  if (!x || i < 0 || x.length <= 1) return false;
-  x.splice(i, 1);
-  return true;
+  return editProgramme((p) => {
+    const x = p.s[k]?.x;
+    const i = x?.findIndex((r) => r[0] === key) ?? -1;
+    if (!x || i < 0 || x.length <= 1) return false;
+    x.splice(i, 1);
+    return true;
+  });
 }
 
 /** Moves an exercise earlier (-1) or later (1) in a session. False at the ends and for an unknown exercise. */
 export function progMoveExercise(k: string, key: string, dir: -1 | 1): boolean {
-  const x = programme().s[k]?.x;
-  const i = x?.findIndex((r) => r[0] === key) ?? -1;
-  if (!x || i < 0) return false;
-  const j = i + dir;
-  if (j < 0 || j >= x.length) return false;
-  [x[i], x[j]] = [x[j], x[i]];
-  return true;
+  return editProgramme((p) => {
+    const x = p.s[k]?.x;
+    const i = x?.findIndex((r) => r[0] === key) ?? -1;
+    const j = i + dir;
+    if (!x || i < 0 || j < 0 || j >= x.length) return false;
+    [x[i], x[j]] = [x[j], x[i]];
+    return true;
+  });
 }
 
 /** Changes an exercise's sets, rep range and rest seconds. False for values a workout cannot use. */
 export function progSetPrescription(k: string, key: string, sets: number, reps: string, rest: number): boolean {
-  const row = programme().s[k]?.x.find((r) => r[0] === key);
-  if (!row) return false;
-  if (!Number.isInteger(sets) || sets < 1 || sets > 20) return false;
   const range = reps.trim().slice(0, 20);
-  if (!range) return false;
+  if (!Number.isInteger(sets) || sets < 1 || sets > 20 || !range) return false;
   if (!Number.isInteger(rest) || rest < 0 || rest > 600) return false;
-  row[1] = sets;
-  row[2] = range;
-  row[3] = rest;
-  return true;
+  return editProgramme((p) => {
+    const row = p.s[k]?.x.find((r) => r[0] === key);
+    if (!row) return false;
+    row[1] = sets;
+    row[2] = range;
+    row[3] = rest;
+    return true;
+  });
 }
 
 /** Adds a session at the end of the rotation and returns its key. The name is typed or counted. */
 export function progAddSession(name?: string): string {
-  const p = programme();
-  let n = 1;
-  let k = `S${n}`;
-  while (p.s[k] || PROG[k]) k = `S${++n}`;
-  p.s[k] = { n: cleanName(name ?? '') || `Session ${p.order.length + 1}`, t: 'Your session', x: [] };
-  p.order.push(k);
+  // A key that past workouts still carry is never given out again, so they never count as the new session.
+  const used = new Set(Object.values(S.lifts).map((s) => s.day));
+  let k = '';
+  editProgramme((p) => {
+    let n = 1;
+    k = `S${n}`;
+    while (p.s[k] || PROG[k] || used.has(k)) k = `S${++n}`;
+    p.s[k] = { n: cleanName(name ?? '') || `Session ${p.order.length + 1}`, t: 'Your session', x: [] };
+    p.order.push(k);
+    return true;
+  });
   return k;
 }
 
 /** Removes a session from the programme. The last one stays, and not while one of its workouts is in progress. */
 export function progRemoveSession(k: string): boolean {
-  const p = programme();
-  if (p.order.length <= 1 || !p.order.includes(k)) return false;
   if (S.active && S.lifts[S.active]?.day === k) return false;
-  p.order.splice(p.order.indexOf(k), 1);
-  delete p.s[k];
-  return true;
+  return editProgramme((p) => {
+    if (p.order.length <= 1 || !p.order.includes(k)) return false;
+    p.order.splice(p.order.indexOf(k), 1);
+    delete p.s[k];
+    return true;
+  });
 }
 
 /** Moves a session earlier (-1) or later (1) in the rotation. False at the ends and for an unknown session. */
 export function progMoveSession(k: string, dir: -1 | 1): boolean {
-  const { order } = programme();
-  const i = order.indexOf(k);
-  if (i < 0) return false;
-  const j = i + dir;
-  if (j < 0 || j >= order.length) return false;
-  [order[i], order[j]] = [order[j], order[i]];
-  return true;
+  return editProgramme(({ order }) => {
+    const i = order.indexOf(k);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= order.length) return false;
+    [order[i], order[j]] = [order[j], order[i]];
+    return true;
+  });
 }
 
 /** Goes back to the built-in programme, dropping every change. */
@@ -372,8 +398,10 @@ export function planChanged(s: Session): boolean {
 
 /** Keeps a changed workout for next time: the programme's session gets the workout's own list of exercises. */
 export function keepSessionPlan(s: Session): boolean {
-  const ses = programme().s[s.day];
-  if (!ses || !s.plan) return false;
-  ses.x = s.plan.map((x): Prescription => [...x]);
-  return true;
+  const plan = s.plan;
+  return editProgramme((p) => {
+    if (!p.s[s.day] || !plan) return false;
+    p.s[s.day].x = plan.map((x): Prescription => [...x]);
+    return true;
+  });
 }

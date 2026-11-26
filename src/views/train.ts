@@ -81,11 +81,13 @@ export function vTrain() {
     p.s[k].x.length
       ? `<ol class="exl">${p.s[k].x.map((x) => `<li><span>${esc(exOf(x[0]).n)}</span><b class="num">${setsReps(x[1], x[2])}</b></li>`).join('')}</ol>`
       : '<p class="note">No exercises yet.</p>';
-  // An empty session cannot be started: the big button edits it instead.
-  const goBtn = (k: string, wide: boolean) =>
-    p.s[k].x.length
-      ? `<button class="${wide ? 'btn wide' : 'ghost'}" data-act="start" data-k="${esc(k)}">Start ${esc(p.s[k].n)}</button>`
-      : `<button class="${wide ? 'btn wide' : 'ghost'}" data-act="progedit" data-k="${esc(k)}">Add exercises</button>`;
+  // An empty session cannot be started: the button edits it instead. The next session's is the screen's main button.
+  const goBtn = (k: string, main: boolean) => {
+    const cls = main ? 'class="btn" style="flex:1 1 auto"' : 'class="ghost"';
+    return p.s[k].x.length
+      ? `<button ${cls} data-act="start" data-k="${esc(k)}">Start ${esc(p.s[k].n)}</button>`
+      : `<button ${cls} data-act="progedit" data-k="${esc(k)}">Add exercises</button>`;
+  };
   const next = p.s[nd];
   const doneN = did.size;
   return `<section class="wrap">
@@ -94,7 +96,7 @@ export function vTrain() {
     .join('')}</div>
   <p class="note">Ringed days are gym days. ${doneN} of ${days.length} sessions done this week.</p>
   <div class="card nextup"><span class="upill">Up next</span><h2>${esc(next.n)}</h2><p class="note" style="margin:0">${esc(next.t)} · ${next.x.length} exercises · about an hour plus a 10 to 15 minute walk</p>
-  ${exl(nd)}<div class="row" style="margin-top:10px">${goBtn(nd, false)}<button class="ghost" data-act="progedit" data-k="${esc(nd)}" aria-label="Edit ${esc(next.n)}">Edit</button></div></div>
+  ${exl(nd)}<div class="row" style="margin-top:10px">${goBtn(nd, true)}<button class="ghost" data-act="progedit" data-k="${esc(nd)}" aria-label="Edit ${esc(next.n)}">Edit</button></div></div>
   <div class="card actcard"><span><b>Did something else?</b><small>A walk, a run, a sport or a home workout counts for your week too.</small></span><button class="ghost" data-act="actopen">Log it</button></div>
   <div class="sec"><h2>The rotation</h2><small>Miss a day and the next one waits</small></div>
   <div class="stack12">${p.order

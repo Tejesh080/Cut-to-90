@@ -296,7 +296,8 @@ describe('the Train screen', () => {
   it('escapes a session name from a restored backup everywhere it is drawn', async () => {
     const { vTrain } = await import('../src/views/train');
     setState(defaultState());
-    programme().s.UA.n = 'Push" onclick="alert(1)';
+    S.prog = defaultProgramme(); // as a restored backup would bring it
+    S.prog.s.UA.n = 'Push" onclick="alert(1)';
     const html = vTrain();
     expect(html).not.toContain('onclick="alert');
     expect(html).toContain('Push&quot;');
@@ -353,5 +354,33 @@ describe('the Train screen', () => {
     const html = vSession(s);
     expect(html).toContain('data-act="keepplan"');
     expect(html).toContain('Keep this change for next time');
+  });
+});
+
+describe('the built-in programme can still improve', () => {
+  it('reading the programme does not keep a copy of the default, so a later app version can change it', () => {
+    programme();
+    nextDay();
+    sessionName({ id: 'a', day: 'other', date: '2026-11-20', ex: {}, t0: 0, done: 1 });
+    expect(S.prog).toBeUndefined();
+  });
+
+  it('a failed edit keeps nothing either', () => {
+    expect(progRename('UA', '   ')).toBe(false);
+    expect(S.prog).toBeUndefined();
+  });
+
+  it('a saved programme that is exactly the default loads as the default', () => {
+    expect(migrate({ prog: defaultProgramme() }).prog).toBeUndefined();
+  });
+});
+
+describe('a new session', () => {
+  it('never takes the key of a removed session that still has past workouts', () => {
+    const k = progAddSession('Arms');
+    S.lifts['w1'] = { ...stamped('w1', k), name: 'Arms', plan: [['curl', 3, '8-12', 60]] };
+    expect(progRemoveSession(k)).toBe(true);
+    const k2 = progAddSession('Legs');
+    expect(k2).not.toBe(k);
   });
 });

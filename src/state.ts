@@ -2,7 +2,7 @@ import type { RemindPrefs } from './reminders';
 import type { Food } from './foods';
 import type { NKey, NVec, Profile, Targets } from './nutrients';
 import { SHOP_TEMPLATE, type ShopItem } from './data/shop';
-import { PROG, type Prescription, type ProgSession, type Programme } from './data/workouts';
+import { PROG, sameAsDefault, type Prescription, type ProgSession, type Programme } from './data/workouts';
 import type { Used } from './usage';
 
 export type Slot = 'b' | 'l' | 's' | 'd';
@@ -86,6 +86,11 @@ export function cleanProgramme(p: unknown): Programme | undefined {
   if (!order.length) return undefined;
   return { order, s: Object.fromEntries(order.map((k) => [k, s[k]])) };
 }
+/** A saved programme made safe, or undefined when it is exactly the built-in one, so a later default applies. */
+const ownProgramme = (p: unknown): Programme | undefined => {
+  const c = cleanProgramme(p);
+  return sameAsDefault(c) ? undefined : c;
+};
 const clampInt = (v: unknown, lo: number, hi: number, dflt: number) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
@@ -122,7 +127,7 @@ export function migrate(raw: unknown): State {
     lifts,
     prep: r.prep && typeof r.prep === 'object' ? r.prep : {},
     used: r.used && typeof r.used === 'object' ? r.used : {},
-    prog: cleanProgramme(r.prog),
+    prog: ownProgramme(r.prog),
   };
 }
 
