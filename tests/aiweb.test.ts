@@ -22,7 +22,7 @@ describe('looking a packaged food up online', () => {
   });
 
   it('keeps an answer only with believable per 100 g numbers and a web page it came from', () => {
-    expect(sanitizeLookup(page)).toEqual({ name: 'Food Envy Tiramisu', per100: ENVY, url: page.url });
+    expect(sanitizeLookup(page)).toEqual({ name: 'Food Envy Tiramisu', per100: ENVY, url: page.url, grams: null });
     expect(sanitizeLookup({ ...page, found: false })).toBeNull();
     expect(sanitizeLookup({ ...page, url: 'http://insecure.example/page' })).toBeNull();
     expect(sanitizeLookup({ ...page, url: undefined })).toBeNull();
@@ -41,6 +41,15 @@ describe('looking a packaged food up online', () => {
     expect(r.items[0]).toMatchObject({ name: 'Tiramisu', from: 'web', per100: ENVY, url: page.url, grams: 200 });
     expect(r.items[1].from).toBe('estimate');
     expect(r.note).toBe(''); // the label hint is no longer needed
+  });
+
+  it('takes the amount eaten from the page when the person ate a whole pack, not the model's guess of its weight', async () => {
+    const call = async (body: AiBody) =>
+      body.tools
+        ? JSON.stringify({ ...page, name: 'My Muscle Chef Marry Me Chicken', pack: 415, grams: 415 })
+        : JSON.stringify({ items: [{ ...guess, name: 'Marry me chicken pasta', grams: 400, kcal: 520 }], note: '' });
+    const r = (await readMeal('My Muscle Chef marry me chicken pasta, the whole pack', undefined, call))!;
+    expect(r.items[0].grams).toBe(415);
   });
 
   it('keeps the guess when the lookup finds nothing or fails, so a meal is never lost', async () => {
