@@ -83,3 +83,44 @@ describe('tweened values', () => {
     expect([...h.matchAll(/class="dcol" data-d="(\d)"/g)].map((m) => m[1])).toEqual(['1', '3', '8', '5']);
   });
 });
+
+describe('looking at another day', () => {
+  it('shows the week around a chosen day and marks today', async () => {
+    const { clampDay, stripEnd } = await import('../src/views/todaybits');
+    const now = weekStrip('2026-11-26');
+    expect(now[6]).toMatchObject({ date: '2026-11-26', isToday: true });
+    const old = weekStrip('2026-11-26', '2026-11-13');
+    expect(old.map((w) => w.date)).toEqual(['2026-11-07', '2026-11-08', '2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13']);
+    expect(old.some((w) => w.isToday)).toBe(false);
+    // Days in the last week keep the strip where it is; older days move it so the day sits in the middle.
+    expect(stripEnd('2026-11-26', '2026-11-26')).toBe('2026-11-26');
+    expect(stripEnd('2026-11-20', '2026-11-26')).toBe('2026-11-26');
+    expect(stripEnd('2026-11-10', '2026-11-26')).toBe('2026-11-13');
+    expect(stripEnd('2026-11-19', '2026-11-26')).toBe('2026-11-22');
+    // Never a future day, never nonsense.
+    expect(clampDay('2026-11-28', '2026-11-26')).toBe('2026-11-26');
+    expect(clampDay('2026-11-01', '2026-11-26')).toBe('2026-11-01');
+    expect(clampDay(null, '2026-11-26')).toBe('2026-11-26');
+    expect(clampDay('junk', '2026-11-26')).toBe('2026-11-26');
+  });
+});
+
+describe('food log', () => {
+  it('lists the days with food, newest first, each with its foods in time order and its totals', async () => {
+    const { S } = await import('../src/app');
+    const { logDays, weekSummary } = await import('../src/foodlog');
+    const at = (e: Entry, t: number) => ({ ...e, t });
+    S.days['2026-11-24'] = { e: [at(entry('d', 900, 50), 30), at(entry('b', 600, 40), 10)] };
+    S.days['2026-11-25'] = { e: [] };
+    S.days['2026-11-26'] = { e: [at(entry('l', 500, 30), 5)] };
+    S.days['2026-11-02'] = { e: [at(entry('l', 2000, 100), 5)] };
+    const days = logDays();
+    expect(days.map((d) => d.date)).toEqual(['2026-11-26', '2026-11-24', '2026-11-02']);
+    expect(days[1]).toMatchObject({ kcal: 1500, protein: 90 });
+    expect(days[1].entries.map((e) => e.slot)).toEqual(['b', 'd']);
+    expect(logDays(2).map((d) => d.date)).toEqual(['2026-11-26', '2026-11-24']);
+    // The week's average counts only days with something logged.
+    expect(weekSummary('2026-11-26')).toEqual({ days: 2, kcal: 1000, protein: 60 });
+    expect(weekSummary('2026-10-01')).toEqual({ days: 0, kcal: 0, protein: 0 });
+  });
+});

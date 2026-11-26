@@ -3,7 +3,7 @@ import { SRC_LABEL, chipLabel, dbReady, defaultGrams, forGrams, loadDB, lookupBa
 import { activePlan, forgetFood, logFood, logPlanMeal, logQuick, planDayFor, scaledPlanDay } from '../logic';
 import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
-import { $, esc, fmt, num, sig, today, uid } from '../util';
+import { $, dayLabel, esc, fmt, num, sig, today, uid } from '../util';
 import { logged } from '../feedback';
 
 type Mode = 'search' | 'detail' | 'custom' | 'quick' | 'scan' | 'swap';
@@ -25,12 +25,12 @@ export function openLog(slot: Slot, date = today()) {
       });
 }
 /** Opens the food sheet straight on the barcode scanner. */
-export function openScan(slot: Slot) {
-  openLog(slot);
+export function openScan(slot: Slot, date = today()) {
+  openLog(slot, date);
   setMode('scan');
 }
-export function openSwap(slot: Slot) {
-  Object.assign(F, { mode: 'swap', slot, date: today(), msg: '' });
+export function openSwap(slot: Slot, date = today()) {
+  Object.assign(F, { mode: 'swap', slot, date, msg: '' });
   openSheet('food');
 }
 const focusSoon = (sel: string) => setTimeout(() => $<HTMLInputElement>(sel)?.focus(), 60);
@@ -157,7 +157,13 @@ function swapBody() {
   <button class="btn blue wide" style="margin-top:12px" data-act="fmode" data-k="search">Log something else</button>`;
 }
 
-sheetView('food', () => {
+/** Says which day the food is going to, whenever that is not today. */
+const forDay = () => {
+  const label = F.date && F.date !== today() ? dayLabel(F.date) : '';
+  return label ? `For ${label === 'Yesterday' ? 'yesterday' : label}` : undefined;
+};
+sheetView('food', () => ({ ...foodSheet(), sub: forDay() }));
+function foodSheet(): { title: string; body: string } {
   const where = SLOT_NAME[F.slot].toLowerCase();
   switch (F.mode) {
     case 'detail':
@@ -179,7 +185,7 @@ sheetView('food', () => {
         <div id="fres">${resultsHtml()}</div>`,
       };
   }
-});
+}
 
 // ---------- live search and amount preview ----------
 let qTimer: number | undefined;

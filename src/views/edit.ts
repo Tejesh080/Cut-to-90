@@ -1,4 +1,4 @@
-import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetView, toast } from '../app';
+import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheet, sheetView, toast } from '../app';
 import { gramStep } from '../ai';
 import { EDIT_DAYS_BACK, applyDraft, draftOf, scaleDraft, setGrams, setItem, setValue, type Draft } from '../entryedit';
 import { chipLabel, getFood } from '../foods';
@@ -14,12 +14,21 @@ import { haptic } from '../native';
 
 let D: Draft | null = null;
 let delArm = false;
+/** The sheet this one was opened from (the food log), to go back to when done. */
+let back: string | null = null;
 
 export function openEntry(id: string) {
   const hit = findEntry(id);
   D = hit ? draftOf(hit.date, hit.e) : null;
   delArm = false;
+  back = sheet && sheet !== 'edit' ? sheet : null;
   openSheet('edit');
+}
+/** Leaves the edit sheet after a change: back to the food log if it came from there, otherwise closed. */
+function done() {
+  if (back) openSheet(back);
+  else closeSheet();
+  render(true);
 }
 
 const MAIN: NKey[] = ['kcal', 'protein', 'carbs', 'fat'];
@@ -187,8 +196,7 @@ act({
     removeEntry(D.id);
     haptic('warning');
     save();
-    closeSheet();
-    render(true);
+    done();
     toast('Deleted');
   },
   eagain() {
@@ -201,8 +209,7 @@ act({
     dayLog(d).e.push(copy);
     haptic('press');
     save();
-    closeSheet();
-    render(true);
+    done();
     toast('Logged again today');
   },
 });
@@ -216,8 +223,7 @@ forms({
     haptic('press');
     save();
     const date = D.date;
-    closeSheet();
-    render(true);
+    done();
     const label = dayLabel(date);
     toast(moved ? `Moved to ${/^(Today|Yesterday)$/.test(label) ? label.toLowerCase() : label}` : 'Saved');
   },

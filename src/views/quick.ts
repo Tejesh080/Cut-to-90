@@ -2,7 +2,7 @@ import { S, act, closeSheet, forms, go, openSheet, render, save, sheetView, toas
 import { haptic } from '../native';
 import { esc, num, today } from '../util';
 import { openLog, openScan } from './food';
-import { slotNow } from './today';
+import { logDay, slotNow } from './today';
 import { openAi } from './ai';
 import { aiReady } from '../ai';
 import { openPro } from './pro';
@@ -57,10 +57,10 @@ act({
     haptic('tap');
     openSheet('quick');
   },
-  qsearch: () => openLog(slotNow()),
-  qscan: () => openScan(slotNow()),
-  qsnap: () => aiOr(() => openAi('photo', slotNow())),
-  qdescribe: () => aiOr(() => openAi('describe', slotNow())),
+  qsearch: () => openLog(slotNow(), logDay()),
+  qscan: () => openScan(slotNow(), logDay()),
+  qsnap: () => aiOr(() => openAi('photo', slotNow(), logDay())),
+  qdescribe: () => aiOr(() => openAi('describe', slotNow(), logDay())),
   qweight() {
     openSheet('weight');
     setTimeout(() => document.querySelector<HTMLInputElement>('form[data-form=wsheet] input')?.focus(), 80);

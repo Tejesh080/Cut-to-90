@@ -22,6 +22,7 @@ const A = {
   mode: 'describe' as Mode,
   from: 'describe' as 'describe' | 'photo',
   slot: 'l' as Slot,
+  date: '',
   text: '',
   image: '',
   rows: [] as Row[],
@@ -38,8 +39,8 @@ const spark =
 const cam = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 const EXAMPLES = ['2 rotis, dal tadka and cucumber raita', '3 idli with sambar and coconut chutney', '1 plate chicken biryani and a glass of chaas', 'Poha with peanuts and a cup of chai'];
 
-export function openAi(from: 'describe' | 'photo', slot: Slot) {
-  Object.assign(A, { mode: from, from, slot, text: '', image: '', rows: [], note: '', msg: '', code: '', sample: false });
+export function openAi(from: 'describe' | 'photo', slot: Slot, date = today()) {
+  Object.assign(A, { mode: from, from, slot, date, text: '', image: '', rows: [], note: '', msg: '', code: '', sample: false });
   openSheet('ai');
   if (from === 'describe') setTimeout(() => $<HTMLTextAreaElement>('#ait')?.focus(), 120);
   if (!dbReady()) loadDB().catch(() => {});
@@ -201,12 +202,12 @@ act({
   },
   aisearch() {
     run++;
-    openLog(A.slot);
+    openLog(A.slot, A.date || today());
   },
   aisave() {
     const keep = A.rows.filter((r) => r.keep);
     if (!keep.length) return;
-    const d = today(),
+    const d = A.date || today(),
       slot = A.slot;
     logged(
       d,
