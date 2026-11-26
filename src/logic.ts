@@ -29,8 +29,9 @@ export function logTime(date: string, slot: Slot, now = Date.now()): number {
   return d.getTime();
 }
 
-export function logFood(date: string, slot: Slot, f: Food, grams: number): Entry {
-  const e: Entry = { id: uid(), slot, name: f.brand ? `${f.name} (${f.brand})` : f.name, fid: f.id, g: grams, v: forGrams(f, grams), t: logTime(date, slot) };
+/** Logs `grams` of a food. `name` replaces the food's own name on the entry, as the AI check screen shows it. */
+export function logFood(date: string, slot: Slot, f: Food, grams: number, name?: string): Entry {
+  const e: Entry = { id: uid(), slot, name: name?.trim() || (f.brand ? `${f.name} (${f.brand})` : f.name), fid: f.id, g: grams, v: forGrams(f, grams), t: logTime(date, slot) };
   if (f.x?.length) e.x = [...f.x];
   dayLog(date).e.push(e);
   rememberFood(f);
