@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "eval": "vitest run --config vitest.eval.config.ts",
     "lint": "eslint .",
     "data": "python3 scripts/build_foods.py data/usda/sr_legacy data/usda/fndds public/foods.json && python3 scripts/build_indb.py data/indb public/foods.json && python3 scripts/build_plan.py public/foods.json src/data/plan.json",
     "android": "npm run build && npx cap sync android"

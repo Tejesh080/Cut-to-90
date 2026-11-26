@@ -5,7 +5,7 @@
 // Until sign-in and billing exist, a tester can be let in with a code: set the AI_TESTER_CODE secret (12 characters
 // or more) and enter the same code in the app. Testers share one daily allowance, AI_TESTER_DAILY_CAP (default 40).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { MODEL, TESTER_REFUSED, buildMessages, checkInput, extractJson, sanitizeReply, testerCheck } from './sanitize.ts';
+import { TESTER_REFUSED, checkInput, extractJson, providerBody, sanitizeReply, testerCheck } from './sanitize.ts';
 
 const CAP = Number(Deno.env.get('AI_DAILY_CAP') ?? 30);
 const TESTER_CAP = Number(Deno.env.get('AI_TESTER_DAILY_CAP') ?? 40);
@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
       method: 'POST',
       signal: ctl.signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: MODEL, messages: buildMessages(text.trim(), image), temperature: 0.2, max_tokens: 1200, ...(image ? {} : { response_format: { type: 'json_object' } }) }),
+      body: JSON.stringify(providerBody(text.trim(), image)),
     });
     clearTimeout(timer);
     if (!res.ok) throw new Error(`provider ${res.status}`);
