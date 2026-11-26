@@ -1,11 +1,11 @@
-import { S, act, closeSheet, forms, go, openSheet, render, save, sheetView, toast } from '../app';
+import { act, closeSheet, go, openSheet, sheetView } from '../app';
 import { haptic } from '../native';
-import { esc, num, today } from '../util';
 import { openLog, openScan } from './food';
 import { logDay, slotNow } from './today';
 import { openAi } from './ai';
 import { aiReady } from '../ai';
 import { openPro } from './pro';
+import { openWeight } from './weight';
 
 /** Opens AI logging when it is available (Pro, signed in, or a demo build); otherwise shows what Pro is. */
 function aiOr(open: () => void) {
@@ -43,15 +43,6 @@ sheetView('quick', () => ({
   ).join('')}</div>`,
 }));
 
-sheetView('weight', () => {
-  const v = S.weights[today()];
-  return {
-    title: 'Log weight',
-    sub: 'Weigh in the morning, before eating',
-    body: `<form data-form="wsheet" class="form"><label class="full">Weight (kg)<input name="kg" type="number" inputmode="decimal" step="any" min="30" max="300" value="${v ?? ''}" placeholder="e.g. ${esc(S.profile?.startKg ?? 80)}" autofocus></label><button class="btn wide full">${v ? 'Update' : 'Save'}</button></form>`,
-  };
-});
-
 act({
   quickadd() {
     haptic('tap');
@@ -61,25 +52,9 @@ act({
   qscan: () => openScan(slotNow(), logDay()),
   qsnap: () => aiOr(() => openAi('photo', slotNow(), logDay())),
   qdescribe: () => aiOr(() => openAi('describe', slotNow(), logDay())),
-  qweight() {
-    openSheet('weight');
-    setTimeout(() => document.querySelector<HTMLInputElement>('form[data-form=wsheet] input')?.focus(), 80);
-  },
+  qweight: () => openWeight(logDay()),
   qtrain() {
     closeSheet();
     go('train');
-  },
-});
-
-forms({
-  wsheet(f) {
-    const v = num(new FormData(f).get('kg'));
-    if (v == null || v < 30 || v > 300) return toast('Enter a weight between 30 and 300 kg');
-    S.weights[today()] = Math.round(v * 10) / 10;
-    save();
-    closeSheet();
-    render(true);
-    haptic('press');
-    toast('Weigh-in saved');
   },
 });

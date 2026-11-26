@@ -1,8 +1,8 @@
 import { S } from '../app';
 import { dayTotals, peekDay, planDayFor } from '../logic';
-import { val } from '../nutrients';
+import { hasGap, microAmount, microTargets, val, type NKey, type NVec } from '../nutrients';
 import { SLOTS, type Slot } from '../state';
-import { DAYS, addDays, clamp, parseDate } from '../util';
+import { DAYS, addDays, clamp, fmt, parseDate } from '../util';
 
 // Today's building blocks that need no page, kept apart from the view so tests can run them.
 
@@ -47,3 +47,65 @@ export function pendingPlan(d: string): Slot[] {
   const L = peekDay(d);
   return SLOTS.filter((s) => !L?.hide?.[s] && !(L?.e ?? []).some((e) => e.slot === s));
 }
+
+// ---------- dashboard tiles ----------
+
+export interface Ring {
+  key: 'fibre' | 'satfat' | 'sodium' | 'vitamins';
+  label: string;
+  /** What sits inside the ring. */
+  text: string;
+  unit: string;
+  /** How full the ring is, 0 to 1. */
+  frac: number;
+  /** Past a limit (saturated fat and sodium have one; fibre and vitamins are targets to reach). */
+  over: boolean;
+  /** Some foods had no data for this, so the real amount is likely higher. */
+  gap: boolean;
+}
+/** The Nutrients tile: fibre against its target, saturated fat and sodium against their limits, and how many vitamins and minerals are at target. */
+export function nutrientRings(tot: NVec, gaps: ReadonlySet<NKey> = new Set()): Ring[] {
+  const p = S.profile;
+  if (!p) return [];
+  const list = microTargets(p, S.targets.kcal);
+  const ring = (key: 'fibre' | 'satfat' | 'sodium', label: string, unit: string, limit: boolean): Ring => {
+    const x = val(tot, key),
+      t = list.find((m) => m.key === key)?.v ?? 0;
+    return { key, label, text: fmt(x), unit, frac: clamp(t ? x / t : 0, 0, 1), over: limit && x > t, gap: hasGap(gaps, key) };
+  };
+  const mins = list.filter((m) => m.kind === 'min');
+  const on = mins.filter((m) => microAmount(tot, m.key) >= m.v).length;
+  return [
+    ring('fibre', 'Fibre', 'g', false),
+    ring('satfat', 'Sat fat', 'g', true),
+    ring('sodium', 'Sodium', 'mg', true),
+    { key: 'vitamins', label: 'Vitamins', text: `${on}/${mins.length}`, unit: '', frac: mins.length ? on / mins.length : 0, over: false, gap: false },
+  ];
+}
+
+/** An SVG path through evenly spaced values, highest at the top. Empty with fewer than two values. */
+export function sparkPath(vals: number[], w: number, h: number, pad = 2): string {
+  if (vals.length < 2) return '';
+  const lo = Math.min(...vals),
+    hi = Math.max(...vals),
+    span = hi - lo;
+  return vals
+    .map((v, i) => {
+      const x = (i / (vals.length - 1)) * w;
+      const y = span ? pad + ((hi - v) / span) * (h - 2 * pad) : h / 2;
+      return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join(' ');
+}
+
+/** The most recent weigh-in on or before a day. */
+export function latestWeight(d: string): { date: string; kg: number } | null {
+  const date = Object.keys(S.weights)
+    .filter((k) => k <= d && Number.isFinite(S.weights[k]))
+    .sort()
+    .pop();
+  return date ? { date, kg: S.weights[date] } : null;
+}
+
+/** Whether steps were ticked on each of the seven days ending on a day, oldest first. */
+export const stepDays = (end: string): boolean[] => Array.from({ length: 7 }, (_, i) => !!S.days[addDays(end, i - 6)]?.steps);

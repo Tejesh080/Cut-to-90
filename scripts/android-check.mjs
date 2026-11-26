@@ -284,9 +284,11 @@ await step('quick add', async () => {
 });
 await step('weigh-in on Today', async () => {
   await go('today');
-  await tap('form[data-form=wtoday] input[name=kg]');
+  await tap('[data-act=wopen]');
+  await tap('form[data-form=wsheet] input[name=kg]');
   await shot('light-weighin-keyboard');
   await hideKeyboard();
+  await back();
 });
 
 await seen('light onboarding, search, quick add');
@@ -338,6 +340,42 @@ for (const t of ['today', 'meals', 'train', 'progress', 'shop', 'settings']) {
     await shot(`light-${t}-bottom`);
   });
 }
+await step('edit a logged food', async () => {
+  await go('today');
+  await page.click('[data-act=entry] >> nth=0');
+  await sleep(900);
+  await shot('light-edit-food');
+  await page.evaluate(() => {
+    const b = document.querySelector('.sheet-b');
+    if (b) b.scrollTop = 5000;
+  });
+  await shot('light-edit-food-bottom');
+  // The date and time boxes open Android's own pickers.
+  await tap('.ef input[name=time]');
+  await sleep(1500);
+  await shot('light-edit-time-picker', true);
+  await back();
+  await sleep(600);
+  if (await page.locator('.esave button').count()) await page.click('.esave button');
+  else note('the edit sheet had already closed');
+  await sleep(900);
+});
+await step('another day and the food log', async () => {
+  await go('today');
+  await page.click('.wk button >> nth=3');
+  await sleep(900);
+  await shot('light-past-day');
+  await page.click('[data-act=foodlog]');
+  await sleep(900);
+  await shot('light-food-log');
+  await back();
+  await page.click('[data-act=daytoday]');
+  await sleep(600);
+  await page.click('[data-act=nutri] >> nth=0');
+  await sleep(900);
+  await shot('light-nutrition');
+  await back();
+});
 await step('progress weight keyboard', async () => {
   await go('progress');
   await tap('form[data-form=weigh] input[name=kg]');
@@ -467,6 +505,14 @@ await step('bigtext sheets', async () => {
   await page.click('#fres .ri >> nth=0');
   await sleep(900);
   await shot('bigtext-food-detail');
+  await back();
+  await page.click('[data-act=entry] >> nth=0');
+  await sleep(900);
+  await shot('bigtext-edit-food');
+  await back();
+  await page.click('[data-act=foodlog]');
+  await sleep(900);
+  await shot('bigtext-food-log');
   await back();
 });
 await step('bigtext session', async () => {

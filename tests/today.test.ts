@@ -124,3 +124,48 @@ describe('food log', () => {
     expect(weekSummary('2026-10-01')).toEqual({ days: 0, kcal: 0, protein: 0 });
   });
 });
+
+describe('dashboard tiles', () => {
+  it('sums up fibre, saturated fat, sodium and vitamins as four rings', async () => {
+    const { nutrientRings } = await import('../src/views/todaybits');
+    const { I, zero } = await import('../src/nutrients');
+    const v = zero();
+    v[I.fibre] = 15;
+    v[I.satfat] = 30;
+    v[I.sodium] = 1000;
+    v[I.vitC] = 80;
+    const r = nutrientRings(v);
+    expect(r.map((x) => x.key)).toEqual(['fibre', 'satfat', 'sodium', 'vitamins']);
+    // A man aiming for 30 g fibre: half way there.
+    expect(r[0]).toMatchObject({ label: 'Fibre', text: '15', unit: 'g', frac: 0.5, over: false });
+    // Saturated fat is capped at 10% of the 2,200 kcal target (24 g), so 30 g is over.
+    expect(r[1]).toMatchObject({ label: 'Sat fat', text: '30', unit: 'g', frac: 1, over: true });
+    expect(r[2]).toMatchObject({ label: 'Sodium', text: '1,000', unit: 'mg', frac: 0.5, over: false });
+    // Vitamin C alone is at target, out of the 20 vitamins and minerals with a target.
+    expect(r[3]).toMatchObject({ label: 'Vitamins', text: '1/20', unit: '', over: false });
+    expect(r[3].frac).toBeCloseTo(0.05);
+    expect(nutrientRings(zero())[0]).toMatchObject({ text: '0', frac: 0 });
+  });
+  it('draws a sparkline through the weigh-ins', async () => {
+    const { sparkPath } = await import('../src/views/todaybits');
+    expect(sparkPath([98, 97, 96], 100, 20)).toBe('M0.0 2.0 L50.0 10.0 L100.0 18.0');
+    expect(sparkPath([96, 96], 100, 20)).toBe('M0.0 10.0 L100.0 10.0');
+    expect(sparkPath([96], 100, 20)).toBe('');
+  });
+  it('finds the latest weigh-in on or before a day', async () => {
+    const { S } = await import('../src/app');
+    const { latestWeight } = await import('../src/views/todaybits');
+    S.weights = { '2026-11-20': 97.2, '2026-11-24': 96.4, '2026-11-26': 95.9 };
+    expect(latestWeight('2026-11-26')).toEqual({ date: '2026-11-26', kg: 95.9 });
+    expect(latestWeight('2026-11-25')).toEqual({ date: '2026-11-24', kg: 96.4 });
+    expect(latestWeight('2026-11-01')).toBeNull();
+  });
+  it('lists which of the seven days ending on a day had their steps ticked', async () => {
+    const { S } = await import('../src/app');
+    const { stepDays } = await import('../src/views/todaybits');
+    S.days['2026-11-26'] = { e: [], steps: 1 };
+    S.days['2026-11-24'] = { e: [], steps: 1 };
+    S.days['2026-11-23'] = { e: [], steps: 0 };
+    expect(stepDays('2026-11-26')).toEqual([false, false, false, false, true, false, true]);
+  });
+});

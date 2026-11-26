@@ -272,6 +272,48 @@ details.card>summary{margin:-4px 0}
 .pr b{font-size:18px;font-weight:600;border-bottom:1.5px dashed var(--mute)}
 .edit{grid-column:1/-1;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));background:var(--panel);border-radius:16px;padding:12px;margin:4px 0 8px}
 
+/* ---------- Today: dashboard tiles ---------- */
+/* Two across; one across when large text would squeeze them. */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(142px * var(--ts,1))),1fr));gap:10px;margin-top:12px}
+.tile{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:24px;text-align:left;color:var(--ink);min-width:0}
+button.tile{font:inherit;cursor:pointer;transition:transform 160ms var(--out)}
+button.tile:active{transform:scale(.98)}
+.th{display:flex;align-items:center;gap:8px;min-height:30px}
+.th b{flex:1;font-size:14px;font-weight:600}
+.ti{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--qb);color:var(--qc);flex:none}
+.ti svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.th .go{width:14px;height:14px;flex:none;fill:none;stroke:var(--mute);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.tplus{width:40px;height:40px;margin:-5px -5px -5px 0;border-radius:50%;border:0;background:var(--panel);color:var(--ink);display:grid;place-items:center;flex:none;transition:transform 160ms var(--out)}
+.tplus:active{transform:scale(.9)}
+.tplus svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.tm{display:flex;flex-direction:column;gap:5px;margin:auto 0}
+.tm>span{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 6px;font-size:12px;color:var(--mute)}
+.tm em{font-style:normal;font-weight:600;font-size:13px;color:var(--ink)}
+.tm b{font-weight:600;color:var(--ink)}.tm b.ov{color:var(--over)}
+.tm .track{display:block;height:5px}
+.trings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 6px;margin:auto 0}
+.tring{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;line-height:1.2;color:var(--mute);text-align:center}
+.tring .r{position:relative;width:54px;height:54px;display:grid;place-items:center}
+.tring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.tring circle{fill:none;stroke-width:3.4}
+.tring .tr{stroke:var(--track)}
+.tring .fg{stroke:var(--c);stroke-linecap:round;stroke-dasharray:94.25;transition:stroke-dashoffset 606ms var(--gentle),stroke 300ms}
+.tring b{position:relative;font-size:calc(12px / var(--ts,1));font-weight:600;letter-spacing:-.02em;color:var(--ink)}
+.tbig{font-size:calc(34px / var(--ts,1));font-weight:300;letter-spacing:-.04em;line-height:1.05}
+.tbig small{font-size:calc(13px / var(--ts,1));font-weight:500;letter-spacing:0}
+.tile>small{font-size:12px;line-height:1.4}
+.tile .prog{margin:auto 0 0;height:6px}
+.tspark{display:block;width:100%;height:28px;overflow:visible;margin:2px 0 6px}
+.tspark path{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.tstep{display:flex;align-items:center;gap:10px}
+.tstep>span{display:flex;flex-direction:column;min-width:0}
+.tstep b{font-size:calc(24px / var(--ts,1));font-weight:300;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+.tstep small{font-size:12px}
+.tstep.done small{color:var(--okc);font-weight:600}
+.tdots{display:flex;gap:4px;margin-top:auto;padding-top:6px}
+.tdots i{flex:1;height:6px;border-radius:3px;background:var(--track)}
+.tdots i.on{background:var(--fib)}
+
 /* ---------- Today: another day, and the food log ---------- */
 .wk button.tdy:not(.now) .r::after{content:"";position:absolute;left:50%;bottom:-7px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--ink)}
 .pill.back{border:0;color:var(--ink);cursor:pointer;min-height:38px;height:auto;padding:4px 13px}
@@ -293,8 +335,8 @@ details.card>summary{margin:-4px 0}
 .fldh svg{width:14px;height:14px;flex:none;align-self:center;fill:none;stroke:var(--mute);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .flsum{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px;padding:14px 16px}
 .flsum>div:first-child{display:flex;flex-direction:column;gap:2px;flex:1;min-width:min-content}
-.flsum>div:first-child>b{font-size:36px;font-weight:300;letter-spacing:-.04em;line-height:1.1}
-.flsum>div:first-child>b small{font-size:13px;font-weight:500;letter-spacing:0}
+.flsum>div:first-child>b{font-size:calc(36px / var(--ts,1));font-weight:300;letter-spacing:-.04em;line-height:1.1;white-space:nowrap}
+.flsum>div:first-child>b small{font-size:calc(13px / var(--ts,1));font-weight:500;letter-spacing:0}
 .flbars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;width:150px;height:78px;flex:none}
 .flbars button{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;padding:0;font-size:10px;font-weight:500;color:var(--mute);min-width:0}
 .flbars button b{color:var(--ink);font-weight:700}
@@ -311,7 +353,7 @@ details.card>summary{margin:-4px 0}
 .eamt{margin:4px 0 -5px}
 .estep{display:flex;align-items:center;gap:8px}
 .estep input{flex:1;text-align:center;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
-.estep button{width:48px;height:48px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:24px;line-height:1;font-weight:400;box-shadow:0 1px 2px light-dark(rgba(17,18,20,.06),rgba(0,0,0,.4));transition:transform 160ms var(--out)}
+.estep button{width:48px;height:48px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:calc(24px / var(--ts,1));line-height:1;font-weight:400;box-shadow:0 1px 2px light-dark(rgba(17,18,20,.06),rgba(0,0,0,.4));transition:transform 160ms var(--out)}
 .estep button:active{transform:scale(.92)}.estep button:disabled{opacity:.4}
 .evals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(min-width:520px){.evals{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -555,7 +597,7 @@ video.scan{width:100%;border-radius:18px;background:#000;aspect-ratio:4/3;object
 .x.sm{width:36px;height:36px}.x.sm svg{width:15px;height:15px}
 .aiq{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
 .stepper{display:flex;align-items:center;background:var(--panel);border-radius:22px;padding:3px}
-.stepper button{width:38px;height:38px;border-radius:50%;border:0;background:var(--card);font-size:20px;line-height:1;font-weight:500;box-shadow:0 1px 2px light-dark(rgba(17,18,20,.08),rgba(0,0,0,.4));transition:transform 160ms var(--out)}
+.stepper button{width:38px;height:38px;border-radius:50%;border:0;background:var(--card);font-size:calc(20px / var(--ts,1));line-height:1;font-weight:500;box-shadow:0 1px 2px light-dark(rgba(17,18,20,.08),rgba(0,0,0,.4));transition:transform 160ms var(--out)}
 .stepper button:active{transform:scale(.9)}.stepper button:disabled{opacity:.4}
 .stepper span{display:flex;flex-direction:column;align-items:center;min-width:84px;padding:0 6px;line-height:1.2}
 .stepper b{font-size:15px;font-weight:600}.stepper small{font-size:11px;white-space:nowrap}
