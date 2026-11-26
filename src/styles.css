@@ -754,3 +754,14 @@ form.protester{flex-direction:column;align-items:stretch}
 .sthc span{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
 .sthc small{color:var(--mute);font-size:13px;line-height:1.4}
 .sthc .btn{flex:none;min-height:44px;padding:0 16px}
+/* Changing a workout: the row of actions on an exercise wraps, and Add an exercise sits under the list. */
+.exacts{flex-wrap:wrap}
+.exadd{margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px}
+.exadd svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+
+/* Another activity on the Train tab, and past workouts as rows that open. */
+.actcard{display:flex;align-items:center;gap:12px;margin-top:12px;padding:14px 16px}
+.actcard span{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.actcard small{color:var(--mute);font-size:13px;line-height:1.4}
+.actcard .ghost{flex:none}
+button.pastw{width:100%;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;min-height:48px;cursor:pointer}

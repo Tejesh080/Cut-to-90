@@ -1,9 +1,11 @@
-import { S, act, go, openSheet, render, save, sheetView, view } from '../app';
-import { lastSets, nextDay, sessions } from '../logic';
-import { restLeft, sessionProgress, sessionSummary } from '../session';
+import { S, act, closeSheet, forms, go, openSheet, render, save, sheetView, toast, view } from '../app';
+import { deleteSession, finishSession, lastSets, logActivity, nextDay, sessions } from '../logic';
+import { pickedDay } from '../foodlog';
+import { EDIT_DAYS_BACK } from '../entryedit';
+import { addExercise, alternatives, customKey, exOf, planOf, removeExercise, restLeft, sessionProgress, sessionSummary, swapExercise } from '../session';
 import { tw, twAttr } from '../motion';
 import type { Session } from '../state';
-import { $, DAYN, DAYS, LOCALE, addDays, dowOf, esc, fmt, nice, num, pad, parseDate, tickSvg, today, weekStart } from '../util';
+import { $, DAYN, DAYS, LOCALE, addDays, dowOf, esc, fmt, nice, num, pad, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
 import { EX, ORDER, PROG, topOfRange, type Prescription } from '../data/workouts';
 import { haptic, isNative } from '../native';
 import { videoSrc } from '../video';
@@ -55,6 +57,7 @@ function vTrain() {
   <p class="note">Ringed days are gym days. ${doneN} of ${days.length} sessions done this week.</p>
   <div class="card nextup"><span class="upill">Up next</span><h2>${next.n}</h2><p class="note" style="margin:0">${next.t} · ${next.x.length} exercises · about an hour plus a 10 to 15 minute walk</p>
   ${list(nd)}<button class="btn wide" data-act="start" data-k="${nd}">Start ${next.n}</button></div>
+  <div class="card actcard"><span><b>Did something else?</b><small>A walk, a run, a sport or a home workout counts for your week too.</small></span><button class="ghost" data-act="actopen">Log it</button></div>
   <div class="sec"><h2>The rotation</h2><small>Miss a day and the next one waits</small></div>
   <div class="stack12">${ORDER.filter((k) => k !== nd)
     .map((k) => `<details class="card sesd"><summary><span><b>${PROG[k].n}</b><small>${PROG[k].t} · ${PROG[k].x.length} exercises</small></span></summary>${list(k)}<button class="ghost" data-act="start" data-k="${k}">Start ${PROG[k].n}</button></details>`)
@@ -67,11 +70,10 @@ const MAX_MIN = 240; // a session left open for hours has no meaningful duration
 const elapsed = (t0: number, now = Date.now()) => Math.max(1, Math.floor((now - t0) / 60000));
 
 function progressCard(s: Session) {
-  const p = PROG[s.day],
-    g = sessionProgress(s, p.x),
+  const g = sessionProgress(s, planOf(s)),
     pct = g.total ? (g.done / g.total) * 100 : 0,
     mins = elapsed(s.t0),
-    next = g.current ? EX[g.current].n : 'the incline walk';
+    next = g.current ? exOf(g.current).n : 'the incline walk';
   return `<div class="card sprog">
   <div class="sp1"><b class="num">${g.done}</b><span>of ${g.total} sets</span>${mins <= MAX_MIN ? `<span class="spt num" id="spmin">${mins} min</span>` : ''}</div>
   <div class="prog" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax="${g.total}" aria-valuenow="${g.done}"><i ${twAttr('sprog')} style="${tw('sprog', 'width', pct.toFixed(1) + '%', '0%')}"></i></div>
@@ -79,17 +81,18 @@ function progressCard(s: Session) {
 }
 
 function vSession(s: Session) {
-  const p = PROG[s.day],
-    cur = sessionProgress(s, p.x).current;
+  const plan = planOf(s),
+    cur = sessionProgress(s, plan).current;
   return `<section class="wrap">
   ${progressCard(s)}
-  ${p.x.map((x, i) => exCard(s, x, i, p.x.length, x[0] === cur)).join('')}
+  ${plan.map((x, i) => exCard(s, x, i, plan.length, x[0] === cur)).join('')}
+  <button class="ghost wide exadd" data-act="exadd">${plusSvg}Add an exercise</button>
   <div class="ex"><div class="exh"><h3>Finisher: incline walk</h3><span class="tgt">10 to 15 min</span></div><p class="note">Treadmill at 10 to 12% incline, about 5 km/h. Easy enough to talk.</p></div>
-  <div class="row" style="margin:18px 0"><button class="btn" data-act="finish">Finish workout</button><button class="ghost" data-act="discard">${discardArm ? 'Tap again to discard' : 'Discard'}</button></div></section>`;
+  <div class="row" style="margin:18px 0"><button class="btn" data-act="finish">${s.t1 ? 'Save changes' : 'Finish workout'}</button><button class="ghost${s.t1 ? ' danger' : ''}" data-act="discard">${discardArm ? `Tap again to ${s.t1 ? 'delete' : 'discard'}` : s.t1 ? 'Delete workout' : 'Discard'}</button></div></section>`;
 }
 
 function player(k: string) {
-  const e = EX[k];
+  const e = exOf(k);
   const src = videoSrc(e.v, isNative());
   if (videoOn.has(k) && src)
     return `<div class="player"><iframe src="${src}" title="${esc(e.n)} technique video" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
@@ -99,7 +102,7 @@ function player(k: string) {
 }
 
 function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count: number, isCur: boolean) {
-  const e = EX[k],
+  const e = exOf(k),
     sets = s.ex[k] ?? [],
     last = lastSets(k, s.id),
     tp = topOfRange(range),
@@ -112,13 +115,13 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
   }
   const open = openEx.has(k),
     fin = sets.length > 0 && sets.every((x) => x.ok);
-  return `<div class="ex${isCur ? ' cur' : ''}${fin ? ' fin' : ''}" id="ex-${k}"><span class="exn">${isCur ? 'Now · ' : ''}${i + 1} of ${count}</span><div class="exh"><h3>${e.n}</h3>${fin ? `<span class="tgt ok">${tickSvg}Done</span>` : `<span class="tgt">${setsReps(n, range)}</span>`}</div>
+  return `<div class="ex${isCur ? ' cur' : ''}${fin ? ' fin' : ''}" id="ex-${k}"><span class="exn">${isCur ? 'Now · ' : ''}${i + 1} of ${count}</span><div class="exh"><h3>${esc(e.n)}</h3>${fin ? `<span class="tgt ok">${tickSvg}Done</span>` : `<span class="tgt">${setsReps(n, range)}</span>`}</div>
   <small>${e.m} · rest ${rest >= 120 ? rest / 60 + ' min' : rest + ' s'}</small>
   <p class="hint">${hint}</p>
   <div class="sets"><div class="set seth"><span></span><span>${sec ? 'Added kg' : 'kg'}</span><span>${sec ? 'Seconds' : 'Reps'}</span><span></span></div>
   ${sets.map((x, i) => `<div class="set ${x.ok ? 'done' : ''}"><span>${i + 1}</span><input aria-label="Set ${i + 1} weight" type="number" inputmode="decimal" step="0.5" min="0" value="${x.kg ?? ''}" data-set="${k}|${i}|kg" placeholder="kg"><input aria-label="Set ${i + 1} reps" type="number" inputmode="numeric" min="0" value="${x.r ?? ''}" data-set="${k}|${i}|r" placeholder="${tp ?? ''}"><button class="chk" data-act="tickset" data-k="${k}|${i}" aria-pressed="${!!x.ok}" aria-label="Set ${i + 1} done">${tickSvg}</button></div>`).join('')}</div>
-  <div class="row" style="margin-top:10px"><button class="ghost" data-act="form" data-k="${k}" aria-expanded="${open}">${open ? 'Hide how-to' : 'How to do it'}</button><button class="ghost" data-act="addset" data-k="${k}">Add set</button></div>
-  ${open ? `${player(k)}<ul class="cues">${e.c.map((c) => `<li>${c}</li>`).join('')}</ul>${videoOn.has(k) ? `<button class="link" data-act="vstop" data-k="${k}">Close video</button>` : `<button class="link" data-act="vphoto" data-k="${k}">${photoOn.has(k) ? 'Stop photo demo' : 'Show start and end positions instead'}</button>`}` : ''}</div>`;
+  <div class="row exacts" style="margin-top:10px">${e.c.length ? `<button class="ghost" data-act="form" data-k="${k}" aria-expanded="${open}">${open ? 'Hide how-to' : 'How to do it'}</button>` : ''}<button class="ghost" data-act="addset" data-k="${k}">Add set</button><button class="ghost" data-act="exchg" data-k="${esc(k)}" aria-label="Swap or remove ${esc(e.n)}">Change</button></div>
+  ${open && e.c.length ? `${player(k)}<ul class="cues">${e.c.map((c) => `<li>${c}</li>`).join('')}</ul>${videoOn.has(k) ? `<button class="link" data-act="vstop" data-k="${k}">Close video</button>` : `<button class="link" data-act="vphoto" data-k="${k}">${photoOn.has(k) ? 'Stop photo demo' : 'Show start and end positions instead'}</button>`}` : ''}</div>`;
 }
 
 view('train', vTrain, undefined, () => {
@@ -200,14 +203,14 @@ sheetView('done', () => {
   const s = lastDone ? S.lifts[lastDone] : null;
   if (!s) return { title: 'Workout saved', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
   const p = PROG[s.day],
-    out = sessionSummary(s, sessions(), p.x, Date.now());
+    out = sessionSummary(s, sessions(), planOf(s), Date.now());
   const stats = [
     [String(out.sets), out.sets === 1 ? 'set' : 'sets'],
     ...(out.minutes <= MAX_MIN ? [[String(out.minutes), out.minutes === 1 ? 'minute' : 'minutes']] : []),
     [fmt(out.volume), 'kg moved'],
   ];
   const prs = out.prs.length
-    ? `<div class="card prs"><h3>${trophy}New personal best${out.prs.length > 1 ? 's' : ''}</h3><ul>${out.prs.map((r) => `<li><span>${esc(EX[r.k].n)}</span><b class="num">${kgText(r.kg)} kg × ${r.r}</b></li>`).join('')}</ul><p class="note">Judged on estimated one-rep max, so more weight or more reps both count.</p></div>`
+    ? `<div class="card prs"><h3>${trophy}New personal best${out.prs.length > 1 ? 's' : ''}</h3><ul>${out.prs.map((r) => `<li><span>${esc(exOf(r.k).n)}</span><b class="num">${kgText(r.kg)} kg × ${r.r}</b></li>`).join('')}</ul><p class="note">Judged on estimated one-rep max, so more weight or more reps both count.</p></div>`
     : `<p class="note donenote">No new bests this time. Next session, beat last time by one rep on at least one set.</p>`;
   return {
     title: `${p.n} done`,
@@ -215,6 +218,84 @@ sheetView('done', () => {
     body: `<div class="card dstats" style="--n:${stats.length}">${stats.map(([v, l]) => `<div><b class="num">${v}</b><small>${l}</small></div>`).join('')}</div>
   ${prs}<button class="btn wide" data-act="closesheet">Done</button>`,
   };
+});
+
+// ---------- another activity: a walk, a run, a sport, a home workout ----------
+const ACTIVITIES = ['Walk', 'Run', 'Cycling', 'Cricket', 'Badminton', 'Football', 'Swim', 'Yoga', 'Home workout'];
+sheetView('activity', () => {
+  const t = today();
+  return {
+    title: 'Log an activity',
+    sub: 'It counts for your week',
+    body: `<form data-form="actsave" class="form"><div class="chips full" role="group" aria-label="Activity">${ACTIVITIES.map((a) => `<button type="button" class="chip" data-act="actpick" data-k="${a}">${a}</button>`).join('')}</div>
+    <label class="full">What did you do?<input name="name" maxlength="40" required autocomplete="off" placeholder="e.g. Walk"></label>
+    <label>Minutes<input name="min" type="text" inputmode="numeric" maxlength="3" required autocomplete="off" placeholder="45"></label>
+    <label>Day<input name="date" type="date" min="${addDays(t, -EDIT_DAYS_BACK)}" max="${t}" value="${t}" required></label>
+    <button class="btn wide full">Save</button></form>`,
+  };
+});
+
+forms({
+  actsave(f) {
+    const d = new FormData(f);
+    const date = pickedDay(String(d.get('date') || ''), today());
+    if (!date) return toast('Pick a day in the last year, up to today');
+    const min = Number(String(d.get('min') || '').trim());
+    const a = logActivity(date, String(d.get('name') || ''), min);
+    if (!a) return toast('Give it a name and the minutes, from 1 to 600');
+    save();
+    closeSheet();
+    render(true);
+    haptic('success');
+    toast(`${a.name} logged, ${a.min} min`);
+  },
+});
+
+// ---------- changing this workout: swap, remove or add an exercise ----------
+/** The exercise being changed, or null when one is being added. */
+let chg: string | null = null;
+
+sheetView('exchange', () => {
+  const s = cur();
+  if (!s) return { title: 'Change exercise', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
+  const plan = planOf(s),
+    have = new Set(plan.map((x) => x[0]));
+  const alts = chg ? alternatives(chg).filter((k) => !have.has(k)) : [];
+  const rest = Object.keys(EX).filter((k) => !have.has(k) && !alts.includes(k));
+  const row = (k: string) => `<button class="ri" data-act="exto" data-k="${k}"><b>${EX[k].n}</b><small>${EX[k].m}</small></button>`;
+  const list = (title: string, ks: string[]) => (ks.length ? `<p class="note" style="margin:12px 0 0">${title}</p><div class="res">${ks.map(row).join('')}</div>` : '');
+  return {
+    title: chg ? `Change ${esc(exOf(chg).n)}` : 'Add an exercise',
+    sub: chg ? 'Only this workout changes' : 'It goes at the end of this workout',
+    body: `${list('Works the same muscles', alts)}${list(alts.length ? 'Everything else' : 'Pick one', rest)}
+    <form data-form="exown" class="form" style="margin-top:14px"><label class="full">Or use your own<input name="name" maxlength="40" autocomplete="off" placeholder="e.g. Cable fly"></label><button class="ghost wide full">Use this exercise</button></form>
+    ${chg && plan.length > 1 ? `<button class="ghost wide danger" data-act="exdrop" style="margin-top:10px">Remove from this workout</button>` : ''}`,
+  };
+});
+
+/** Swaps in or adds the chosen exercise, starting from the weight used last time if there is one. */
+function useExercise(k: string) {
+  const s = cur();
+  if (!s) return;
+  const was = chg;
+  const ok = was ? swapExercise(s, was, k) : addExercise(s, k);
+  if (!ok) return toast('That exercise is already in this workout');
+  const last = lastSets(k, s.id);
+  if (last) s.ex[k].forEach((row, i) => (row.kg = last[Math.min(i, last.length - 1)].kg ?? ''));
+  save();
+  closeSheet();
+  render(true);
+  haptic('press');
+  toast(was ? `Swapped for ${exOf(k).n}` : `Added ${exOf(k).n}`);
+  setTimeout(() => document.getElementById(`ex-${k}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120);
+}
+
+forms({
+  exown(f) {
+    const k = customKey(String(new FormData(f).get('name') || ''));
+    if (!k) return toast('Type the name of the exercise');
+    useExercise(k);
+  },
 });
 
 // ---------- actions ----------
@@ -237,6 +318,33 @@ function startSession(day: string) {
 const cur = () => (S.active ? S.lifts[S.active] : null);
 
 act({
+  actopen: () => openSheet('activity'),
+  actpick(k, el) {
+    const f = el.closest('form');
+    const name = f?.querySelector<HTMLInputElement>('input[name=name]');
+    if (name) name.value = k;
+    f?.querySelectorAll('[data-act=actpick]').forEach((c) => c.setAttribute('aria-pressed', String((c as HTMLElement).dataset.k === k)));
+    f?.querySelector<HTMLInputElement>('input[name=min]')?.focus();
+  },
+  exchg(k) {
+    chg = k;
+    openSheet('exchange');
+  },
+  exadd() {
+    chg = null;
+    openSheet('exchange');
+  },
+  exto: (k) => useExercise(k),
+  exdrop() {
+    const s = cur();
+    if (!s || !chg) return;
+    const name = exOf(chg).n;
+    if (!removeExercise(s, chg)) return;
+    save();
+    closeSheet();
+    render(true);
+    toast(`${name} removed from this workout`);
+  },
   start(k) {
     if (S.active) return go('train');
     startSession(k);
@@ -268,14 +376,14 @@ act({
     if (!s) return;
     const x = s.ex[ex][+i];
     x.ok = x.ok ? 0 : 1;
-    const rx = PROG[s.day].x.find((e) => e[0] === ex)!;
+    const rx = planOf(s).find((e) => e[0] === ex)!;
     if (x.ok) {
       haptic('tap');
       if (x.r === '' || x.r == null) {
         const t = topOfRange(rx[2]);
         if (t) x.r = t;
       }
-      startRest(rx[3], EX[ex].n);
+      startRest(rx[3], exOf(ex).n);
     }
     save();
     render(true);
@@ -292,13 +400,16 @@ act({
   finish() {
     const s = cur();
     if (!s) return;
-    s.done = 1;
-    s.t1 = Date.now();
-    S.active = null;
+    const again = !!s.t1; // a past workout that was opened to fix it
+    finishSession(s);
     rest = null;
     drawRest();
     save();
     haptic('success');
+    if (again) {
+      go('progress');
+      return toast('Workout updated');
+    }
     lastDone = s.id;
     render(true);
     openSheet('done');
@@ -311,7 +422,7 @@ act({
       return;
     }
     discardArm = false;
-    if (S.active) delete S.lifts[S.active];
+    if (S.active) deleteSession(S.active);
     S.active = null;
     rest = null;
     drawRest();
