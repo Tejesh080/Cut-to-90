@@ -50,8 +50,8 @@ async function send(body: AiBody, log: Talk[]): Promise<string> {
 /** What the app would show for an answer: the totals of every item, using the app's own rows and sums. */
 function shown(reply: AiReply): Got {
   const rows = reply.items.map((it) => aiRow(it));
-  const sum = (k: 'kcal' | 'protein' | 'carbs' | 'fat') => rows.reduce((t, r) => t + val(rowVec(r), k), 0);
-  return { kcal: sum('kcal'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat'), label: rows.length > 0 && rows.every((r) => r.it.from === 'label'), items: rows.length };
+  const sum = (k: 'kcal' | 'protein' | 'carbs' | 'fat' | 'sodium') => rows.reduce((t, r) => t + val(rowVec(r), k), 0);
+  return { kcal: sum('kcal'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat'), sodium: sum('sodium'), label: rows.length > 0 && rows.every((r) => r.it.from === 'label'), items: rows.length };
 }
 
 interface Result { c: Case; pass: boolean; hard: boolean; got: Got | null; why: string[]; s: number; log: Talk[]; web: number }

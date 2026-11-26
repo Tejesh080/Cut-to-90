@@ -1,6 +1,6 @@
 import { search, forGrams, type Food } from './foods';
 import { I, NKEYS, val, type NKey, type NVec } from './nutrients';
-import { sanitizeReply, type AiItem, type AiReply } from '../supabase/functions/ai-food/sanitize';
+import { MAX_TEXT, sanitizeReply, type AiItem, type AiReply } from '../supabase/functions/ai-food/sanitize';
 
 // AI food logging, app side. The AI names the foods and portions. Numbers read off a nutrition label are used as
 // read. For a plate it estimated, nutrients come from our own food database when a close match exists (so the
@@ -20,6 +20,18 @@ export class AiError extends Error {
   }
 }
 export type AiTransport = (input: { text?: string; image?: string }) => Promise<AiResult>;
+
+/**
+ * The words sent with a meal: the description, then what the person said was wrong. The correction is kept whole
+ * and the description shortened, so the server never refuses it as too long.
+ */
+export function fitSaid(text: string, fix: string): string {
+  const f = fix.trim().slice(0, MAX_TEXT),
+    t = text.trim();
+  if (!f) return t.slice(0, MAX_TEXT);
+  const room = MAX_TEXT - f.length - 2;
+  return room > 0 && t ? `${t.slice(0, room).trim()}. ${f}` : f;
+}
 
 // ---------- availability ----------
 /** Built with VITE_AI_DEMO=1 the Pro tiles open AI logging with sample answers, to try the screens before launch. */
@@ -43,7 +55,8 @@ export async function askAi(input: { text?: string; image?: string }): Promise<A
 async function post(fnUrl: string, headers: Record<string, string>, input: { text?: string; image?: string }, fetcher: typeof fetch): Promise<AiResult> {
   let res: Response;
   try {
-    res = await fetcher(fnUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(input) });
+    // A little over the server's slowest answer (a meal and its lookups online), so a stalled connection ends.
+    res = await fetcher(fnUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(input), signal: AbortSignal.timeout(70_000) });
   } catch {
     throw new AiError('network', "You're offline. Search or quick add works without a connection.");
   }
