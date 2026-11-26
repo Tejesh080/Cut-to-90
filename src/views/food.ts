@@ -2,7 +2,7 @@ import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetC
 import { SRC_LABEL, chipLabel, dbReady, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
 import { activePlan, copyEntries, forgetFood, logFood, logPlanMeal, logQuick, peekDay, planDayFor, removeEntry, scaledPlanDay, totals } from '../logic';
 import { lastGrams, quickList, usedBefore } from '../usage';
-import { addedSummary, dayChoice, pickedDay, whereLabel } from '../foodlog';
+import { addedSummary, dayChoice, forDayLabel, pickedDay, typedGrams, whereLabel } from '../foodlog';
 import { EDIT_DAYS_BACK } from '../entryedit';
 import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
@@ -207,10 +207,7 @@ function swapBody() {
 }
 
 /** Says which day the food is going to, whenever that is not today. */
-const forDay = () => {
-  const label = F.date && F.date !== today() ? dayLabel(F.date) : '';
-  return label ? `For ${label === 'Yesterday' ? 'yesterday' : label}` : undefined;
-};
+const forDay = () => (F.date ? forDayLabel(F.date, today()) : '') || undefined;
 // Search shows the day as chips, so the line under the title is only needed on the other screens.
 sheetView('food', () => ({ ...foodSheet(), sub: F.mode === 'search' ? undefined : forDay() }));
 function foodSheet(): { title: string; body: string } {
@@ -250,9 +247,9 @@ document.addEventListener('input', (e) => {
     clearTimeout(qTimer);
     qTimer = window.setTimeout(updateResults, 120);
   } else if (t.id === 'fg' && F.sel) {
-    const g = num(t.value);
-    if (g && g > 0) {
-      F.grams = g;
+    // An emptied box means no amount: Add then asks for one, and never logs the amount that was there before.
+    const g = (F.grams = typedGrams(t.value));
+    if (g > 0) {
       const v = forGrams(F.sel, g);
       $('#fprev')!.innerHTML = nutriBoxes(v);
       $('#fmic')!.innerHTML = nutriKv(v);

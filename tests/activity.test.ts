@@ -80,3 +80,21 @@ describe('fixing or deleting a past workout', () => {
     expect(reopenSession(a.id)).toBe(false);
   });
 });
+
+describe('days trained this week', () => {
+  it('counts a day once however many sessions it has, the same for Today and Train', async () => {
+    const { trainedDays } = await import('../src/logic');
+    // 2026-11-26 is a Thursday; the week starts on Monday 23.
+    S.lifts.a = gym('a', 'ua', '2026-11-26', 1000);
+    logActivity('2026-11-26', 'Walk', 45, 2000);
+    expect([...trainedDays('2026-11-26')]).toEqual([3]);
+    logActivity('2026-11-24', 'Run', 30, 3000);
+    expect([...trainedDays('2026-11-26')].sort()).toEqual([1, 3]);
+  });
+  it('leaves out last week and a workout still in progress', async () => {
+    const { trainedDays } = await import('../src/logic');
+    S.lifts.old = gym('old', 'ua', '2026-11-22', 1000);
+    S.lifts.open = { ...gym('open', 'la', '2026-11-25', 2000), done: 0, t1: undefined };
+    expect(trainedDays('2026-11-26').size).toBe(0);
+  });
+});

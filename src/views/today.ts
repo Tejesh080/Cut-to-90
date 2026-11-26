@@ -1,5 +1,5 @@
 import { S, act, go, openSheet, render, renderSheet, save, sheetView, tab, toast, view } from '../app';
-import { copyEntries, dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, sessions, streak, totals, avg7, wEntries } from '../logic';
+import { copyEntries, dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, sessionName, streak, totals, trainedDays, avg7, wEntries } from '../logic';
 import { dietOf, hasGap, microTargets, val, type NKey } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Entry, type Slot } from '../state';
 import { DAYN, LOCALE, addDays, clamp, clock12, dayLabel, daysBetween, esc, fmt, nice, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
@@ -14,7 +14,7 @@ import { logged } from '../feedback';
 import { haptic } from '../native';
 import { rollDigits, tw, twAttr } from '../motion';
 import { clampDay, greeting, latestWeight, nutrientRings, pendingPlan, ringOff, sparkPath, stripEnd, weekStrip } from './todaybits';
-import { stepGoal, stepWeek, stepsDone, stepsOf } from '../steps';
+import { stepGoal, stepWeek, stepsDone, stepsOf, stepsShown } from '../steps';
 import { openSteps } from './steps';
 import { openSaveMeal } from './savemeal';
 import { openWeight } from './weight';
@@ -147,7 +147,7 @@ function trendCard(mode: 'm' | 'n') {
     span = `${dayLabel(first, t)} to ${weekly ? 'today' : dayLabel(s.pts[s.pts.length - 1].d, t).toLowerCase()}`;
   return `<section class="card ntrend" aria-label="${label} over time">
   ${seg('nrange', [['7', '1 week'], ['30', '1 month'], ['90', '3 months']], String(nRange), 'Period')}
-  <div class="nth"><small>Daily average, ${label.toLowerCase()}</small><b class="num">${s.avg != null ? fmt(s.avg) : '0'}<small> ${unit}</small></b><small class="num">${aim ? `${aim.limit ? 'Limit' : 'Target'} ${fmt(aim.v)} ${unit} · ` : ''}${s.logged} of ${nRange} days logged</small></div>
+  <div class="nth"><small>Daily average, ${label.toLowerCase()}</small><b class="num">${s.avg != null ? fmt(s.avg) : '0'}<small> ${unit}</small></b><small class="num">${aim ? `${aim.limit ? 'Limit' : 'Target'} ${fmt(aim.v)} ${unit} · ` : ''}${s.logged} of ${s.total} days logged</small></div>
   <div class="ntbars${weekly ? ' wk13' : nRange === 30 ? ' d30' : ''}" style="--t:${aim ? ((aim.v / top) * 100).toFixed(1) : '0'}%${aim ? '' : ';--tl:none'}">${bars}</div>
   <small class="ntspan">${esc(span)}</small>
   ${seg('nkey', NKEYSETS[mode].map(([k, l]): [string, string] => [k, l]), key, 'Nutrient')}</section>`;
@@ -233,7 +233,7 @@ function habitTiles(d: string, t: string) {
     week = stepWeek(d, S.days, goal),
     n = week.filter((x) => x.done).length;
   // A day ticked before counts existed has no number: it shows as the goal reached.
-  const big = count != null ? fmt(count) : done ? fmt(goal) : '0';
+  const big = fmt(stepsShown(L, goal));
   const frac = count != null ? clamp(count / goal, 0, 1) : done ? 1 : 0;
   const steps = `<button class="card tile" data-act="stopen" aria-label="Steps. ${count != null ? `${fmt(count)} of ${fmt(goal)}` : done ? 'Goal reached' : 'None logged'}. Open to add or change">${tileHead(ICON.steps, 'light-dark(#E9F5EC,#16301F)', 'var(--fib)', 'Steps', chev)}
    <b class="tbig num">${big}</b>
@@ -297,9 +297,9 @@ function vToday() {
   const act0 = S.active ? S.lifts[S.active] : null;
   const gym = S.prefs.gymDays.includes(dow),
     nd = nextDay();
-  const thisWeek = sessions().filter((s) => s.done && s.date >= weekStart(t)).length;
+  const thisWeek = trainedDays(t).size;
   const train = act0
-    ? `<h3>${PROG[act0.day].n} in progress</h3><p class="note">Started ${new Date(act0.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}</p><a class="btn" href="#train">Continue workout</a>`
+    ? `<h3>${esc(sessionName(act0))} in progress</h3><p class="note">Started ${new Date(act0.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}</p><a class="btn" href="#train">Continue workout</a>`
     : gym
       ? `<h3>Gym day: ${PROG[nd].n}</h3><p class="note">${PROG[nd].t}, ${PROG[nd].x.length} exercises, about an hour plus a 10 to 15 minute incline walk.</p><button class="btn" data-act="start" data-k="${nd}">Start ${PROG[nd].n}</button>`
       : `<h3>Rest day</h3><p class="note">Walk your ${fmt(stepGoal(S.prefs))} steps. Next session is ${PROG[nd].n}.</p><button class="ghost" data-act="start" data-k="${nd}">Train anyway</button>`;

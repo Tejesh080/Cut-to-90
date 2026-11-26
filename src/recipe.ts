@@ -35,7 +35,8 @@ export function buildRecipe(id: string, name: string, items: RecipeItem[], servi
   const raw = items.reduce((a, i) => a + i.g, 0);
   const weight = cooked && cooked > 0 ? cooked : raw;
   const v: NVec = total.map((x) => (x == null ? null : sig((x / weight) * 100)));
-  const x = NKEYS.filter((_, k) => v[k] != null && items.some((i) => i.f.v[k] == null)) as NKey[];
+  // Partly known: an ingredient has no figure, or its own figure is already only "at least".
+  const x = NKEYS.filter((key, k) => v[k] != null && items.some((i) => i.f.v[k] == null || i.f.x?.includes(key))) as NKey[];
   return {
     id,
     name: name.trim(),
@@ -54,6 +55,7 @@ function snapshot(f: Food): Food {
   if (f.brand) s.brand = f.brand;
   if (f.diet) s.diet = f.diet;
   if (f.jain) s.jain = true;
+  if (f.x?.length) s.x = f.x;
   return s;
 }
 
@@ -70,11 +72,9 @@ export function mealFromEntries(id: string, name: string, entries: Pick<Entry, '
   const items: RecipeItem[] = entries.map((e, i) => {
     const g = e.g && e.g > 0 ? e.g : 100;
     const f: Food = { id: e.fid ?? `${id}-${i}`, name: e.name, src: 'u', v: e.v.map((x) => (x == null ? null : (x / g) * 100)), portions: [] };
+    // A logged food can already be marked "at least" for a nutrient (part of it had no data): keep that mark.
+    if (e.x?.length) f.x = e.x;
     return { f, g };
   });
-  const meal = buildRecipe(id, name, items, 1, null);
-  // A logged food can already be marked "at least" for a nutrient (part of it had no data): keep that mark.
-  const marks = new Set<NKey>([...(meal.x ?? []), ...entries.flatMap((e) => e.x ?? [])]);
-  if (marks.size) meal.x = NKEYS.filter((k) => marks.has(k));
-  return meal;
+  return buildRecipe(id, name, items, 1, null);
 }

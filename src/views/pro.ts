@@ -3,7 +3,7 @@ import { checkTester, setTester, testerOn } from '../tester';
 import { aiReady } from '../ai';
 import { haptic } from '../native';
 import { openAi } from './ai';
-import { slotNow } from './today';
+import { logDay, slotNow } from './today';
 
 // Cut to 90 Pro: what it adds and what it costs. Billing is not live yet, so the button says so; once Play
 // Billing exists it starts the purchase, and demo builds let you try AI logging from here.
@@ -76,5 +76,5 @@ act({
     renderSheet();
   },
   pro: () => openPro(),
-  protry: () => openAi('describe', slotNow()),
+  protry: () => openAi('describe', slotNow(), logDay()),
 });

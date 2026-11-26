@@ -29,7 +29,9 @@ export function toRecords(s: State): RecMap {
   const put = (kind: Kind, id: string, data: RecData) => out.set(recKey(kind, id), { kind, id, data });
   if (s.profile) put('profile', 'profile', { value: s.profile });
   put('profile', 'targets', { value: s.targets });
-  put('profile', 'prefs', { value: s.prefs });
+  // Reading steps from Health Connect is allowed phone by phone, so that switch is not synced.
+  const { health: _thisPhone, ...prefs } = s.prefs;
+  put('profile', 'prefs', { value: prefs });
   for (const [day, log] of Object.entries(s.days)) {
     for (const e of log.e) put('entry', e.id, { ...e, day });
     if (log.steps != null || log.st != null || log.hide) put('day', day, { steps: log.steps ?? null, st: log.st ?? null, hide: log.hide ?? null });
@@ -50,7 +52,10 @@ export function applyRecord(s: State, kind: Kind, id: string, data: RecData | nu
     case 'profile':
       if (id === 'profile') s.profile = data ? (data.value as State['profile']) : null;
       else if (data && id === 'targets') s.targets = data.value as State['targets'];
-      else if (data && id === 'prefs') s.prefs = data.value as State['prefs'];
+      else if (data && id === 'prefs') {
+        const { health: _otherPhone, ...prefs } = data.value as State['prefs'];
+        s.prefs = { ...prefs, ...(s.prefs.health ? { health: true } : {}) };
+      }
       return;
     case 'entry': {
       for (const log of Object.values(s.days)) {

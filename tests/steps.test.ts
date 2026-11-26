@@ -99,3 +99,46 @@ describe('steps read from the phone', () => {
     expect(applySteps(days, { '2026-11-26': 4050 })).toBe(0);
   });
 });
+
+describe('a day ticked before counts existed', () => {
+  it('shows the goal as its number, the same on Today and in the steps sheet', async () => {
+    const { stepsShown } = await import('../src/steps');
+    expect(stepsShown({ e: [], steps: 1 }, 8000)).toBe(8000);
+    expect(stepsShown({ e: [], st: 4200, steps: 1 }, 8000)).toBe(4200); // a real count wins
+    expect(stepsShown({ e: [] }, 8000)).toBe(0);
+    expect(stepsShown(undefined, 8000)).toBe(0);
+  });
+  it('is cleared along with any count, so the day stops showing as done', async () => {
+    const { clearSteps } = await import('../src/steps');
+    const ticked: DayLog = { e: [], steps: 1 };
+    clearSteps(ticked);
+    expect(stepsDone(ticked, STEP_GOAL)).toBe(false);
+    expect(ticked).toEqual({ e: [] });
+    const counted: DayLog = { e: [], st: 12000, hide: { b: 1 } };
+    clearSteps(counted);
+    expect(counted).toEqual({ e: [], hide: { b: 1 } });
+    expect(() => clearSteps(undefined)).not.toThrow();
+  });
+});
+
+describe('Health Connect is a choice on this phone', () => {
+  it('is not sent with the synced preferences', () => {
+    const s = defaultState();
+    s.prefs.health = true;
+    s.prefs.stepGoal = 9000;
+    const prefs = toRecords(s).get('profile/prefs')!.data.value as Record<string, unknown>;
+    expect(prefs.stepGoal).toBe(9000);
+    expect('health' in prefs).toBe(false);
+    expect(s.prefs.health).toBe(true); // the save itself is untouched
+  });
+  it('stays as it is on this phone when preferences arrive from another one', () => {
+    const on = defaultState();
+    on.prefs.health = true;
+    applyRecord(on, 'profile', 'prefs', { value: { ...defaultState().prefs, stepGoal: 7000 } });
+    expect(on.prefs.health).toBe(true);
+    expect(on.prefs.stepGoal).toBe(7000);
+    const off = defaultState();
+    applyRecord(off, 'profile', 'prefs', { value: { ...defaultState().prefs, health: true } }); // from an older app version
+    expect(off.prefs.health).toBeUndefined();
+  });
+});

@@ -3,7 +3,7 @@ import { findEntry, totals } from './logic';
 import { EDIT_DAYS_BACK } from './entryedit';
 import { I, val, type NKey, type NVec } from './nutrients';
 import { SLOT_NAME, type DayLog, type Entry, type Slot } from './state';
-import { addDays, dayLabel, fmt } from './util';
+import { addDays, dayLabel, fmt, num } from './util';
 
 // The food log: every day with food on it, for looking back and fixing what was logged.
 
@@ -57,6 +57,18 @@ export function pickedDay(value: string, todayIso: string): string | null {
   return value <= todayIso && value >= addDays(todayIso, -EDIT_DAYS_BACK) ? value : null;
 }
 
+/** The line that says which day a sheet is logging to: empty for today, else "For yesterday" or "For Mon 23 Nov". */
+export function forDayLabel(date: string, todayIso: string): string {
+  const c = dayChoice(date, todayIso);
+  return c === 'today' ? '' : c === 'yesterday' ? 'For yesterday' : `For ${dayLabel(date, todayIso)}`;
+}
+
+/** The amount typed for a food, in grams. Nothing (0) while the box is empty, zero or not a number. */
+export function typedGrams(text: string): number {
+  const g = num(text);
+  return g != null && g > 0 ? g : 0;
+}
+
 /** Where a food went, for the message after logging: "lunch", "yesterday's lunch" or "lunch on Mon 23 Nov". */
 export function whereLabel(slot: Slot, date: string, todayIso: string): string {
   const meal = SLOT_NAME[slot].toLowerCase();
@@ -90,7 +102,7 @@ export interface SeriesPt {
  * its days with food), ending on `end`. A day with no food, or whose foods have no data for the nutrient, is a
  * gap, never a zero. `avg` is the daily average over the days that have a value.
  */
-export function nutrientSeries(key: NKey, range: 7 | 30 | 90, end: string, days: Record<string, DayLog> = S.days): { pts: SeriesPt[]; avg: number | null; logged: number } {
+export function nutrientSeries(key: NKey, range: 7 | 30 | 90, end: string, days: Record<string, DayLog> = S.days): { pts: SeriesPt[]; avg: number | null; logged: number; total: number } {
   const value = (d: string): number | null => {
     const es = days[d]?.e ?? [];
     if (!es.length) return null;
@@ -119,5 +131,5 @@ export function nutrientSeries(key: NKey, range: 7 | 30 | 90, end: string, days:
           return { d: week[0].d, v: mean(week.filter((p) => p.v != null)) };
         })
       : daily;
-  return { pts, avg: mean(have), logged: have.length };
+  return { pts, avg: mean(have), logged: have.length, total: n };
 }

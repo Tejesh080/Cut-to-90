@@ -106,4 +106,40 @@ describe('a nutrient over time, for the chart on the detail pages', () => {
     const { nutrientSeries } = await import('../src/foodlog');
     expect(nutrientSeries('protein', 7, T, {}).avg).toBeNull();
   });
+
+  it('says how many days the period covers, so "logged" can never be more than it', async () => {
+    const { nutrientSeries } = await import('../src/foodlog');
+    const { addDays } = await import('../src/util');
+    const every: Record<string, ReturnType<typeof day>> = {};
+    for (let i = 0; i < 120; i++) every[addDays(T, -i)] = day(2000, 150, 20);
+    for (const range of [7, 30, 90] as const) {
+      const s = nutrientSeries('kcal', range, T, every);
+      expect(s.logged).toBe(s.total);
+    }
+    expect(nutrientSeries('kcal', 7, T, every).total).toBe(7);
+    expect(nutrientSeries('kcal', 30, T, every).total).toBe(30);
+    expect(nutrientSeries('kcal', 90, T, every).total).toBe(91); // thirteen whole weeks
+  });
+});
+
+describe('saying which day something is for', () => {
+  it('says nothing for today, and names any other day', async () => {
+    const { forDayLabel } = await import('../src/foodlog');
+    expect(forDayLabel('2026-11-26', T)).toBe('');
+    expect(forDayLabel('2026-11-25', T)).toBe('For yesterday');
+    expect(forDayLabel('2026-11-23', T)).toBe('For Mon 23 Nov');
+  });
+});
+
+describe('the amount typed for a food', () => {
+  it('is nothing when the box is empty, zero or not a number, so the old amount is never logged by mistake', async () => {
+    const { typedGrams } = await import('../src/foodlog');
+    expect(typedGrams('250')).toBe(250);
+    expect(typedGrams('12.5')).toBe(12.5);
+    expect(typedGrams('12,5')).toBe(12.5);
+    expect(typedGrams('')).toBe(0);
+    expect(typedGrams('0')).toBe(0);
+    expect(typedGrams('-40')).toBe(0);
+    expect(typedGrams('abc')).toBe(0);
+  });
 });

@@ -6,7 +6,8 @@ import { openAi } from './ai';
 import { aiReady } from '../ai';
 import { openPro } from './pro';
 import { openWeight } from './weight';
-import { dayLabel, esc, today } from '../util';
+import { esc, today } from '../util';
+import { forDayLabel } from '../foodlog';
 
 /** Opens AI logging when it is available (Pro, signed in, or a demo build); otherwise shows what Pro is. */
 function aiOr(open: () => void) {
@@ -38,7 +39,7 @@ export const QUICK: Tile[] = [
 sheetView('quick', () => ({
   title: 'Quick add',
   // On a day other than today, say so before anything is logged.
-  sub: logDay() === today() ? 'Log food, weight or a workout' : `For ${dayLabel(logDay()) === 'Yesterday' ? 'yesterday' : esc(dayLabel(logDay()))}`,
+  sub: esc(forDayLabel(logDay(), today())) || 'Log food, weight or a workout',
   body: `<div class="qgrid">${QUICK.map(
     (t) =>
       `<button class="qt" data-act="${t.act}" aria-label="${t.name}${t.pro ? ', Pro feature' : ''}"><span class="qi" style="--qb:${t.bg};--qc:${t.fg}">${t.icon}</span>${t.pro ? '<span class="pro" aria-hidden="true">PRO</span>' : ''}<span><b>${t.name}</b><small>${t.sub}</small></span></button>`,
