@@ -1,11 +1,13 @@
-import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetClosers, sheetView, toast } from '../app';
+import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetClosers, sheetView, tab, toast } from '../app';
 import { SRC_LABEL, chipLabel, dbReady, defaultGrams, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
 import { activePlan, forgetFood, logFood, logPlanMeal, logQuick, planDayFor, removeEntry, scaledPlanDay } from '../logic';
-import { addedSummary } from '../foodlog';
+import { addedSummary, dayChoice, pickedDay, whereLabel } from '../foodlog';
+import { EDIT_DAYS_BACK } from '../entryedit';
 import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
-import { $, dayLabel, esc, fmt, num, plusSvg, sig, today, uid } from '../util';
+import { $, addDays, dayLabel, esc, fmt, num, plusSvg, sig, today, uid } from '../util';
 import { logged } from '../feedback';
+import { showDay, viewDay } from './today';
 
 type Mode = 'search' | 'detail' | 'custom' | 'quick' | 'scan' | 'swap';
 const F = { mode: 'search' as Mode, slot: 'b' as Slot, date: '', q: '', sel: null as Food | null, grams: 100, msg: '', added: [] as string[] };
@@ -40,6 +42,25 @@ function setMode(m: Mode) {
   F.mode = m;
   F.msg = '';
   renderSheet();
+}
+
+/** The day the food goes to, changed without leaving the sheet: today, yesterday or any day in the last year. */
+const dayChips = () => {
+  const t = today(),
+    c = dayChoice(F.date, t);
+  return `<div class="chips fday" role="group" aria-label="Day"><button class="chip" data-act="fday" data-k="${t}" aria-pressed="${c === 'today'}">Today</button><button class="chip" data-act="fday" data-k="${addDays(t, -1)}" aria-pressed="${c === 'yesterday'}">Yesterday</button><label class="chip datechip${c === 'other' ? ' on' : ''}"><span>${c === 'other' ? esc(dayLabel(F.date, t)) : 'Another day'}</span><input type="date" name="fdate" data-act="fdateopen" aria-label="Pick another day" min="${addDays(t, -EDIT_DAYS_BACK)}" max="${t}" value="${c === 'other' ? F.date : ''}"></label></div>`;
+};
+function setDay(d: string | null) {
+  if (!d) return toast('Pick a day in the last year, up to today');
+  if (d === F.date) return;
+  F.date = d;
+  renderSheet();
+}
+/** The meal and day the food is going to, for the message after logging. */
+const where = () => whereLabel(F.slot, F.date, today());
+/** After logging to a day Today is not showing, show that day, so the food just added is in view. */
+function landOnDay() {
+  if (tab === 'today' && viewDay() !== F.date) showDay(F.date);
 }
 
 const slotChips = (act = 'fslot') =>
@@ -172,7 +193,8 @@ const forDay = () => {
   const label = F.date && F.date !== today() ? dayLabel(F.date) : '';
   return label ? `For ${label === 'Yesterday' ? 'yesterday' : label}` : undefined;
 };
-sheetView('food', () => ({ ...foodSheet(), sub: forDay() }));
+// Search shows the day as chips, so the line under the title is only needed on the other screens.
+sheetView('food', () => ({ ...foodSheet(), sub: F.mode === 'search' ? undefined : forDay() }));
 function foodSheet(): { title: string; body: string } {
   const where = SLOT_NAME[F.slot].toLowerCase();
   switch (F.mode) {
@@ -190,7 +212,7 @@ function foodSheet(): { title: string; body: string } {
     default:
       return {
         title: `Add to ${where}`,
-        body: `${addedHtml()}${slotChips()}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search 12,000+ foods" aria-label="Search foods" value="${esc(F.q)}">
+        body: `${addedHtml()}${dayChips()}${slotChips()}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search 12,000+ foods" aria-label="Search foods" value="${esc(F.q)}">
         <div class="row" style="margin-top:10px;gap:8px"><button class="ghost sm" data-act="fmode" data-k="scan">Scan barcode</button><button class="ghost sm" data-act="fmode" data-k="custom">From label</button><button class="ghost sm" data-act="fmode" data-k="quick">Quick add</button><button class="ghost sm" data-act="recipe">Home recipe</button></div>
         <div id="fres">${resultsHtml()}</div>`,
       };
@@ -198,6 +220,10 @@ function foodSheet(): { title: string; body: string } {
 }
 
 // ---------- live search and amount preview ----------
+document.addEventListener('change', (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t?.name === 'fdate' && t.value) setDay(pickedDay(t.value, today()));
+});
 let qTimer: number | undefined;
 document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
@@ -248,6 +274,15 @@ const toTop = () => {
 };
 
 act({
+  fday: (k) => setDay(pickedDay(k, today())),
+  /** Opens the date picker where a tap on the field alone does not (desktop browsers). */
+  fdateopen(_k, el) {
+    try {
+      (el as HTMLInputElement).showPicker?.();
+    } catch {
+      /* already open, or not allowed here: the field still works by itself */
+    }
+  },
   fslot(k) {
     F.slot = k as Slot;
     if (F.mode === 'search') {
@@ -289,7 +324,8 @@ act({
     if (!F.sel || !(F.grams > 0)) return toast('Enter an amount');
     const { sel, grams, date, slot } = F;
     closeSheet();
-    logged(date, () => logFood(date, slot, sel, grams), `Added to ${SLOT_NAME[slot].toLowerCase()}`);
+    landOnDay();
+    logged(date, () => logFood(date, slot, sel, grams), `Added to ${where()}`);
     save();
     render(true);
   },
@@ -297,7 +333,8 @@ act({
   faddmore() {
     if (!F.sel || !(F.grams > 0)) return toast('Enter an amount');
     const { sel, grams, date, slot } = F;
-    logged(date, () => F.added.push(logFood(date, slot, sel, grams).id), `Added to ${SLOT_NAME[slot].toLowerCase()}`);
+    landOnDay();
+    logged(date, () => F.added.push(logFood(date, slot, sel, grams).id), `Added to ${where()}`);
     save();
     render(true);
     F.q = '';
@@ -311,7 +348,8 @@ act({
     if (!f) return;
     const { date, slot } = F;
     const por = f.portions[0]?.[0] ?? '100 g';
-    logged(date, () => F.added.push(logFood(date, slot, f, defaultGrams(f)).id), `Added ${por} to ${SLOT_NAME[slot].toLowerCase()}`);
+    landOnDay();
+    logged(date, () => F.added.push(logFood(date, slot, f, defaultGrams(f)).id), `Added ${por} to ${where()}`);
     save();
     render(true);
     renderSheet();
@@ -376,7 +414,8 @@ forms({
     if (kcal == null || kcal < 0) return toast('Enter the calories');
     const { date, slot } = F;
     closeSheet();
-    logged(date, () => logQuick(date, slot, String(d.get('name') || '').trim(), kcal, num(d.get('protein')) ?? 0, num(d.get('carbs')) ?? 0, num(d.get('fat')) ?? 0), 'Added');
+    landOnDay();
+    logged(date, () => logQuick(date, slot, String(d.get('name') || '').trim(), kcal, num(d.get('protein')) ?? 0, num(d.get('carbs')) ?? 0, num(d.get('fat')) ?? 0), `Added to ${where()}`);
     save();
     render(true);
   },
