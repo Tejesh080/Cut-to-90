@@ -665,6 +665,25 @@ video.scan{width:100%;border-radius:18px;background:#000;aspect-ratio:4/3;object
 .aik{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
 .aik b{font-size:18px;font-weight:600}.aik small{font-size:11px;white-space:nowrap}
 .aierr{padding-top:4px}
+/* the check screen: every item can be renamed, given exact grams and exact numbers */
+.ainame{flex:1;min-width:0;min-height:40px;padding:6px 10px;margin:-2px 0 0 -10px;border-color:transparent;background:transparent;box-shadow:none;font-size:16px;font-weight:600;line-height:1.3;resize:none;field-sizing:content;overflow:hidden}
+.ainame:focus{border-color:var(--line);background:var(--card)}
+.airow.off .ainame{text-decoration:line-through}
+.aisrc{margin:2px 0 0;font-size:12px;color:var(--mute);line-height:1.5}
+.aisrc .link{font-size:inherit;min-height:32px;padding:0 2px;text-align:left}
+.tag.lbl{background:color-mix(in srgb,var(--okc) 14%,transparent);color:var(--okc)}
+.tag.own{background:color-mix(in srgb,var(--pro) 14%,transparent);color:var(--pro)}
+.aichips{margin-top:8px}
+.aiq .estep{flex:1;max-width:220px;gap:6px}
+.aiq .estep input{min-height:44px;font-size:18px;padding:6px 8px}
+.aiq .estep button{width:44px;height:44px}
+.aik small{white-space:normal;text-align:right;max-width:9em}
+.aimore{margin-top:10px}
+.aimore summary{min-height:40px}
+.aimore .evals{padding-top:8px}
+.aifix{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}
+.aifix .ghost{align-self:flex-start}
+.aitime{margin-top:6px;font-size:11px}
 
 /* ---------- Pro ---------- */
 .prodemo{padding:14px 16px;margin-top:2px}

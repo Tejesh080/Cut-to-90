@@ -17,6 +17,13 @@ export interface AiItem {
   protein: number;
   carbs: number;
   fat: number;
+  /** Grams, and milligrams for sodium, for the portion. Null when the model gave none. */
+  satfat?: number | null;
+  sugar?: number | null;
+  fibre?: number | null;
+  sodium?: number | null;
+  /** "label" when the numbers were read off a nutrition label or pack, so they are used exactly as read. */
+  from?: 'label' | 'estimate';
   confidence: Confidence;
 }
 export interface AiReply {
@@ -28,11 +35,12 @@ export const SYSTEM_PROMPT = `You estimate meals for a nutrition logger used mos
 Identify each separate food or drink in the user's description or photo and estimate the portion eaten.
 Assume typical Indian home cooking with ordinary oil and ghee unless told otherwise.
 Reply with JSON only, no other text, in exactly this shape:
-{"items":[{"name":"Roti","search":"roti","portion":"2 rotis","grams":80,"kcal":240,"protein":7,"carbs":40,"fat":6,"confidence":"high"}],"note":""}
+{"items":[{"name":"Roti","search":"roti","portion":"2 rotis","grams":80,"kcal":240,"protein":7,"carbs":40,"fat":6,"satfat":1,"sugar":1,"fibre":4,"sodium":300,"from":"estimate","confidence":"high"}],"note":""}
 Rules:
 - name: short English name an Indian user would recognise (Dal tadka, Jeera rice, Paneer butter masala).
 - search: one to three plain words to find the food in a database (dal tadka, rice, paneer butter masala).
-- grams: edible weight of the whole portion in grams. kcal, protein, carbs and fat are for that portion.
+- grams: edible weight of the whole portion in grams. kcal, protein, carbs, fat, satfat, sugar and fibre (grams) and sodium (milligrams) are all for that portion.
+- If a nutrition label or pack is visible, copy its numbers exactly instead of estimating. Use kcal (Cal), never kJ. Take the per-serving or per-pack column that matches what was eaten, the whole pack unless the user says otherwise, set grams to that weight and from to "label". Otherwise from is "estimate".
 - confidence: high when the food and amount are clear, medium when the amount is a guess, low when the food itself is unclear.
 - Split thalis and combos into their parts. At most ${MAX_ITEMS} items.
 - note: one short sentence only when something needs checking (hidden oil, unclear portion), otherwise "".
@@ -96,6 +104,11 @@ export function sanitizeReply(raw: unknown): AiReply | null {
       protein: num(o.protein, 0, 300) ?? 0,
       carbs: num(o.carbs, 0, 800) ?? 0,
       fat: num(o.fat, 0, 400) ?? 0,
+      satfat: num(o.satfat, 0, 200),
+      sugar: num(o.sugar, 0, 300),
+      fibre: num(o.fibre, 0, 100),
+      sodium: num(o.sodium, 0, 20000),
+      from: o.from === 'label' ? 'label' : 'estimate',
       confidence: conf,
     });
   }
