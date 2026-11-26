@@ -401,6 +401,29 @@ await step('another day and the food log', async () => {
   await shot('light-nutrition');
   await back();
 });
+await step('log sheet day chips, date picker and calorie card', async () => {
+  await go('today');
+  await page.click('[data-act=quickadd]');
+  await sleep(700);
+  await page.click('[data-act=qsearch]');
+  await sleep(1200);
+  await hideKeyboard();
+  await shot('light-log-sheet-days');
+  // "Another day" is a label over an invisible date box: a real tap on it must open Android's own date picker.
+  await tap('.datechip');
+  await sleep(1500);
+  note(`window in front after tapping Another day: ${(await sh('dumpsys window | grep -m1 mCurrentFocus')).trim()}`);
+  await shot('light-log-date-picker', true);
+  await back();
+  await sleep(600);
+  if (await page.locator('#sheet .datechip').count()) await page.click('#sheet [aria-label=Close]');
+  await sleep(700);
+  await page.click('button.hero');
+  await sleep(900);
+  note(`calorie card opened: ${await page.locator('#sheet-t').innerText()}`);
+  await shot('light-calorie-card-food-log');
+  await back();
+});
 await step('progress weight keyboard', async () => {
   await go('progress');
   await tap('form[data-form=weigh] input[name=kg]');
