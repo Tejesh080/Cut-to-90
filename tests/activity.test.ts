@@ -98,3 +98,24 @@ describe('days trained this week', () => {
     expect(trainedDays('2026-11-26').size).toBe(0);
   });
 });
+
+describe('fixing a logged activity', () => {
+  it('changes its name, minutes and day', async () => {
+    const { updateActivity } = await import('../src/logic');
+    const a = logActivity('2026-11-25', 'Walk', 45, 1000)!;
+    expect(updateActivity(a.id, 'Brisk walk', 50, '2026-11-26')).toBe(true);
+    expect(S.lifts[a.id]).toMatchObject({ name: 'Brisk walk', min: 50, date: '2026-11-26', day: 'other', done: 1 });
+  });
+  it('changes nothing for an empty name, silly minutes, a gym workout or something that is gone', async () => {
+    const { updateActivity } = await import('../src/logic');
+    const a = logActivity('2026-11-25', 'Walk', 45, 1000)!;
+    expect(updateActivity(a.id, '  ', 50, '2026-11-25')).toBe(false);
+    expect(updateActivity(a.id, 'Walk', 0, '2026-11-25')).toBe(false);
+    expect(updateActivity(a.id, 'Walk', 601, '2026-11-25')).toBe(false);
+    expect(S.lifts[a.id]).toMatchObject({ name: 'Walk', min: 45, date: '2026-11-25' });
+    S.lifts.g = gym('g', 'ua', '2026-11-24', 5);
+    expect(updateActivity('g', 'Walk', 30, '2026-11-24')).toBe(false);
+    expect(S.lifts.g.name).toBeUndefined();
+    expect(updateActivity('nope', 'Walk', 30, '2026-11-24')).toBe(false);
+  });
+});

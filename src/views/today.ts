@@ -15,6 +15,7 @@ import { haptic } from '../native';
 import { rollDigits, tw, twAttr } from '../motion';
 import { clampDay, greeting, latestWeight, nutrientRings, pendingPlan, ringOff, sparkPath, stripEnd, weekStrip } from './todaybits';
 import { stepGoal, stepWeek, stepsDone, stepsOf, stepsShown } from '../steps';
+import { openMealMove } from './mealmove';
 import { openSteps } from './steps';
 import { openSaveMeal } from './savemeal';
 import { openWeight } from './weight';
@@ -251,6 +252,8 @@ function mealRow(d: string, slot: Slot, i: number) {
   const y = peekDay(addDays(d, -1))?.e.filter((e) => e.slot === slot) ?? [];
   const copy = !es.length && y.length ? `<button class="link" data-act="sameyday" data-k="${slot}">Same as ${d === today() ? 'yesterday' : 'the day before'} (${fmt(val(totals(y), 'kcal'))} kcal)</button>` : '';
   const status = (txt: string, on = false) => `<span class="ms">${name}<i aria-hidden="true"></i><b class="${on ? 'on' : ''}">${txt}</b></span>`;
+  // The words open the log sheet too, not only the small plus beside them.
+  const logText = `<button class="mt2 mtb" data-act="logslot" data-k="${slot}">${status('Nothing yet')}<span class="nm">Log ${name.toLowerCase()}</span></button>`;
   if (es.length) {
     const tot = totals(es);
     const first = es[0];
@@ -259,17 +262,17 @@ function mealRow(d: string, slot: Slot, i: number) {
     const text = es.length === 1 ? `<button class="mt2" data-act="entry" data-k="${first.id}" style="border:0;background:none;padding:0;text-align:left" aria-label="Edit ${esc(first.name)}">${textInner}</button>` : `<div class="mt2">${textInner}</div>`;
     const ents = es.length > 1 ? `<div class="ents">${es.map(entryBtn).join('')}</div>` : '';
     return `<li><div class="mr">${plate(slot, true)}${text}<span class="tick on" role="img" aria-label="${name} logged">${tick()}</span></div>${ents}
-    <div class="macts">${es.length === 1 ? `<button class="ghost sm" data-act="entry" data-k="${first.id}">Edit</button>` : ''}<button class="ghost sm" data-act="logslot" data-k="${slot}">${plus}Add food</button>${es.length > 1 ? `<button class="ghost sm" data-act="mealsave" data-k="${slot}">Save as meal</button>` : ''}</div></li>`;
+    <div class="macts">${es.length === 1 ? `<button class="ghost sm" data-act="entry" data-k="${first.id}">Edit</button>` : ''}<button class="ghost sm" data-act="logslot" data-k="${slot}">${plus}Add food</button>${es.length > 1 ? `<button class="ghost sm" data-act="mealmove" data-k="${slot}" aria-label="Change the time, day or meal of this ${name.toLowerCase()}">Time and day</button><button class="ghost sm" data-act="mealsave" data-k="${slot}">Save as meal</button>` : ''}</div></li>`;
   }
   if (S.prefs.plan && !L?.hide?.[slot]) {
     const m = planMeal(d, i);
     // Logging your own food leads. The plan meal is a suggestion that takes one tap to accept.
-    return `<li><div class="mr">${plate(slot, false)}<div class="mt2">${status('Nothing yet')}<span class="nm">Log ${name.toLowerCase()}</span></div>
+    return `<li><div class="mr">${plate(slot, false)}${logText}
     <button class="tick" data-act="logslot" data-k="${slot}" aria-label="Log ${name.toLowerCase()}">${plus}</button></div>
     <div class="sug"><span class="sugt"><small>From your plan</small><b>${esc(m.name)}</b><small class="num">${fmt(val(m.v, 'kcal'))} kcal · ${Math.round(val(m.v, 'protein'))} g protein</small></span>
     <span class="suga"><button class="ghost sm" data-act="plate" data-k="${slot}" aria-label="Log the plan ${name.toLowerCase()}, ${esc(m.name)}">Log it</button><button class="ghost sm" data-act="plswap" data-k="${slot}">Swap</button><button class="ghost sm" data-act="plhide" data-k="${slot}" aria-label="Hide the plan ${name.toLowerCase()} for this day">Hide</button></span></div>${copy ? `<div class="macts">${copy}</div>` : ''}</li>`;
   }
-  return `<li><div class="mr">${plate(slot, false)}<div class="mt2">${status('Nothing yet')}<span class="nm">Log ${name.toLowerCase()}</span></div>
+  return `<li><div class="mr">${plate(slot, false)}${logText}
   <button class="tick" data-act="logslot" data-k="${slot}" aria-label="Log ${name.toLowerCase()}">${plus}</button></div>${copy ? `<div class="macts">${copy}</div>` : ''}</li>`;
 }
 const entryBtn = (e: Entry) =>
@@ -412,6 +415,7 @@ act({
   logslot: (k) => openLog((k as Slot) || slotNow(), viewDay()),
   entry: (k) => openEntry(k),
   mealsave: (k) => openSaveMeal(viewDay(), k as Slot),
+  mealmove: (k) => openMealMove(viewDay(), k as Slot),
   sameyday(k) {
     const d = viewDay(),
       n = copyEntries(addDays(d, -1), d, k as Slot);

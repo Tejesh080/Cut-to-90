@@ -193,3 +193,52 @@ describe('old saves', () => {
     expect(val(S.days['2026-11-20'].e[0].v, 'kcal')).toBe(300);
   });
 });
+
+describe('moving a whole meal in one go', () => {
+  const T = '2026-11-26';
+  const Y = '2026-11-25';
+  const lunch = () => {
+    S.days[Y] = {
+      e: [
+        food({ id: 'a', slot: 'l', name: 'Roti', t: stampOf(Y, '13:00') }),
+        food({ id: 'b', slot: 'l', name: 'Dal tadka', t: stampOf(Y, '13:01') }),
+        food({ id: 'c', slot: 'l', name: 'Raita', t: stampOf(Y, '13:02') }),
+        food({ id: 'x', slot: 'd', name: 'Khichdi', t: stampOf(Y, '20:00') }),
+      ],
+    };
+  };
+  const names = (date: string, slot: string) => (S.days[date]?.e ?? []).filter((e) => e.slot === slot).map((e) => e.name);
+
+  it('gives every food of the meal the new time and keeps their order', async () => {
+    const { moveMeal } = await import('../src/entryedit');
+    lunch();
+    expect(moveMeal({ date: Y, slot: 'l' }, { date: Y, slot: 'l', time: '14:15' }, T)).toBe(3);
+    const l = S.days[Y].e.filter((e) => e.slot === 'l');
+    expect(l.map((e) => clockOf(e.t))).toEqual(['14:15', '14:15', '14:15']);
+    expect(l.map((e) => e.name)).toEqual(['Roti', 'Dal tadka', 'Raita']);
+    expect(names(Y, 'd')).toEqual(['Khichdi']); // other meals are left alone
+  });
+  it('moves the meal to another meal and day, each food keeping its own clock time when none is given', async () => {
+    const { moveMeal } = await import('../src/entryedit');
+    lunch();
+    expect(moveMeal({ date: Y, slot: 'l' }, { date: T, slot: 'd' }, T)).toBe(3);
+    expect(names(Y, 'l')).toEqual([]);
+    expect(names(T, 'd')).toEqual(['Roti', 'Dal tadka', 'Raita']);
+    expect(S.days[T].e.map((e) => clockOf(e.t))).toEqual(['13:00', '13:01', '13:02']);
+    expect(new Date(S.days[T].e[0].t).getDate()).toBe(26);
+  });
+  it('joins the foods already in the meal it goes to', async () => {
+    const { moveMeal } = await import('../src/entryedit');
+    lunch();
+    expect(moveMeal({ date: Y, slot: 'l' }, { date: Y, slot: 'd' }, T)).toBe(3);
+    expect(names(Y, 'd')).toEqual(['Roti', 'Dal tadka', 'Raita', 'Khichdi']);
+  });
+  it('moves nothing and says why for a future day, a day too far back or an empty meal', async () => {
+    const { moveMeal } = await import('../src/entryedit');
+    lunch();
+    expect(moveMeal({ date: Y, slot: 'l' }, { date: '2026-11-27', slot: 'l' }, T)).toBe("You can't log food for a future day");
+    expect(moveMeal({ date: Y, slot: 'l' }, { date: '2024-01-01', slot: 'l' }, T)).toBe('Pick a day in the last year');
+    expect(moveMeal({ date: Y, slot: 's' }, { date: T, slot: 's' }, T)).toBe('There is nothing in that meal to move');
+    expect(names(Y, 'l')).toEqual(['Roti', 'Dal tadka', 'Raita']);
+  });
+});

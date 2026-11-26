@@ -1,7 +1,7 @@
 import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetClosers, sheetView, tab, toast } from '../app';
 import { SRC_LABEL, chipLabel, dbReady, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
 import { activePlan, copyEntries, forgetFood, logFood, logPlanMeal, logQuick, peekDay, planDayFor, removeEntry, scaledPlanDay, totals } from '../logic';
-import { lastGrams, quickList, usedBefore } from '../usage';
+import { lastGrams, frozenQuickList, usedBefore } from '../usage';
 import { addedSummary, dayChoice, forDayLabel, pickedDay, typedGrams, whereLabel } from '../foodlog';
 import { EDIT_DAYS_BACK } from '../entryedit';
 import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '../nutrients';
@@ -13,11 +13,14 @@ import { showDay, viewDay } from './today';
 type Mode = 'search' | 'detail' | 'custom' | 'quick' | 'scan' | 'swap';
 const F = { mode: 'search' as Mode, slot: 'b' as Slot, date: '', q: '', sel: null as Food | null, grams: 100, msg: '', added: [] as string[] };
 let results: Food[] = [];
+/** "Most used" and recents in the order they had when the sheet opened, so rows stay put while adding. */
+const quick = frozenQuickList();
 let forgetArm = false;
 let dbError = false;
 
 export function openLog(slot: Slot, date = today()) {
   Object.assign(F, { mode: 'search', slot, date, q: '', sel: null, msg: '', added: [] });
+  quick.reset();
   openSheet('food');
   focusSoon('#fq');
   if (!dbReady())
@@ -99,7 +102,7 @@ function copyHtml() {
 
 function resultsHtml() {
   if (!F.q.trim()) {
-    const q = quickList(S.recent, S.myFoods, S.used);
+    const q = quick.get(S.recent, S.myFoods, S.used);
     results = [...q.most, ...q.rest];
     const copy = copyHtml();
     if (!results.length) return `${copy}<p class="empty">Type any food: roti, dal, paneer, egg, banana. The foods you log most will show up here.</p>`;
@@ -380,8 +383,12 @@ act({
     landOnDay();
     logged(date, () => F.added.push(logFood(date, slot, f, g).id), `Added ${por} to ${where()}`);
     save();
+    // After a search, the next food is another search: empty the box and put the cursor back in it.
+    const searched = !!F.q.trim();
+    if (searched) F.q = '';
     render(true);
     renderSheet();
+    if (searched) focusSoon('#fq');
   },
   fundo() {
     const id = F.added.pop();

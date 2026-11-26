@@ -1,4 +1,5 @@
 import { act, closeSheet, go, openSheet, sheetView } from '../app';
+import { $ } from '../util';
 import { haptic } from '../native';
 import { openLog, openScan } from './food';
 import { logDay, slotNow } from './today';
@@ -15,7 +16,7 @@ function aiOr(open: () => void) {
   openPro();
 }
 
-// The + button: one sheet with the six ways to log something.
+// The + button: one sheet with every way to log something.
 
 interface Tile {
   act: string;
@@ -34,6 +35,7 @@ export const QUICK: Tile[] = [
   { act: 'qdescribe', name: 'Describe meal', sub: 'Type what you ate', icon: I('<path d="M12 3.5 13.6 8 18 9.5l-4.4 1.6L12 15.5l-1.6-4.4L6 9.5 10.4 8Z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"/>'), bg: 'light-dark(#FDF1E7,#3A2414)', fg: 'light-dark(#B8560A,#F08A3C)', pro: true },
   { act: 'qweight', name: 'Log weight', sub: 'Morning weigh-in', icon: I('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 10a3 3 0 0 1 6 0M12 10l1.5-1.5"/>'), bg: 'light-dark(#E7F5F1,#12302A)', fg: 'var(--okc)' },
   { act: 'qtrain', name: 'Start workout', sub: "Today's training plan", icon: I('<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>'), bg: 'var(--panel)', fg: 'var(--ink)' },
+  { act: 'qactivity', name: 'Log an activity', sub: 'A walk, a run, a sport or a home workout', icon: I('<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>'), bg: 'light-dark(#E9F5EC,#16301F)', fg: 'var(--fib)' },
 ];
 
 sheetView('quick', () => ({
@@ -59,5 +61,11 @@ act({
   qtrain() {
     closeSheet();
     go('train');
+  },
+  qactivity() {
+    openSheet('activity'); // the sheet lives with the Train screen and opens on today
+    // From another day on Today it is for that day, like everything else in this menu.
+    const day = $<HTMLInputElement>('#sheet form[data-form=actsave] input[name=date]');
+    if (day && logDay() !== today()) day.value = logDay();
   },
 });

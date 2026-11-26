@@ -1,10 +1,13 @@
 import { S, act, closeSheet, forms, go, openSheet, render, renderSheet, save, sheetView, toast, view } from '../app';
-import { avg7, dayTotals, deleteSession, reopenSession, sessionName, sessions, stalled, wEntries, weeklyRate } from '../logic';
+import { avg7, dayTotals, deleteSession, reopenSession, sessionName, sessions, stalled, updateActivity, wEntries, weeklyRate } from '../logic';
+import { EDIT_DAYS_BACK } from '../entryedit';
+import { pickedDay } from '../foodlog';
+import type { Session } from '../state';
 import { exOf, planOf } from '../session';
 import { trendSeries, trendSummary, type Metric, type TrendPt } from '../trend';
 import { haptic } from '../native';
 import { val } from '../nutrients';
-import { $, DAYS, MON, esc, fmt, nice, num, parseDate, signedKg, sum, today } from '../util';
+import { $, DAYS, MON, addDays, esc, fmt, nice, num, parseDate, signedKg, sum, today } from '../util';
 import { EX, MAIN_LIFTS, PROG, e1rm } from '../data/workouts';
 import { checkIn, checkinCard } from './checkin';
 
@@ -175,12 +178,12 @@ function vProgress() {
   ${trendCard()}
   ${weightCard(!ck)}
   <div class="card" style="margin-top:12px"><h3>Strength</h3>${lifts || '<p class="empty">Finish a workout to start tracking your main lifts.</p>'}</div>
-  <div class="card" style="margin-top:12px"><h3>Recent workouts</h3>${done.length ? `<ul class="list">${done.slice(0, 10).map((s) => {
+  <div class="card" style="margin-top:12px"><h3>Recent workouts</h3>${done.length ? `<ul class="list">${done.slice(0, pastShown).map((s) => {
     const sets = Object.values(s.ex).flat().filter((x) => x.ok),
       vol = sum(sets, (x) => (+x.kg || 0) * (+x.r || 0));
     const right = PROG[s.day] ? `${sets.length} set${sets.length === 1 ? '' : 's'}<br><small>${fmt(vol)} kg moved</small>` : `${s.min ?? 0} min<br><small>Activity</small>`;
     return `<li><button class="row sb pastw" data-act="pastw" data-k="${esc(s.id)}" aria-label="Open ${esc(sessionName(s))}, ${nice(s.date, true)}"><span><b>${esc(sessionName(s))}</b><br><small>${nice(s.date, true)}</small></span><span style="text-align:right">${right}</span></button></li>`;
-  }).join('')}</ul>` : '<p class="empty">No finished workouts yet.</p>'}</div></section>`;
+  }).join('')}</ul>${done.length > pastShown ? `<button class="ghost wide" data-act="pastmore" style="margin-top:10px">Show older (${done.length - pastShown} more)</button>` : ''}` : '<p class="empty">No finished workouts yet.</p>'}</div></section>`;
 }
 
 // ---------- chart events ----------
@@ -265,6 +268,18 @@ forms({
 // ---------- a past workout: what was done, open it again to fix, or delete it ----------
 let past: string | null = null;
 let pastArm = false;
+/** How many past workouts the list shows; "Show older" adds to it. */
+const PAST_STEP = 10;
+let pastShown = PAST_STEP;
+/** A logged activity can be fixed in place: what it was, for how long and on which day. */
+function activityForm(s: Session) {
+  const t = today();
+  return `<form data-form="actedit" class="form"><label class="full">What did you do?<input name="name" maxlength="40" required autocomplete="off" value="${esc(s.name ?? '')}"></label>
+  <label>Minutes<input name="min" type="text" inputmode="numeric" maxlength="3" required autocomplete="off" value="${s.min ?? ''}"></label>
+  <label>Day<input name="date" type="date" min="${addDays(t, -EDIT_DAYS_BACK)}" max="${t}" value="${esc(s.date)}" required></label>
+  <button class="btn wide full">Save changes</button></form>`;
+}
+
 sheetView('pastw', () => {
   const s = past ? S.lifts[past] : null;
   if (!s) return { title: 'Workout', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
@@ -280,13 +295,32 @@ sheetView('pastw', () => {
   return {
     title: esc(sessionName(s)),
     sub: `${nice(s.date, true)}${gym ? '' : ` · ${s.min ?? 0} min`}`,
-    body: `${gym ? `<div class="card"><ul class="list">${rows || '<li class="empty">No sets were ticked.</li>'}</ul></div>` : ''}
+    body: `${gym ? `<div class="card"><ul class="list">${rows || '<li class="empty">No sets were ticked.</li>'}</ul></div>` : activityForm(s)}
     <div class="row" style="margin-top:14px">${gym ? `<button class="btn" data-act="pastfix">Open to fix</button>` : ''}<button class="ghost danger" data-act="pastdel">${pastArm ? 'Tap again to delete' : 'Delete'}</button></div>
     ${gym && S.active && S.active !== s.id ? '<p class="note" style="margin-top:10px">Finish the workout in progress before opening this one.</p>' : ''}`,
   };
 });
 
+forms({
+  actedit(f) {
+    if (!past) return closeSheet();
+    const d = new FormData(f);
+    const date = pickedDay(String(d.get('date') || ''), today());
+    if (!date) return toast('Pick a day in the last year, up to today');
+    if (!updateActivity(past, String(d.get('name') || ''), Number(String(d.get('min') || '').trim()), date)) return toast('Give it a name and the minutes, from 1 to 600');
+    save();
+    closeSheet();
+    render(true);
+    haptic('press');
+    toast('Activity updated');
+  },
+});
+
 act({
+  pastmore() {
+    pastShown += PAST_STEP * 2;
+    render(true);
+  },
   pastw(k) {
     past = k;
     pastArm = false;

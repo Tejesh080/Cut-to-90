@@ -1,4 +1,4 @@
-import { dayLog, findEntry, scaledPlanDay } from './logic';
+import { dayLog, findEntry, peekDay, scaledPlanDay } from './logic';
 import { I, val, type NKey, type NVec } from './nutrients';
 import type { Entry, Slot } from './state';
 import { PLAN_FOODS, mealGaps, mealNutrients, roundItemGrams } from './data/plan';
@@ -138,4 +138,31 @@ export function applyDraft(d: Draft, todayIso: string): string | null {
   }
   dayLog(d.date).e.sort((a, b) => a.t - b.t);
   return null;
+}
+
+/**
+ * Moves every food of one meal on one day to another meal, another day or another time in one go. Each food
+ * goes through a draft, so the same rules apply as when one food is changed. With a time, every food takes it
+ * and they keep their order; without one, each keeps its own clock time. Returns how many foods moved, or a
+ * message when nothing could be moved.
+ */
+export function moveMeal(from: { date: string; slot: Slot }, to: { date: string; slot: Slot; time?: string }, todayIso: string): number | string {
+  const es = (peekDay(from.date)?.e ?? []).filter((e) => e.slot === from.slot).sort((a, b) => a.t - b.t);
+  if (!es.length) return 'There is nothing in that meal to move';
+  for (const e of es) {
+    const d = draftOf(from.date, e);
+    d.date = to.date;
+    d.slot = to.slot;
+    if (to.time) d.time = to.time;
+    // The day is the only thing that can be refused, and it is the same for every food: the first one decides.
+    const err = applyDraft(d, todayIso);
+    if (err) return err;
+  }
+  // Foods given the same time would lose their order when sorted, so each sits a millisecond after the last.
+  const base = to.time ? stampOf(to.date, to.time) : NaN;
+  if (!Number.isNaN(base)) {
+    es.forEach((e, i) => (e.t = base + i));
+    dayLog(to.date).e.sort((a, b) => a.t - b.t);
+  }
+  return es.length;
 }
