@@ -23,8 +23,9 @@ export interface Entry {
 /** st: steps counted or typed for the day. steps: the old yes or no tick from before counts existed. */
 export interface DayLog { e: Entry[]; st?: number; steps?: 0 | 1; hide?: Partial<Record<Slot, 1>> }
 export interface SetRow { kg: number | ''; r: number | ''; ok: 0 | 1 }
-/** plan: this workout's own exercises as [exercise, sets, reps, rest seconds], once it was changed from the programme. */
-export interface Session { id: string; day: string; date: string; ex: Record<string, SetRow[]>; plan?: [string, number, string, number][]; t0: number; t1?: number; done: 0 | 1 }
+/** plan: this workout's own exercises as [exercise, sets, reps, rest seconds], once it was changed from the programme.
+ * name, min: another activity (day "other"): what it was and for how many minutes. */
+export interface Session { id: string; day: string; date: string; ex: Record<string, SetRow[]>; plan?: [string, number, string, number][]; name?: string; min?: number; t0: number; t1?: number; done: 0 | 1 }
 
 export interface State {
   v: 2;

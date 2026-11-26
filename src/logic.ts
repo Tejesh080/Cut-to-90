@@ -4,7 +4,8 @@ import { add, dietOf, nutrientGaps, zero, type NKey, type NVec } from './nutrien
 import type { DayLog, Entry, Session, Slot, State } from './state';
 import { addDays, iso, parseDate, sum, uid } from './util';
 import { PLAN_FOODS, planFactorFor, planFor, scalePlanDay, scalePlanMeal, type PlanMeal } from './data/plan';
-import { ORDER } from './data/workouts';
+import { ORDER, PROG } from './data/workouts';
+import { cleanName } from './session';
 import { noteUse } from './usage';
 
 // ---------- food log ----------
@@ -178,7 +179,47 @@ export function lastSets(k: string, exclude?: string) {
   }
   return null;
 }
+/** The next gym session in the rotation. Other activities (a walk, a sport) do not move it on. */
 export function nextDay() {
-  const done = sessions().find((s) => s.done);
+  const done = sessions().find((s) => s.done && ORDER.includes(s.day));
   return done ? ORDER[(ORDER.indexOf(done.day) + 1) % ORDER.length] : ORDER[0];
+}
+
+/** What a session is called: the programme's name for a gym session, or what the person typed for an activity. */
+export const sessionName = (s: Session): string => PROG[s.day]?.n ?? s.name ?? 'Activity';
+
+/**
+ * Logs something other than a gym session (a walk, a run, a sport, a home workout) as a finished session, so it
+ * counts for the week. Returns null when the name is empty or the minutes are not between 1 and 600.
+ */
+export function logActivity(date: string, name: string, min: number, now = Date.now()): Session | null {
+  const n = cleanName(name);
+  if (!n || !Number.isInteger(min) || min < 1 || min > 600) return null;
+  const s: Session = { id: `${date}-act-${uid()}`, day: 'other', name: n, min, date, ex: {}, t0: now, t1: now, done: 1 };
+  S.lifts[s.id] = s;
+  return s;
+}
+
+/** Removes a workout or activity for good. */
+export function deleteSession(id: string): boolean {
+  if (!S.lifts[id]) return false;
+  delete S.lifts[id];
+  if (S.active === id) S.active = null;
+  return true;
+}
+
+/** Opens a finished gym workout again to fix its sets. Not while another workout is in progress. */
+export function reopenSession(id: string): boolean {
+  const s = S.lifts[id];
+  if (!s || !PROG[s.day] || (S.active && S.active !== id)) return false;
+  s.done = 0;
+  S.active = id;
+  return true;
+}
+
+/** Marks a workout finished. A workout that was opened again keeps the time it really ended. */
+export function finishSession(s: Session, now = Date.now()) {
+  s.done = 1;
+  s.t1 ??= now;
+  if (S.active === s.id) S.active = null;
 }

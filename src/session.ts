@@ -84,15 +84,23 @@ export function exOf(k: string): Exercise {
   return EX[k] ?? { n: k.startsWith('u:') ? k.slice(2) : k, m: 'Your exercise', v: '', c: [] };
 }
 
-/** The key for an exercise of the person's own, from the name they typed. Null when the name is empty. */
-export function customKey(name: string): string | null {
-  // Letters, digits and a few plain marks only: the name goes into the page and into "exercise|set|field" keys.
+/**
+ * A typed name made safe to show and to use in keys: letters, digits and a few plain marks only, first letter
+ * capital, at most 40 characters. Empty when nothing usable was typed.
+ */
+export function cleanName(name: string): string {
   const n = name
     .replace(/[^\p{L}\p{N} \-/()+.,]/gu, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 40);
-  return n ? `u:${n[0].toUpperCase()}${n.slice(1)}` : null;
+  return n ? n[0].toUpperCase() + n.slice(1) : '';
+}
+
+/** The key for an exercise of the person's own, from the name they typed. Null when the name is empty. */
+export function customKey(name: string): string | null {
+  const n = cleanName(name);
+  return n ? `u:${n}` : null;
 }
 
 /** Swaps one exercise for another in the same place, keeping its sets, reps and rest. The new one starts empty. */
