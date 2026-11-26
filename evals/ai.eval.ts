@@ -31,7 +31,8 @@ async function ask(c: Case): Promise<{ text: string; s: number }> {
         continue;
       }
       const out = await res.json();
-      return { text: String(out?.choices?.[0]?.message?.content ?? ''), s: (performance.now() - t0) / 1000 };
+      const ch = out?.choices?.[0];
+      return { text: `${String(ch?.message?.content ?? '')}${ch?.finish_reason && ch.finish_reason !== 'stop' ? ` [finish: ${ch.finish_reason}]` : ''}`, s: (performance.now() - t0) / 1000 };
     } catch (e) {
       last = String(e);
     }
@@ -44,6 +45,7 @@ function shown(text: string): Got | null {
   const reply = sanitizeReply(extractJson(text));
   if (!reply) return null;
   const rows = reply.items.map((it) => aiRow(it));
+  if (process.env.EVAL_DEBUG) console.log(JSON.stringify(rows.map((r) => ({ it: r.it, food: r.food?.name, use: r.use }))));
   const sum = (k: 'kcal' | 'protein' | 'carbs' | 'fat') => rows.reduce((t, r) => t + val(rowVec(r), k), 0);
   return { kcal: sum('kcal'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat'), label: rows.length > 0 && rows.every((r) => r.it.from === 'label'), items: rows.length };
 }
@@ -54,7 +56,7 @@ async function run(c: Case): Promise<Result> {
   try {
     const a = await ask(c);
     const got = shown(a.text);
-    if (!got) return { c, pass: false, hard: !!c.hard, got: null, why: ['answer could not be read'], s: a.s };
+    if (!got) return { c, pass: false, hard: !!c.hard, got: null, why: [`answer could not be read: ${a.text.replace(/\s+/g, ' ').slice(0, 300).replace(/\|/g, '/')}`], s: a.s };
     const r = score(got, c.want);
     return { c, pass: r.pass, hard: !!c.hard, got, why: r.why, s: a.s };
   } catch (e) {
