@@ -71,7 +71,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            node scripts/android-check.mjs || { timeout 60 adb logcat -d -v threadtime > emu-out/logcat-after-failure.txt 2>&1; timeout 30 adb logcat -d -b crash > emu-out/crash-buffer.txt 2>&1; { free -m; pgrep -fa qemu || echo 'no emulator process left'; sudo dmesg | grep -i -E 'out of memory|oom-kill|killed process' | tail -20; } > emu-out/runner-state.txt 2>&1; exit 1; }
+            node scripts/android-check.mjs || sh scripts/device-check-failed.sh
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@v7

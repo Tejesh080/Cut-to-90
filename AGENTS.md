@@ -66,6 +66,7 @@ Several people and agents work on this repo in parallel.
 - Open a pull request. CI (tests and build) and the Android APK build must be green before merging.
 - Keep pull requests to one feature so they don't collide with other agents' work.
 - Check screen changes on Android with the device check: it drives every screen on Android 35 and 36 emulators in light mode, dark mode and large text, and saves screenshots. Run it from the Actions tab (Android device check) or push an `audit/<name>` branch (`scripts/android-check.mjs`).
+- The device check is costly: two emulators for about 20 minutes each, out of the private repo's monthly Actions minutes. Run it for a change to what a screen looks like or does on Android, once, when the change is ready; not for every push. The Android 35 emulator sometimes dies part-way through a run, at no particular step (the log says THE EMULATOR WENT AWAY). That is the test machine, not the app: re-run that job once, and read `runner-state.txt` and `emulator-crash/` in the artifact (`scripts/device-check-failed.sh`) before changing anything because of it.
 
 ## Coming next
 
