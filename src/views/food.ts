@@ -1,14 +1,13 @@
 import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetClosers, sheetView, toast } from '../app';
 import { SRC_LABEL, chipLabel, dbReady, defaultGrams, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
-import { activePlan, dayLog, findEntry, forgetFood, logFood, logPlanMeal, logQuick, planDayFor, removeEntry, resizeEntry, scaledPlanDay } from '../logic';
+import { activePlan, forgetFood, logFood, logPlanMeal, logQuick, planDayFor, scaledPlanDay } from '../logic';
 import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
 import { $, esc, fmt, num, sig, today, uid } from '../util';
 import { logged } from '../feedback';
-import { haptic } from '../native';
 
-type Mode = 'search' | 'detail' | 'custom' | 'quick' | 'scan' | 'edit' | 'swap';
-const F = { mode: 'search' as Mode, slot: 'b' as Slot, date: '', q: '', sel: null as Food | null, grams: 100, edit: '', msg: '' };
+type Mode = 'search' | 'detail' | 'custom' | 'quick' | 'scan' | 'swap';
+const F = { mode: 'search' as Mode, slot: 'b' as Slot, date: '', q: '', sel: null as Food | null, grams: 100, msg: '' };
 let results: Food[] = [];
 let forgetArm = false;
 let dbError = false;
@@ -29,10 +28,6 @@ export function openLog(slot: Slot, date = today()) {
 export function openScan(slot: Slot) {
   openLog(slot);
   setMode('scan');
-}
-export function openEntry(id: string) {
-  Object.assign(F, { mode: 'edit', edit: id, msg: '' });
-  openSheet('food');
 }
 export function openSwap(slot: Slot) {
   Object.assign(F, { mode: 'swap', slot, date: today(), msg: '' });
@@ -146,20 +141,6 @@ function scanBody() {
   <p class="note">Product data comes from Open Food Facts. If it isn't found, add it from the label.</p>
   <div class="row" style="justify-content:center"><button class="link" data-act="fmode" data-k="custom">Add from label</button><button class="link" data-act="fmode" data-k="search">Back to search</button></div>`;
 }
-function editBody() {
-  const hit = findEntry(F.edit);
-  if (!hit) return '<p class="empty">This item no longer exists.</p>';
-  const e = hit.e;
-  F.slot = e.slot;
-  return `<p style="margin-top:4px"><b>${esc(e.name)}</b></p>
-  ${e.g ? `<form data-form="resize" class="row" style="align-items:flex-end"><label style="flex:1">Amount eaten (g)<input name="g" type="number" inputmode="decimal" min="1" step="1" value="${e.g}"></label><button class="btn blue">Update</button></form>
-  <div class="chips" style="margin-top:8px">${[0.5, 0.75, 1.25, 1.5]
-    .map((f) => `<button class="chip" data-act="eqty" data-k="${f}">${f < 1 ? Math.round(f * 100) + '%' : f + 'x'}</button>`)
-    .join('')}</div>` : ''}
-  <div id="fprev">${nutriHtml(e.v)}</div>
-  <p class="note">Move to</p>${slotChips('eslot')}
-  <div class="row" style="margin-top:8px"><button class="ghost danger" data-act="edel">Remove</button><button class="ghost" data-act="eagain">Log again today</button></div>`;
-}
 function swapBody() {
   const i = SLOTS.indexOf(F.slot),
     dow = planDayFor(F.date);
@@ -188,8 +169,6 @@ sheetView('food', () => {
     case 'scan':
       setTimeout(startScan, 50);
       return { title: 'Scan a barcode', body: scanBody() };
-    case 'edit':
-      return { title: 'Edit item', body: editBody() };
     case 'swap':
       return { title: `Swap ${where}`, body: swapBody() };
     default:
@@ -312,39 +291,6 @@ act({
     save();
     render(true);
   },
-  eqty(k) {
-    const hit = findEntry(F.edit);
-    if (!hit?.e.g) return;
-    resizeEntry(hit.e, hit.e.g * +k);
-    save();
-    renderSheet();
-    render(true);
-  },
-  eslot(k) {
-    const hit = findEntry(F.edit);
-    if (!hit) return;
-    hit.e.slot = k as Slot;
-    save();
-    closeSheet();
-    render(true);
-  },
-  edel() {
-    removeEntry(F.edit);
-    haptic('warning');
-    save();
-    closeSheet();
-    render(true);
-    toast('Removed');
-  },
-  eagain() {
-    const hit = findEntry(F.edit);
-    if (!hit) return;
-    dayLog(today()).e.push({ ...hit.e, id: uid(), t: Date.now() });
-    save();
-    closeSheet();
-    render(true);
-    toast('Logged again today');
-  },
   closesheet() {
     stopScan();
     closeSheet();
@@ -388,16 +334,6 @@ forms({
   },
   async barcode(f) {
     await findBarcode(String(new FormData(f).get('code') || ''));
-  },
-  resize(f) {
-    const g = num(new FormData(f).get('g'));
-    const hit = findEntry(F.edit);
-    if (!hit || !g || g <= 0) return toast('Enter an amount');
-    resizeEntry(hit.e, g);
-    save();
-    closeSheet();
-    render(true);
-    toast('Updated');
   },
 });
 

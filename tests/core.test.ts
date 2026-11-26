@@ -271,3 +271,22 @@ describe('portion chip label', () => {
     expect(chipLabel('1 slice (30 g)', 28)).toBe('1 slice (30 g)');
   });
 });
+
+describe('day and time labels', () => {
+  it('names today and yesterday, and dates anything older', async () => {
+    const { dayLabel } = await import('../src/util');
+    expect(dayLabel('2026-11-26', '2026-11-26')).toBe('Today');
+    expect(dayLabel('2026-11-25', '2026-11-26')).toBe('Yesterday');
+    expect(dayLabel('2026-11-24', '2026-11-26')).toBe('Tue 24 Nov');
+    expect(dayLabel('2025-12-31', '2026-11-26')).toBe('Wed 31 Dec 2025');
+  });
+  it('shows clock times the 12-hour way', async () => {
+    const { timeLabel, clock12 } = await import('../src/util');
+    expect(timeLabel('09:49')).toBe('9:49 am');
+    expect(timeLabel('00:05')).toBe('12:05 am');
+    expect(timeLabel('12:00')).toBe('12:00 pm');
+    expect(timeLabel('23:30')).toBe('11:30 pm');
+    expect(timeLabel('')).toBe('');
+    expect(clock12(new Date(2026, 10, 26, 14, 7).getTime())).toBe('2:07 pm');
+  });
+});

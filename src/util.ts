@@ -28,6 +28,25 @@ export const nice = (s: string, year = false) => {
   return `${d.getDate()} ${MON[d.getMonth()]}${year ? ' ' + d.getFullYear() : ''}`;
 };
 
+/** "Today", "Yesterday", or the day and date ("Tue 24 Nov"), with the year once it is not this year. */
+export function dayLabel(d: string, t = today()): string {
+  if (d === t) return 'Today';
+  if (d === addDays(t, -1)) return 'Yesterday';
+  return `${DAYS[dowOf(d)]} ${nice(d, d.slice(0, 4) !== t.slice(0, 4))}`;
+}
+/** A 24-hour "HH:MM" as "9:49 am". Empty for anything else. */
+export function timeLabel(hhmm: string): string {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm);
+  if (!m) return '';
+  const h = +m[1];
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'am' : 'pm'}`;
+}
+/** The clock time of a timestamp, as "2:07 pm". */
+export const clock12 = (t: number) => {
+  const d = new Date(t);
+  return timeLabel(`${pad(d.getHours())}:${pad(d.getMinutes())}`);
+};
+
 export const LOCALE = 'en-IN';
 export const fmt = (n: number) => Math.round(n).toLocaleString(LOCALE);
 

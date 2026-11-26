@@ -2,8 +2,8 @@ import { S } from './app';
 import { forGrams, type Food } from './foods';
 import { add, dietOf, nutrientGaps, zero, type NKey, type NVec } from './nutrients';
 import type { DayLog, Entry, Session, Slot, State } from './state';
-import { addDays, parseDate, sum, uid } from './util';
-import { planFactorFor, planFor, scalePlanDay, scalePlanMeal, type PlanMeal } from './data/plan';
+import { addDays, iso, parseDate, sum, uid } from './util';
+import { PLAN_FOODS, planFactorFor, planFor, scalePlanDay, scalePlanMeal, type PlanMeal } from './data/plan';
 import { ORDER } from './data/workouts';
 
 // ---------- food log ----------
@@ -17,8 +17,18 @@ export const dayTotals = (d: string) => totals(S.days[d]?.e ?? []);
 /** Nutrients whose day total is only a lower bound because some logged foods have no data for them. */
 export const dayGaps = (d: string): Set<NKey> => nutrientGaps(S.days[d]?.e ?? []);
 
+/** A usual clock time for each meal, used when food is logged for a day other than today. */
+const SLOT_TIME: Record<Slot, [number, number]> = { b: [8, 0], l: [13, 0], s: [17, 0], d: [20, 0] };
+/** When a newly logged food was eaten: now if it is for today, otherwise a usual time for that meal on its day. */
+export function logTime(date: string, slot: Slot, now = Date.now()): number {
+  if (date === iso(new Date(now))) return now;
+  const d = parseDate(date);
+  d.setHours(SLOT_TIME[slot][0], SLOT_TIME[slot][1], 0, 0);
+  return d.getTime();
+}
+
 export function logFood(date: string, slot: Slot, f: Food, grams: number): Entry {
-  const e: Entry = { id: uid(), slot, name: f.brand ? `${f.name} (${f.brand})` : f.name, fid: f.id, g: grams, v: forGrams(f, grams), t: Date.now() };
+  const e: Entry = { id: uid(), slot, name: f.brand ? `${f.name} (${f.brand})` : f.name, fid: f.id, g: grams, v: forGrams(f, grams), t: logTime(date, slot) };
   if (f.x?.length) e.x = [...f.x];
   dayLog(date).e.push(e);
   rememberFood(f);
@@ -46,8 +56,9 @@ export function logPlanMeal(date: string, slot: Slot, day: number, idx: number, 
       ? scaledPlanDay(day)[idx]
       : scalePlanMeal(activePlan()[day][idx], factor);
   const grams = sum(m.items, (x) => x[1]);
-  const e: Entry = { id: uid(), slot, name: m.name, fid: null, g: grams, v: m.v, plan: `${day}-${idx}`, t: Date.now() };
+  const e: Entry = { id: uid(), slot, name: m.name, fid: null, g: grams, v: m.v, plan: `${day}-${idx}`, t: logTime(date, slot) };
   if (m.x?.length) e.x = [...m.x];
+  if (m.items.length && m.items.every(([id]) => PLAN_FOODS[String(id)])) e.items = m.items.map(([id, g]): [number | string, number] => [id, g]);
   dayLog(date).e.push(e);
   return e;
 }
@@ -58,17 +69,9 @@ export function logQuick(date: string, slot: Slot, name: string, kcal: number, p
   v[1] = protein;
   v[2] = carbs;
   v[3] = fat;
-  const e: Entry = { id: uid(), slot, name: name || 'Quick add', fid: null, g: null, v, t: Date.now() };
+  const e: Entry = { id: uid(), slot, name: name || 'Quick add', fid: null, g: null, v, t: logTime(date, slot) };
   dayLog(date).e.push(e);
   return e;
-}
-
-/** Change how much of a logged item was eaten; nutrients scale linearly. */
-export function resizeEntry(e: Entry, grams: number) {
-  if (!e.g || grams <= 0) return;
-  const f = grams / e.g;
-  e.v = e.v.map((x) => (x == null ? null : x * f));
-  e.g = Math.round(grams);
 }
 
 export function findEntry(id: string): { date: string; e: Entry } | null {
