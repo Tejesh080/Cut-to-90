@@ -763,6 +763,17 @@ form.protester{flex-direction:column;align-items:stretch}
 .exacts{flex-wrap:wrap}
 .exadd{margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px}
 .exadd svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+/* ---------- editing the programme: one session per sheet ---------- */
+.ghost:disabled{opacity:.45;cursor:default}
+.pex{padding:13px 0;border-bottom:1px solid var(--line)}
+.pexh{display:flex;align-items:baseline;gap:10px}
+.pexh b{flex:1;font-size:15px;font-weight:600;line-height:1.3;min-width:0}
+.pexh small{flex:none;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.pexf{display:grid;grid-template-columns:minmax(0,.72fr) minmax(0,1.56fr) minmax(0,.72fr);gap:8px;margin:10px 0 4px}
+.pexf label{font-size:12px;gap:4px}
+.pexf input{min-height:44px;padding:8px;font-size:15px;border-radius:12px;text-align:center}
+.pex .exacts{margin-top:8px}
+.pex .exacts .ghost{flex:1 1 auto}
 
 /* Another activity on the Train tab, and past workouts as rows that open. */
 .actcard{display:flex;align-items:center;gap:12px;margin-top:12px;padding:14px 16px}

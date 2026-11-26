@@ -100,6 +100,10 @@ describe('changing a workout while doing it', () => {
   const rows = (n: number) => Array.from({ length: n }, () => ({ kg: '' as const, r: '' as const, ok: 0 as const }));
   const start = async () => {
     const { PROG } = await import('../src/data/workouts');
+    // planOf() and the change helpers read the person's programme from the shared state, so it must exist.
+    const { setState } = await import('../src/app');
+    const { defaultState } = await import('../src/state');
+    setState(defaultState());
     const s: import('../src/state').Session = { id: 'x', day: 'UA', date: '2026-11-26', ex: {}, t0: 0, done: 0 };
     for (const [k, n] of PROG.UA.x) s.ex[k] = rows(n);
     return s;

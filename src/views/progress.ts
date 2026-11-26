@@ -1,5 +1,5 @@
 import { S, act, closeSheet, forms, go, openSheet, render, renderSheet, save, sheetView, toast, view } from '../app';
-import { avg7, dayTotals, deleteSession, reopenSession, sessionName, sessions, stalled, updateActivity, wEntries, weeklyRate } from '../logic';
+import { avg7, dayTotals, deleteSession, isGymSession, reopenSession, sessionName, sessions, stalled, updateActivity, wEntries, weeklyRate } from '../logic';
 import { EDIT_DAYS_BACK } from '../entryedit';
 import { pickedDay } from '../foodlog';
 import type { Session } from '../state';
@@ -8,7 +8,7 @@ import { trendSeries, trendSummary, type Metric, type TrendPt } from '../trend';
 import { haptic } from '../native';
 import { val } from '../nutrients';
 import { $, DAYS, MON, addDays, esc, fmt, nice, num, parseDate, signedKg, sum, today } from '../util';
-import { EX, MAIN_LIFTS, PROG, e1rm } from '../data/workouts';
+import { EX, MAIN_LIFTS, e1rm } from '../data/workouts';
 import { checkIn, checkinCard } from './checkin';
 
 /** `warnings` is off when the weekly check-in is showing, which gives the same advice. */
@@ -181,7 +181,7 @@ function vProgress() {
   <div class="card" style="margin-top:12px"><h3>Recent workouts</h3>${done.length ? `<ul class="list">${done.slice(0, pastShown).map((s) => {
     const sets = Object.values(s.ex).flat().filter((x) => x.ok),
       vol = sum(sets, (x) => (+x.kg || 0) * (+x.r || 0));
-    const right = PROG[s.day] ? `${sets.length} set${sets.length === 1 ? '' : 's'}<br><small>${fmt(vol)} kg moved</small>` : `${s.min ?? 0} min<br><small>Activity</small>`;
+    const right = isGymSession(s) ? `${sets.length} set${sets.length === 1 ? '' : 's'}<br><small>${fmt(vol)} kg moved</small>` : `${s.min ?? 0} min<br><small>Activity</small>`;
     return `<li><button class="row sb pastw" data-act="pastw" data-k="${esc(s.id)}" aria-label="Open ${esc(sessionName(s))}, ${nice(s.date, true)}"><span><b>${esc(sessionName(s))}</b><br><small>${nice(s.date, true)}</small></span><span style="text-align:right">${right}</span></button></li>`;
   }).join('')}</ul>${done.length > pastShown ? `<button class="ghost wide" data-act="pastmore" style="margin-top:10px">Show older (${done.length - pastShown} more)</button>` : ''}` : '<p class="empty">No finished workouts yet.</p>'}</div></section>`;
 }
@@ -283,7 +283,7 @@ function activityForm(s: Session) {
 sheetView('pastw', () => {
   const s = past ? S.lifts[past] : null;
   if (!s) return { title: 'Workout', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
-  const gym = !!PROG[s.day];
+  const gym = isGymSession(s);
   const rows = gym
     ? planOf(s)
         .map(([k]) => {

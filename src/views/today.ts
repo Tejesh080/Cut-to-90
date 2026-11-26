@@ -1,10 +1,9 @@
 import { S, act, go, openSheet, render, renderSheet, save, sheetView, tab, toast, view } from '../app';
-import { copyEntries, dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, sessionName, streak, totals, trainedDays, avg7, wEntries } from '../logic';
+import { copyEntries, dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, programme, sessionName, streak, totals, trainedDays, avg7, wEntries } from '../logic';
 import { dietOf, hasGap, microTargets, val, type NKey } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Entry, type Slot } from '../state';
 import { DAYN, LOCALE, addDays, clamp, clock12, dayLabel, daysBetween, esc, fmt, nice, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
 import { prepFor } from '../data/plan';
-import { PROG } from '../data/workouts';
 import { openLog, openSwap } from './food';
 import { entryRow, pcf } from './foodlog';
 import { nutrientChips, nutrientSeries } from '../foodlog';
@@ -299,13 +298,14 @@ function vToday() {
     k = val(tot, 'kcal');
   const act0 = S.active ? S.lifts[S.active] : null;
   const gym = S.prefs.gymDays.includes(dow),
-    nd = nextDay();
+    nd = nextDay(),
+    nds = programme().s[nd];
   const thisWeek = trainedDays(t).size;
   const train = act0
     ? `<h3>${esc(sessionName(act0))} in progress</h3><p class="note">Started ${new Date(act0.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}</p><a class="btn" href="#train">Continue workout</a>`
     : gym
-      ? `<h3>Gym day: ${PROG[nd].n}</h3><p class="note">${PROG[nd].t}, ${PROG[nd].x.length} exercises, about an hour plus a 10 to 15 minute incline walk.</p><button class="btn" data-act="start" data-k="${nd}">Start ${PROG[nd].n}</button>`
-      : `<h3>Rest day</h3><p class="note">Walk your ${fmt(stepGoal(S.prefs))} steps. Next session is ${PROG[nd].n}.</p><button class="ghost" data-act="start" data-k="${nd}">Train anyway</button>`;
+      ? `<h3>Gym day: ${esc(nds.n)}</h3><p class="note">${esc(nds.t)}, ${nds.x.length} exercises, about an hour plus a 10 to 15 minute incline walk.</p><button class="btn" data-act="start" data-k="${esc(nd)}">Start ${esc(nds.n)}</button>`
+      : `<h3>Rest day</h3><p class="note">Walk your ${fmt(stepGoal(S.prefs))} steps. Next session is ${esc(nds.n)}.</p><button class="ghost" data-act="start" data-k="${esc(nd)}">Train anyway</button>`;
   return `<section class="wrap">${weekHtml(d)}
   ${heroHtml(k, p, isToday)}
   ${nutritionTiles(d)}

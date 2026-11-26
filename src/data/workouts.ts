@@ -37,6 +37,21 @@ export const PROG: Record<string, { n: string; t: string; x: Prescription[] }> =
 export const ORDER = ['UA', 'LA', 'UB', 'LB'];
 export const MAIN_LIFTS = ['bench', 'squat', 'deadlift', 'row', 'incline', 'ohp'];
 
+// ---------- the person's own programme ----------
+/** One session of a programme: a name, a focus line and its exercises. Same shape as a PROG value. */
+export interface ProgSession { n: string; t: string; x: Prescription[] }
+/** A training programme: the sessions by key, and the rotation order of those keys. */
+export interface Programme { order: string[]; s: Record<string, ProgSession> }
+
+/** The built-in programme as a fresh copy, so editing it never touches PROG or ORDER. */
+export const defaultProgramme = (): Programme => ({
+  order: [...ORDER],
+  s: Object.fromEntries(Object.entries(PROG).map(([k, v]) => [k, { n: v.n, t: v.t, x: v.x.map((x): Prescription => [...x]) }])),
+});
+
+/** Whether a programme is still exactly the built-in one (undefined counts as the default). */
+export const sameAsDefault = (p: Programme | undefined): boolean => !p || JSON.stringify(p) === JSON.stringify(defaultProgramme());
+
 export const topOfRange = (r: string) => {
   const m = String(r).match(/(\d+)\s*-\s*(\d+)/);
   return m ? +m[2] : null;
