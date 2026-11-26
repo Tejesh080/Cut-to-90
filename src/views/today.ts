@@ -1,8 +1,8 @@
-import { S, act, forms, go, render, save, toast, view } from '../app';
-import { dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, sessions, streak, totals, avg7, wEntries } from '../logic';
+import { S, act, forms, go, openSheet, render, save, tab, toast, view } from '../app';
+import { dayGaps, dayLog, dayTotals, logPlanMeal, logTime, nextDay, peekDay, planDayFor, planFactor, planMeal, sessions, streak, totals, avg7, wEntries } from '../logic';
 import { dietOf, hasGap, val, type NKey } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Entry, type Slot } from '../state';
-import { DAYN, LOCALE, addDays, clamp, clock12, esc, fmt, nice, num, parseDate, plusSvg, tickSvg, today, uid, weekStart } from '../util';
+import { DAYN, LOCALE, addDays, clamp, clock12, dayLabel, daysBetween, esc, fmt, nice, num, parseDate, plusSvg, tickSvg, today, uid, weekStart } from '../util';
 import { prepFor } from '../data/plan';
 import { PROG } from '../data/workouts';
 import { openLog, openSwap } from './food';
@@ -11,7 +11,7 @@ import { microRows } from './micro';
 import { logged } from '../feedback';
 import { haptic } from '../native';
 import { rollDigits, tw, twAttr } from '../motion';
-import { greeting, pendingPlan, ringOff, weekStrip } from './todaybits';
+import { clampDay, greeting, pendingPlan, ringOff, stripEnd, weekStrip } from './todaybits';
 
 // ---------- drawing ----------
 
@@ -26,43 +26,58 @@ export const plate = (s: Slot, on: boolean) =>
 const tick = (cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`.replace('<svg', `<svg class="${cls}"`);
 const plus = plusSvg.replace('<svg', '<svg style="width:18px;height:18px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round"');
 
-let tip = -1;
-let tipTimer: number | undefined;
+// ---------- which day is shown ----------
+let picked: string | null = null;
+/** The day Today is showing: today, unless another day was picked from the week strip or the food log. */
+export const viewDay = () => clampDay(picked, today());
+/** Show another day on Today (null or today's date goes back to today). */
+export function showDay(d: string | null) {
+  picked = d && d !== today() ? d : null;
+}
+/** The day newly logged food goes to: the day being looked at on Today, and today everywhere else. */
+export const logDay = () => (tab === 'today' ? viewDay() : today());
+// Leaving Today goes back to today, so food is never logged to an old day by accident later.
+if (typeof window !== 'undefined')
+  window.addEventListener('hashchange', () => {
+    const h = location.hash.slice(1).split('?')[0];
+    if (h && h !== 'today') picked = null;
+  });
 
 function weekHtml(d: string) {
-  const days = weekStrip(d),
+  const t = today(),
+    days = weekStrip(t, stripEnd(d, t)),
     T = S.targets.kcal;
   const btns = days
     .map((w, i) => {
       const missed = !w.isToday && w.kcal === 0;
       const label = `${w.isToday ? 'Today' : nice(w.date)}, ${missed ? 'nothing logged' : fmt(w.kcal) + ' kcal'}`;
       const id = `wk${i}`;
-      return `<button class="${w.isToday ? 'now' : ''}" data-act="wkday" data-k="${i}" aria-label="${label}">${w.letter}<span class="r"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="tr${missed ? ' miss' : ''}" cx="18" cy="18" r="15"/><circle class="fg${w.kcal > T * 1.05 ? ' over' : ''}" cx="18" cy="18" r="15" ${twAttr(id)} style="${tw(id, 'stroke-dashoffset', ringOff(94.25, w.kcal, T), '94.25')}"/></svg>${w.day}</span></button>`;
+      const cls = `${w.date === d ? 'now' : ''}${w.isToday ? ' tdy' : ''}`;
+      return `<button class="${cls}" data-act="wkday" data-k="${w.date}" aria-pressed="${w.date === d}" aria-label="${label}">${w.letter}<span class="r"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="tr${missed ? ' miss' : ''}" cx="18" cy="18" r="15"/><circle class="fg${w.kcal > T * 1.05 ? ' over' : ''}" cx="18" cy="18" r="15" ${twAttr(id)} style="${tw(id, 'stroke-dashoffset', ringOff(94.25, w.kcal, T), '94.25')}"/></svg>${w.day}</span></button>`;
     })
     .join('');
-  let tipHtml = '';
-  if (tip >= 0) {
-    const w = days[tip];
-    const value = w.isToday ? `${fmt(w.kcal)} kcal so far` : w.kcal ? `${fmt(w.kcal)} kcal · ${Math.round(w.protein)} g protein` : 'Nothing logged';
-    const label = w.isToday ? `Today · ${Math.round(w.protein)} g protein` : `${DAYN[planDayFor(w.date)].slice(0, 3)} ${nice(w.date)}${w.kcal ? (w.kcal > T * 1.05 ? ' · over target' : ' · within target') : ''}`;
-    tipHtml = `<div class="tip glass" role="status" style="left:clamp(0px,calc(${(((tip + 0.5) / 7) * 100).toFixed(2)}% - 100px),calc(100% - 200px))"><b class="num">${value}</b><small>${label}</small></div>`;
-  }
-  return `<div class="wk" role="group" aria-label="Last seven days">${btns}${tipHtml}</div>`;
+  return `<div class="wk" role="group" aria-label="Pick a day">${btns}</div>`;
 }
 
-function heroHtml(k: number, p: number) {
+function heroHtml(k: number, p: number, isToday: boolean) {
   const T = S.targets,
     left = T.kcal - k,
     over = left < 0,
     hit = p >= T.protein;
-  return `<section class="card hero" aria-label="Calories and protein">
-  <div class="hl"><small>${over ? 'Calories over' : 'Calories left'}</small>
+  // Today counts down what is left; a day that is over shows what was eaten.
+  const head = isToday
+    ? `<small>${over ? 'Calories over' : 'Calories left'}</small>
    <span class="big num" aria-hidden="true">${rollDigits('kc', fmt(Math.abs(left)))}</span><span class="sr">${over ? 'Over by ' : ''}${fmt(Math.abs(left))} kcal</span>
-   <small class="num">Eaten ${fmt(k)} of ${fmt(T.kcal)} kcal</small>
+   <small class="num">Eaten ${fmt(k)} of ${fmt(T.kcal)} kcal</small>`
+    : `<small>Calories eaten</small>
+   <span class="big num" aria-hidden="true">${rollDigits('kc', fmt(k))}</span><span class="sr">${fmt(k)} kcal eaten</span>
+   <small class="num">${k ? `${fmt(Math.abs(left))} ${over ? 'over' : 'under'} your ${fmt(T.kcal)} kcal target` : 'Nothing logged this day'}</small>`;
+  return `<section class="card hero" aria-label="Calories and protein">
+  <div class="hl">${head}
    <div class="lg"><span><i style="--c:var(--ink)"></i>Calories</span><span><i style="--c:var(--pro)"></i>Protein</span></div></div>
   <div class="rings${hit ? ' hit' : ''}"><svg viewBox="0 0 140 140" aria-hidden="true"><circle class="t1" cx="70" cy="70" r="58"/><circle class="a a1${over ? ' over' : ''}" cx="70" cy="70" r="58" ${twAttr('rk')} style="${tw('rk', 'stroke-dashoffset', ringOff(364.42, k, T.kcal), '364.42')}"/><circle class="t2" cx="70" cy="70" r="41"/><circle class="a a2" cx="70" cy="70" r="41" ${twAttr('rp')} style="${tw('rp', 'stroke-dashoffset', ringOff(257.61, p, T.protein), '257.61')}"/></svg>
    <div class="c"><b class="num">${Math.round(p)} g</b><small>of ${T.protein} g</small></div></div></section>
-  ${hit ? `<div class="hitnote" role="status">${tick()}Protein target reached for today</div>` : ''}`;
+  ${hit ? `<div class="hitnote" role="status">${tick()}Protein target reached${isToday ? ' for today' : ''}</div>` : ''}`;
 }
 
 function macroHtml(d: string) {
@@ -89,7 +104,7 @@ function mealRow(d: string, slot: Slot, i: number) {
   const es = (L?.e ?? []).filter((e) => e.slot === slot);
   const name = SLOT_NAME[slot];
   const y = peekDay(addDays(d, -1))?.e.filter((e) => e.slot === slot) ?? [];
-  const copy = !es.length && y.length ? `<button class="link" data-act="sameyday" data-k="${slot}">Same as yesterday (${fmt(val(totals(y), 'kcal'))} kcal)</button>` : '';
+  const copy = !es.length && y.length ? `<button class="link" data-act="sameyday" data-k="${slot}">Same as ${d === today() ? 'yesterday' : 'the day before'} (${fmt(val(totals(y), 'kcal'))} kcal)</button>` : '';
   const status = (txt: string, on = false) => `<span class="ms">${name}<i aria-hidden="true"></i><b class="${on ? 'on' : ''}">${txt}</b></span>`;
   if (es.length) {
     const tot = totals(es);
@@ -126,7 +141,9 @@ function nudgeHtml(d: string, p: number) {
 }
 
 function vToday() {
-  const d = today(),
+  const t = today(),
+    d = viewDay(),
+    isToday = d === t,
     dow = planDayFor(d),
     tot = dayTotals(d),
     L = peekDay(d);
@@ -140,27 +157,30 @@ function vToday() {
     cur = es.length ? avg7(es, es[es.length - 1][0]) : null,
     pr = S.profile!;
   const pct = cur ? clamp(((pr.startKg - cur) / (pr.startKg - pr.goalKg || 1)) * 100, 0, 100) : 0;
-  const thisWeek = sessions().filter((s) => s.done && s.date >= weekStart(d)).length;
-  const loggedN = SLOTS.filter((s) => (L?.e ?? []).some((e) => e.slot === s)).length;
+  const thisWeek = sessions().filter((s) => s.done && s.date >= weekStart(t)).length;
   const train = act0
     ? `<h3>${PROG[act0.day].n} in progress</h3><p class="note">Started ${new Date(act0.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}</p><a class="btn" href="#train">Continue workout</a>`
     : gym
       ? `<h3>Gym day: ${PROG[nd].n}</h3><p class="note">${PROG[nd].t}, ${PROG[nd].x.length} exercises, about an hour plus a 10 to 15 minute incline walk.</p><button class="btn" data-act="start" data-k="${nd}">Start ${PROG[nd].n}</button>`
       : `<h3>Rest day</h3><p class="note">Walk your 10,000 steps. Next session is ${PROG[nd].n}.</p><button class="ghost" data-act="start" data-k="${nd}">Train anyway</button>`;
-  return `<section class="wrap">${weekHtml(d)}
-  ${heroHtml(k, p)}
-  ${macroHtml(d)}
-  <div class="sec"><h2>Meals</h2><small class="num">${loggedN} of 4 logged</small></div>
-  <ul class="card mlist" aria-label="Today's meals">${SLOTS.map((s, i) => mealRow(d, s, i)).join('')}</ul>
-  ${nudgeHtml(d, p)}
-  <div class="sec"><h2>Training and habits</h2><small>${thisWeek} of ${S.prefs.gymDays.length} sessions this week</small></div>
-  <div class="grid2" style="margin-top:0"><div class="card">${train}</div>
-  <div class="card"><h3>Daily habits</h3>
+  const habits = `<div class="card"><h3>Daily habits</h3>
    <div class="check ${L?.steps ? 'done' : ''}" style="margin:8px 0 14px"><button class="chk" data-act="steps" aria-pressed="${!!L?.steps}" aria-label="10,000 steps done">${tickSvg}</button><span>10,000 steps</span></div>
    <form class="row" data-form="wtoday" style="align-items:flex-end;flex-wrap:nowrap"><label style="flex:1">Morning weigh-in (kg)<input name="kg" type="number" inputmode="decimal" step="any" min="30" max="300" value="${wk ?? ''}" placeholder="e.g. ${pr.startKg}"></label><button class="btn">${wk ? 'Update' : 'Save'}</button></form>
    <p class="note" style="margin-top:10px">${cur ? `7-day average ${cur.toFixed(1)} kg, ${Math.max(0, cur - pr.goalKg).toFixed(1)} kg to ${pr.goalKg}` : `Start ${pr.startKg} kg, goal ${pr.goalKg} kg`}</p>
-   <div class="prog"><i ${twAttr('goal')} style="${tw('goal', 'width', pct.toFixed(1) + '%', '0%')}"></i></div></div></div>
-  ${dow === 6 && S.prefs.plan ? prepCard(d) : ''}</section>`;
+   <div class="prog"><i ${twAttr('goal')} style="${tw('goal', 'width', pct.toFixed(1) + '%', '0%')}"></i></div></div>`;
+  return `<section class="wrap">${weekHtml(d)}
+  ${heroHtml(k, p, isToday)}
+  ${macroHtml(d)}
+  <div class="sec"><h2>Meals</h2><button class="link seclink" data-act="foodlog">Food log</button></div>
+  <ul class="card mlist" aria-label="Meals on ${isToday ? 'today' : esc(dayLabel(d, t))}">${SLOTS.map((s, i) => mealRow(d, s, i)).join('')}</ul>
+  ${isToday ? nudgeHtml(d, p) : ''}
+  ${
+    isToday
+      ? `<div class="sec"><h2>Training and habits</h2><small>${thisWeek} of ${S.prefs.gymDays.length} sessions this week</small></div>
+  <div class="grid2" style="margin-top:0"><div class="card">${train}</div>${habits}</div>`
+      : `<div class="sec"><h2>Habits</h2><small>${esc(dayLabel(d, t))}</small></div>${habits}`
+  }
+  ${isToday && dow === 6 && S.prefs.plan ? prepCard(d) : ''}</section>`;
 }
 
 export function prepCard(d: string) {
@@ -176,22 +196,30 @@ export function slotNow(): Slot {
   return h < 11 ? 'b' : h < 15 ? 'l' : h < 18 ? 's' : 'd';
 }
 
+const backSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
 function headToday() {
-  const d = today(),
+  const t = today(),
+    d = viewDay(),
     dt = parseDate(d);
+  const sub = `${DAYN[planDayFor(d)]}, ${dt.getDate()} ${MON_LONG[dt.getMonth()]}`;
+  if (d !== t) {
+    const ago = daysBetween(d, t);
+    const title = ago === 1 ? 'Yesterday' : ago <= 30 ? `${ago} days ago` : nice(d, true);
+    return { sub, title, extra: `<button class="pill glass back" data-act="daytoday">${backSvg}Today</button>` };
+  }
   const n = S.profile ? streak(d) : 0;
   const pill =
     n >= 2
       ? `<span class="pill glass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 .8-3.3 2-4.5 0 2 1 3 2 3 0-3 0-5.5 1-8.5Z"/></svg><span class="num">${n}</span><span class="sr">day logging streak</span></span>`
       : '';
-  return { sub: `${DAYN[planDayFor(d)]}, ${dt.getDate()} ${MON_LONG[dt.getMonth()]}`, title: greeting(), extra: pill };
+  return { sub, title: greeting(), extra: pill };
 }
 const MON_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 view('today', vToday, undefined, headToday);
 
 function logPlan(slot: Slot) {
-  const d = today(),
+  const d = viewDay(),
     day = planDayFor(d);
   logPlanMeal(d, slot, day, SLOTS.indexOf(slot), planFactor(day));
 }
@@ -199,13 +227,13 @@ function logPlan(slot: Slot) {
 act({
   plate(k) {
     const slot = k as Slot,
-      d = today();
+      d = viewDay();
     logged(d, () => logPlan(slot), `${SLOT_NAME[slot]} logged`);
     save();
     render(true);
   },
   logrest() {
-    const d = today(),
+    const d = viewDay(),
       pend = pendingPlan(d);
     if (!pend.length) return;
     logged(d, () => pend.forEach(logPlan), pend.length === 1 ? `${SLOT_NAME[pend[0]]} logged` : 'Both logged');
@@ -214,35 +242,43 @@ act({
   },
   wkday(k) {
     haptic('tap');
-    tip = tip === +k ? -1 : +k;
-    clearTimeout(tipTimer);
-    if (tip >= 0)
-      tipTimer = window.setTimeout(() => {
-        tip = -1;
-        render();
-      }, 2600);
+    showDay(k);
     render(true);
   },
-  plswap: (k) => openSwap(k as Slot),
+  daytoday() {
+    haptic('tap');
+    showDay(null);
+    render(true);
+    window.scrollTo(0, 0);
+  },
+  foodlog() {
+    haptic('tap');
+    openSheet('foodlog');
+  },
+  plswap: (k) => openSwap(k as Slot, viewDay()),
   plhide(k) {
-    (dayLog(today()).hide ??= {})[k as Slot] = 1;
+    (dayLog(viewDay()).hide ??= {})[k as Slot] = 1;
     haptic('tap');
     save();
     render(true);
   },
-  logslot: (k) => openLog((k as Slot) || slotNow()),
+  logslot: (k) => openLog((k as Slot) || slotNow(), viewDay()),
   entry: (k) => openEntry(k),
   sameyday(k) {
-    const d = today(),
+    const d = viewDay(),
       y = peekDay(addDays(d, -1))?.e.filter((e) => e.slot === k) ?? [];
-    for (const e of y) dayLog(d).e.push({ ...e, id: uid(), t: Date.now() });
+    for (const e of y) {
+      const copy = { ...e, v: [...e.v], id: uid(), t: logTime(d, e.slot) };
+      if (e.items) copy.items = e.items.map(([id, g]): [number | string, number] => [id, g]);
+      dayLog(d).e.push(copy);
+    }
     haptic('press');
     save();
     render(true);
-    toast(`Copied ${y.length} item${y.length === 1 ? '' : 's'} from yesterday`);
+    toast(`Copied ${y.length} item${y.length === 1 ? '' : 's'} from ${d === today() ? 'yesterday' : 'the day before'}`);
   },
   steps() {
-    const L = dayLog(today());
+    const L = dayLog(viewDay());
     L.steps = L.steps ? 0 : 1;
     haptic(L.steps ? 'press' : 'tap');
     save();
@@ -265,7 +301,7 @@ forms({
   wtoday(f) {
     const v = num(new FormData(f).get('kg'));
     if (v == null || v < 30 || v > 300) return toast('Enter a weight between 30 and 300 kg');
-    S.weights[today()] = Math.round(v * 10) / 10;
+    S.weights[viewDay()] = Math.round(v * 10) / 10;
     haptic('press');
     save();
     render(true);

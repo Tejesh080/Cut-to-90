@@ -126,9 +126,6 @@ section.wrap{padding-top:10px}
 .wk .tr.miss{stroke:light-dark(rgba(17,18,20,.28),rgba(255,255,255,.28));stroke-dasharray:3 3.3}
 .wk .fg{fill:none;stroke:var(--ink);stroke-width:3.2;stroke-linecap:round;stroke-dasharray:94.25;transition:stroke-dashoffset 606ms var(--gentle)}
 .wk .fg.over{stroke:var(--over)}
-.tip{position:absolute;top:62px;z-index:5;width:200px;border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;animation:pop 420ms var(--out) both}
-.tip b{font-size:15px;font-weight:600}
-.tip small{font-size:12px}
 
 /* ---------- Today: calorie card ---------- */
 /* With very large system text on a narrow phone the ring wraps below the number instead of clipping it. */
@@ -274,6 +271,36 @@ details.card>summary{margin:-4px 0}
 .pr{display:flex;flex-direction:column;align-items:flex-end;border:0;background:none;padding:4px 0 4px 8px;min-height:44px;white-space:nowrap}
 .pr b{font-size:18px;font-weight:600;border-bottom:1.5px dashed var(--mute)}
 .edit{grid-column:1/-1;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));background:var(--panel);border-radius:16px;padding:12px;margin:4px 0 8px}
+
+/* ---------- Today: another day, and the food log ---------- */
+.wk button.tdy:not(.now) .r::after{content:"";position:absolute;left:50%;bottom:-7px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--ink)}
+.pill.back{border:0;color:var(--ink);cursor:pointer;min-height:38px;height:auto;padding:4px 13px}
+.pill.back svg{stroke:currentColor}
+.seclink{min-height:36px;padding:0 2px;font-size:13px}
+.pcf{display:flex;flex-wrap:wrap;gap:4px}
+.pcf i{font-style:normal;font-size:11px;font-weight:600;line-height:1;padding:4px 7px;border-radius:8px;white-space:nowrap}
+.pcf .p{color:var(--pro);background:color-mix(in srgb,var(--pro) 12%,transparent)}
+.pcf .c{color:var(--carb);background:color-mix(in srgb,var(--carb) 13%,transparent)}
+.pcf .f{color:var(--fat);background:color-mix(in srgb,var(--fat) 13%,transparent)}
+.ri.fle>b{grid-row:1}.ri.fle>small{grid-row:2}
+.ri.fle .pcf{grid-row:3;grid-column:1/-1;margin-top:5px}
+.ri.fle .num small{display:block;font-size:11px;font-weight:500}
+.fld{margin-top:16px}
+.fld .res{margin-top:2px}
+.fldh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;width:100%;border:0;background:none;padding:6px 2px;min-height:44px;text-align:left;color:var(--ink)}
+.fldh b{flex:1;font-size:16px;font-weight:600}
+.fldh span{font-size:13px;color:var(--mute)}
+.fldh svg{width:14px;height:14px;flex:none;align-self:center;fill:none;stroke:var(--mute);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.flsum{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px;padding:14px 16px}
+.flsum>div:first-child{display:flex;flex-direction:column;gap:2px;flex:1;min-width:min-content}
+.flsum>div:first-child>b{font-size:36px;font-weight:300;letter-spacing:-.04em;line-height:1.1}
+.flsum>div:first-child>b small{font-size:13px;font-weight:500;letter-spacing:0}
+.flbars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;width:150px;height:78px;flex:none}
+.flbars button{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;padding:0;font-size:10px;font-weight:500;color:var(--mute);min-width:0}
+.flbars button b{color:var(--ink);font-weight:700}
+.flbars span{flex:1;width:12px;border-radius:6px;background:var(--track);display:flex;align-items:flex-end;overflow:hidden}
+.flbars i{display:block;width:100%;min-height:0;border-radius:6px;background:var(--ink);transition:height 606ms var(--gentle)}
+.flbars i.over{background:var(--over)}
 
 /* ---------- edit a logged food ---------- */
 .ef{display:flex;flex-direction:column;gap:10px}
