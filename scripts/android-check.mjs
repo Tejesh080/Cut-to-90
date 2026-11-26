@@ -35,10 +35,12 @@ async function shot(name, fast = false) {
   await device.screenshot({ path: f });
   note(`shot ${f}`);
 }
+const failedSteps = [];
 async function step(name, fn) {
   try {
     await fn();
   } catch (e) {
+    failedSteps.push(name);
     note(`STEP FAILED ${name}: ${String(e?.message ?? e).split('\n')[0]}`);
   }
 }
@@ -151,14 +153,17 @@ async function launch(label) {
   await seen(`${label} start`);
 }
 
-// Where the WebView sits on screen, in device pixels, from the accessibility tree.
+// Where the WebView sits on screen, in device pixels, from the accessibility tree. On a busy emulator the
+// dump can fail, so keep the last box found: taps only need its top-left corner, which does not move.
+let lastBox = null;
 async function webviewBox() {
-  for (let i = 0; i < 4; i++) {
-    const xml = await sh('timeout 25 uiautomator dump /sdcard/u.xml >/dev/null 2>&1; cat /sdcard/u.xml');
+  for (let i = 0; i < (lastBox ? 2 : 6); i++) {
+    const xml = await sh('rm -f /sdcard/u.xml; timeout 25 uiautomator dump /sdcard/u.xml >/dev/null 2>&1; cat /sdcard/u.xml');
     const m = xml.match(/class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-    if (m) return { x: +m[1], y: +m[2], w: +m[3] - +m[1], h: +m[4] - +m[2] };
-    await sleep(1000);
+    if (m) return (lastBox = { x: +m[1], y: +m[2], w: +m[3] - +m[1], h: +m[4] - +m[2] });
+    await sleep(2000);
   }
+  if (lastBox) return lastBox;
   throw new Error('WebView not found in the accessibility tree');
 }
 /** A real finger tap on an element, so Android opens the keyboard the way it does for a person. */
@@ -498,3 +503,8 @@ writeFileSync(
 );
 writeFileSync(`${OUT}/run.txt`, lines.join('\n') + '\n');
 await device.close();
+// Steps keep going after a failure so one run shows everything, but the run as a whole must not pass.
+if (failedSteps.length) {
+  console.log(`${failedSteps.length} step(s) failed: ${failedSteps.join(', ')}`);
+  process.exit(1);
+}
