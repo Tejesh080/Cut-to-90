@@ -2,6 +2,7 @@
 // serving size, so a family dal or sabzi can be logged in one tap.
 import { forGrams, type Food } from './foods';
 import { NKEYS, add, zero, type NKey, type NVec } from './nutrients';
+import type { Entry } from './state';
 import { sig } from './util';
 
 export interface RecipeItem { f: Food; g: number }
@@ -58,3 +59,22 @@ function snapshot(f: Food): Food {
 
 /** Nutrients in one serving of a recipe. */
 export const recipeServing = (r: Food) => forGrams(r, r.portions[0]?.[1] ?? 100);
+
+/**
+ * Foods that were logged together, saved as one meal of the person's own: a single food whose one serving is the
+ * whole meal, built the same way as a recipe so it can be opened and changed later. A quick add with no weight
+ * goes in as it is. Null when there is no name or nothing to save.
+ */
+export function mealFromEntries(id: string, name: string, entries: Pick<Entry, 'name' | 'fid' | 'g' | 'v' | 'x'>[]): Food | null {
+  if (!name.trim() || !entries.length) return null;
+  const items: RecipeItem[] = entries.map((e, i) => {
+    const g = e.g && e.g > 0 ? e.g : 100;
+    const f: Food = { id: e.fid ?? `${id}-${i}`, name: e.name, src: 'u', v: e.v.map((x) => (x == null ? null : (x / g) * 100)), portions: [] };
+    return { f, g };
+  });
+  const meal = buildRecipe(id, name, items, 1, null);
+  // A logged food can already be marked "at least" for a nutrient (part of it had no data): keep that mark.
+  const marks = new Set<NKey>([...(meal.x ?? []), ...entries.flatMap((e) => e.x ?? [])]);
+  if (marks.size) meal.x = NKEYS.filter((k) => marks.has(k));
+  return meal;
+}
