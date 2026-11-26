@@ -1,19 +1,20 @@
 import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetClosers, sheetView, toast } from '../app';
 import { SRC_LABEL, chipLabel, dbReady, defaultGrams, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
-import { activePlan, forgetFood, logFood, logPlanMeal, logQuick, planDayFor, scaledPlanDay } from '../logic';
+import { activePlan, forgetFood, logFood, logPlanMeal, logQuick, planDayFor, removeEntry, scaledPlanDay } from '../logic';
+import { addedSummary } from '../foodlog';
 import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
-import { $, dayLabel, esc, fmt, num, sig, today, uid } from '../util';
+import { $, dayLabel, esc, fmt, num, plusSvg, sig, today, uid } from '../util';
 import { logged } from '../feedback';
 
 type Mode = 'search' | 'detail' | 'custom' | 'quick' | 'scan' | 'swap';
-const F = { mode: 'search' as Mode, slot: 'b' as Slot, date: '', q: '', sel: null as Food | null, grams: 100, msg: '' };
+const F = { mode: 'search' as Mode, slot: 'b' as Slot, date: '', q: '', sel: null as Food | null, grams: 100, msg: '', added: [] as string[] };
 let results: Food[] = [];
 let forgetArm = false;
 let dbError = false;
 
 export function openLog(slot: Slot, date = today()) {
-  Object.assign(F, { mode: 'search', slot, date, q: '', sel: null, msg: '' });
+  Object.assign(F, { mode: 'search', slot, date, q: '', sel: null, msg: '', added: [] });
   openSheet('food');
   focusSoon('#fq');
   if (!dbReady())
@@ -48,7 +49,15 @@ function foodRow(f: Food, i: number) {
   const g = defaultGrams(f),
     v = forGrams(f, g),
     por = f.portions[0] ? esc(f.portions[0][0]) : '100 g';
-  return `<button class="ri" data-act="fpick" data-k="${i}"><b>${dietMark(f)}${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</b><small><span class="tag">${SRC_LABEL[f.src]}</span>${por} · ${Math.round(val(v, 'protein'))} g protein</small><span class="num">${fmt(val(v, 'kcal'))}<small style="display:block;font-size:11px;font-weight:500">kcal</small></span></button>`;
+  // The row opens the amount screen; the + beside it adds the usual portion straight away.
+  return `<div class="rq"><button class="ri" data-act="fpick" data-k="${i}"><b>${dietMark(f)}${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</b><small><span class="tag">${SRC_LABEL[f.src]}</span>${por} · ${Math.round(val(v, 'protein'))} g protein</small><span class="num">${fmt(val(v, 'kcal'))}<small style="display:block;font-size:11px;font-weight:500">kcal</small></span></button><button class="radd" data-act="fquick" data-k="${i}" aria-label="Add ${por} of ${esc(f.name)} now">${plusSvg}</button></div>`;
+}
+
+/** What has been added since the sheet opened, with a way out and a way back. */
+function addedHtml() {
+  const a = addedSummary(F.added);
+  if (!a.n) return '';
+  return `<div class="card fadded" role="status"><span><b class="num">${a.n} food${a.n === 1 ? '' : 's'} added · ${fmt(a.kcal)} kcal</b><small>${esc(a.names)}</small></span><button class="link" data-act="fundo">Undo last</button><button class="btn" data-act="closesheet">Done</button></div>`;
 }
 
 function resultsHtml() {
@@ -100,6 +109,7 @@ function detailBody() {
   <div id="fprev">${nutriBoxes(forGrams(f, F.grams))}</div>
   ${slotChips()}
   <button class="btn wide" data-act="fadd">Add to ${SLOT_NAME[F.slot].toLowerCase()}</button>
+  <button class="ghost wide" data-act="faddmore" style="margin-top:8px">Add and pick another</button>
   <div class="row" style="justify-content:center;margin-top:4px"><button class="link" data-act="fmode" data-k="search">Back to search</button>${
     S.myFoods.find((m) => m.id === f.id)?.recipe ? '<button class="link" data-act="redit">Edit recipe</button>' : ''
   }${
@@ -180,7 +190,7 @@ function foodSheet(): { title: string; body: string } {
     default:
       return {
         title: `Add to ${where}`,
-        body: `${slotChips()}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search 12,000+ foods" aria-label="Search foods" value="${esc(F.q)}">
+        body: `${addedHtml()}${slotChips()}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search 12,000+ foods" aria-label="Search foods" value="${esc(F.q)}">
         <div class="row" style="margin-top:10px;gap:8px"><button class="ghost sm" data-act="fmode" data-k="scan">Scan barcode</button><button class="ghost sm" data-act="fmode" data-k="custom">From label</button><button class="ghost sm" data-act="fmode" data-k="quick">Quick add</button><button class="ghost sm" data-act="recipe">Home recipe</button></div>
         <div id="fres">${resultsHtml()}</div>`,
       };
@@ -282,6 +292,38 @@ act({
     logged(date, () => logFood(date, slot, sel, grams), `Added to ${SLOT_NAME[slot].toLowerCase()}`);
     save();
     render(true);
+  },
+  /** Adds the food and goes back to search with the sheet still open, for meals made of several foods. */
+  faddmore() {
+    if (!F.sel || !(F.grams > 0)) return toast('Enter an amount');
+    const { sel, grams, date, slot } = F;
+    logged(date, () => F.added.push(logFood(date, slot, sel, grams).id), `Added to ${SLOT_NAME[slot].toLowerCase()}`);
+    save();
+    render(true);
+    F.q = '';
+    setMode('search');
+    toTop();
+    focusSoon('#fq');
+  },
+  /** The + on a search row: adds the usual portion without leaving the list. */
+  fquick(k) {
+    const f = results[+k];
+    if (!f) return;
+    const { date, slot } = F;
+    const por = f.portions[0]?.[0] ?? '100 g';
+    logged(date, () => F.added.push(logFood(date, slot, f, defaultGrams(f)).id), `Added ${por} to ${SLOT_NAME[slot].toLowerCase()}`);
+    save();
+    render(true);
+    renderSheet();
+  },
+  fundo() {
+    const id = F.added.pop();
+    if (!id) return;
+    removeEntry(id);
+    save();
+    render(true);
+    renderSheet();
+    toast('Removed');
   },
   cbasis(k) {
     document.querySelectorAll('[data-act=cbasis]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.k === k)));
