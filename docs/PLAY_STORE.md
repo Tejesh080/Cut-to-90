@@ -67,7 +67,7 @@ Personal developer accounts created after 13 November 2023 must run a **closed t
 - [x] No account, no tracking, data export and delete
 - [ ] Custom domain and a short promo video for the listing
 - [ ] Reminders (TWA notification delegation or a Capacitor build)
-- [ ] Health Connect import of steps and weight (Capacitor plugin, needs a further Play declaration)
+- [x] Steps read from Health Connect (`@capgo/capacitor-health`, read steps only). **At upload:** in the Health apps declaration tick Health Connect, data type Steps (read), purpose "show the user their daily step count against their goal"; in Data safety declare Health and fitness: Fitness info, collected, not shared, processed on the device. Weight import is not built.
 - [ ] Optional cloud sync with sign-in
 - [ ] AI meal parsing through a server function, with the database doing the maths
 - [ ] Australian Food Composition Database for local staples

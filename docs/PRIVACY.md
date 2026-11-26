@@ -22,6 +22,10 @@ The hosted app counts page views with Vercel Web Analytics so the developer can 
 
 The camera is used only while you scan a barcode, and only after you allow it. Images are processed on your device to read the barcode and are never saved or sent anywhere.
 
+## Steps
+
+If you connect Health Connect on Android, the app reads your daily step count from it, and nothing else. It never writes to Health Connect. The counts are kept with the rest of your data on your device and are not sent to us. You can stop this at any time in the app's Steps screen, or remove the permission in Health Connect.
+
 ## Notifications
 
 Reminders (weigh-in, food log, gym days) are off unless you turn them on in Settings. They are scheduled on your phone by the app itself; nothing is sent to a server to deliver them.

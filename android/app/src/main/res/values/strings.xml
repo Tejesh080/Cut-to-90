@@ -4,4 +4,6 @@
     <string name="title_activity_main">Cut to 90</string>
     <string name="package_name">com.cutto90.app</string>
     <string name="custom_url_scheme">com.cutto90.app</string>
+    <!-- Shown by Health Connect when the user asks why the app wants to read steps. -->
+    <string name="health_connect_privacy_policy_url">https://cut-to-90.vercel.app/privacy.html</string>
 </resources>

@@ -67,3 +67,35 @@ describe('saving step counts', () => {
     expect(back.days['2026-11-26'].st).toBe(7432);
   });
 });
+
+describe('steps read from the phone', () => {
+  // Hour buckets as the health plugin returns them, in whatever zone the test machine uses.
+  const hour = (date: string, h: number, value: number) => ({ startDate: new Date(`${date}T${String(h).padStart(2, '0')}:00:00`).toISOString(), value });
+
+  it('adds the hours of each day together, by the day on the phone', async () => {
+    const { stepsByDay } = await import('../src/steps');
+    const by = stepsByDay([hour('2026-11-25', 7, 1200), hour('2026-11-25', 23, 300.4), hour('2026-11-26', 0, 50), hour('2026-11-26', 13, 4000)]);
+    expect(by).toEqual({ '2026-11-25': 1500, '2026-11-26': 4050 });
+  });
+
+  it('ignores hours with nothing, bad dates and negative values', async () => {
+    const { stepsByDay } = await import('../src/steps');
+    expect(stepsByDay([hour('2026-11-26', 9, 0), { startDate: 'nonsense', value: 500 }, hour('2026-11-26', 10, -4)])).toEqual({});
+  });
+
+  it('fills in the days the phone has a count for and leaves typed counts on the other days', async () => {
+    const { applySteps } = await import('../src/steps');
+    const days: Record<string, DayLog> = { '2026-11-24': { e: [], st: 9000 }, '2026-11-25': { e: [], st: 2000, steps: 1 } };
+    const changed = applySteps(days, { '2026-11-25': 8200, '2026-11-26': 4050 });
+    expect(changed).toBe(2);
+    expect(days['2026-11-24'].st).toBe(9000); // the phone had nothing for this day
+    expect(days['2026-11-25']).toEqual({ e: [], st: 8200 }); // the count replaces what was typed, and the old tick
+    expect(days['2026-11-26']).toEqual({ e: [], st: 4050 });
+  });
+
+  it('reports no change when the counts are already the same', async () => {
+    const { applySteps } = await import('../src/steps');
+    const days: Record<string, DayLog> = { '2026-11-26': { e: [], st: 4050 } };
+    expect(applySteps(days, { '2026-11-26': 4050 })).toBe(0);
+  });
+});

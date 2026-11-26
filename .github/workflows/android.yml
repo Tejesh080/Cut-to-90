@@ -48,6 +48,8 @@ jobs:
       - name: Build the debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
+      - name: Check the app asks for no health permission but reading steps
+        run: node scripts/check-permissions.mjs
       - name: Upload the APK
         uses: actions/upload-artifact@v7
         with:

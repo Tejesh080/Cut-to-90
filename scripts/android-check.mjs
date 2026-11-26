@@ -424,6 +424,24 @@ await step('log sheet day chips, date picker and calorie card', async () => {
   await shot('light-calorie-card-food-log');
   await back();
 });
+await step('steps sheet and the Health Connect permission screen', async () => {
+  await go('today');
+  await page.click('[data-act=stopen]');
+  await sleep(1500);
+  await shot('light-steps-sheet');
+  const btn = page.locator('[data-act=sthcon]');
+  note(`Health Connect on this emulator: ${(await btn.count()) ? ((await btn.isDisabled()) ? 'card shown, not available yet' : 'available') : 'no connect card'}`);
+  if ((await btn.count()) && !(await btn.isDisabled())) {
+    await tap('[data-act=sthcon]');
+    await sleep(3500);
+    note(`window in front after Connect: ${(await sh('dumpsys window | grep -m1 mCurrentFocus')).trim()}`);
+    await shot('light-health-connect-permission', true);
+    await back();
+    await sleep(1500);
+  }
+  if (await page.locator('#sheet [aria-label=Close]').count()) await page.click('#sheet [aria-label=Close]');
+  await sleep(600);
+});
 await step('progress weight keyboard', async () => {
   await go('progress');
   await tap('form[data-form=weigh] input[name=kg]');
