@@ -1,19 +1,26 @@
 import { S, act, closeSheet, forms, go, openSheet, render, save, sheetView, toast, view } from '../app';
-import { deleteSession, finishSession, lastSets, logActivity, nextDay, sessions } from '../logic';
-import { pickedDay } from '../foodlog';
+import { deleteSession, finishSession, lastSets, logActivity, nextDay, sessions, trainedDays } from '../logic';
+import { forDayLabel, pickedDay } from '../foodlog';
 import { EDIT_DAYS_BACK } from '../entryedit';
 import { addExercise, alternatives, customKey, exOf, planOf, removeExercise, restLeft, sessionProgress, sessionSummary, swapExercise } from '../session';
 import { tw, twAttr } from '../motion';
 import type { Session } from '../state';
-import { $, DAYN, DAYS, LOCALE, addDays, dowOf, esc, fmt, nice, num, pad, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
+import { $, DAYN, DAYS, LOCALE, addDays, esc, fmt, nice, num, pad, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
 import { EX, ORDER, PROG, topOfRange, type Prescription } from '../data/workouts';
 import { haptic, isNative } from '../native';
+import { stepGoal } from '../steps';
 import { videoSrc } from '../video';
 
 const openEx = new Set<string>();
 const videoOn = new Set<string>();
 const photoOn = new Set<string>();
 let discardArm = false;
+
+/**
+ * The element id of an exercise card. A custom exercise's key has spaces and a colon ("u:Cable fly"), which an id
+ * must not have, so anything but letters, digits and "-" is written as _<hex>_. Two keys never share an id.
+ */
+export const exDomId = (k: string) => `ex-${k.replace(/[^A-Za-z0-9-]/g, (c) => `_${c.codePointAt(0)!.toString(16)}_`)}`;
 
 /** This week, Monday first: done, missed or upcoming gym days, and today. */
 /** "3 × 8-12 each leg" as HTML: the sets and reps never split across lines, so large text can only wrap "each leg". */
@@ -39,14 +46,13 @@ export function trainWeek(d: string, gymDays: number[], did: Set<number>) {
   });
 }
 
-function vTrain() {
+export function vTrain() {
   const a = S.active ? S.lifts[S.active] : null;
   if (a) return vSession(a);
   const nd = nextDay(),
     d = today(),
-    ws = weekStart(d),
     days = S.prefs.gymDays;
-  const did = new Set(sessions().filter((s) => s.done && s.date >= ws).map((s) => dowOf(s.date)));
+  const did = trainedDays(d);
   const list = (k: string) => `<ol class="exl">${PROG[k].x.map((x) => `<li><span>${EX[x[0]].n}</span><b class="num">${setsReps(x[1], x[2])}</b></li>`).join('')}</ol>`;
   const next = PROG[nd];
   const doneN = did.size;
@@ -62,7 +68,7 @@ function vTrain() {
   <div class="stack12">${ORDER.filter((k) => k !== nd)
     .map((k) => `<details class="card sesd"><summary><span><b>${PROG[k].n}</b><small>${PROG[k].t} · ${PROG[k].x.length} exercises</small></span></summary>${list(k)}<button class="ghost" data-act="start" data-k="${k}">Start ${PROG[k].n}</button></details>`)
     .join('')}</div>
-  <div class="card" style="margin-top:12px"><h3>How each session runs</h3><ul class="cues"><li>Warm up 5 minutes on the bike, then 2 lighter ramp-up sets on the first lift.</li><li>Leave 1 to 2 reps in the tank on every set.</li><li>When every set hits the top of the rep range, add 2.5 kg (or the next dumbbell) next time.</li><li>Finish with a 10 to 15 minute incline walk at 10 to 12% and about 5 km/h.</li><li>Keep your 10,000 steps on rest days.</li></ul>
+  <div class="card" style="margin-top:12px"><h3>How each session runs</h3><ul class="cues"><li>Warm up 5 minutes on the bike, then 2 lighter ramp-up sets on the first lift.</li><li>Leave 1 to 2 reps in the tank on every set.</li><li>When every set hits the top of the rep range, add 2.5 kg (or the next dumbbell) next time.</li><li>Finish with a 10 to 15 minute incline walk at 10 to 12% and about 5 km/h.</li><li>Walk your ${fmt(stepGoal(S.prefs))} steps on rest days.</li></ul>
   <p class="note">New to lifting, injured, or managing a health condition? Get a trainer or physio to check your technique first.</p></div></section>`;
 }
 
@@ -80,7 +86,7 @@ function progressCard(s: Session) {
   <small>${g.volume ? `${fmt(g.volume)} kg moved · ` : ''}${g.done === g.total && g.total ? 'All sets done. Finish with the walk.' : `Up next: ${esc(next)}`}</small></div>`;
 }
 
-function vSession(s: Session) {
+export function vSession(s: Session) {
   const plan = planOf(s),
     cur = sessionProgress(s, plan).current;
   return `<section class="wrap">
@@ -98,11 +104,12 @@ function player(k: string) {
     return `<div class="player"><iframe src="${src}" title="${esc(e.n)} technique video" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
   const photo = photoOn.has(k);
   const label = photo ? 'Start position' : navigator.onLine ? 'Tap to play video' : 'Offline: tap for start and end positions';
-  return `<button class="player ${photo ? 'photo' : ''}" data-act="vplay" data-k="${k}" aria-label="${photo ? 'Stop demo' : 'Play ' + esc(e.n) + ' video'}"><i class="f0" style="background-image:url(demos/${k}.jpg)"></i><i class="f1" style="background-image:url(demos/${k}.jpg)"></i><span class="ph">${label}</span>${photo ? '' : '<span class="pb"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg></span>'}</button>`;
+  return `<button class="player ${photo ? 'photo' : ''}" data-act="vplay" data-k="${esc(k)}" aria-label="${photo ? 'Stop demo' : 'Play ' + esc(e.n) + ' video'}"><i class="f0" style="background-image:url(demos/${esc(k)}.jpg)"></i><i class="f1" style="background-image:url(demos/${esc(k)}.jpg)"></i><span class="ph">${label}</span>${photo ? '' : '<span class="pb"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg></span>'}</button>`;
 }
 
 function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count: number, isCur: boolean) {
   const e = exOf(k),
+    ek = esc(k), // a key from a restored backup can hold anything, so it is escaped wherever it goes into the page
     sets = s.ex[k] ?? [],
     last = lastSets(k, s.id),
     tp = topOfRange(range),
@@ -115,13 +122,13 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
   }
   const open = openEx.has(k),
     fin = sets.length > 0 && sets.every((x) => x.ok);
-  return `<div class="ex${isCur ? ' cur' : ''}${fin ? ' fin' : ''}" id="ex-${k}"><span class="exn">${isCur ? 'Now · ' : ''}${i + 1} of ${count}</span><div class="exh"><h3>${esc(e.n)}</h3>${fin ? `<span class="tgt ok">${tickSvg}Done</span>` : `<span class="tgt">${setsReps(n, range)}</span>`}</div>
+  return `<div class="ex${isCur ? ' cur' : ''}${fin ? ' fin' : ''}" id="${exDomId(k)}"><span class="exn">${isCur ? 'Now · ' : ''}${i + 1} of ${count}</span><div class="exh"><h3>${esc(e.n)}</h3>${fin ? `<span class="tgt ok">${tickSvg}Done</span>` : `<span class="tgt">${setsReps(n, range)}</span>`}</div>
   <small>${e.m} · rest ${rest >= 120 ? rest / 60 + ' min' : rest + ' s'}</small>
   <p class="hint">${hint}</p>
   <div class="sets"><div class="set seth"><span></span><span>${sec ? 'Added kg' : 'kg'}</span><span>${sec ? 'Seconds' : 'Reps'}</span><span></span></div>
-  ${sets.map((x, i) => `<div class="set ${x.ok ? 'done' : ''}"><span>${i + 1}</span><input aria-label="Set ${i + 1} weight" type="number" inputmode="decimal" step="0.5" min="0" value="${x.kg ?? ''}" data-set="${k}|${i}|kg" placeholder="kg"><input aria-label="Set ${i + 1} reps" type="number" inputmode="numeric" min="0" value="${x.r ?? ''}" data-set="${k}|${i}|r" placeholder="${tp ?? ''}"><button class="chk" data-act="tickset" data-k="${k}|${i}" aria-pressed="${!!x.ok}" aria-label="Set ${i + 1} done">${tickSvg}</button></div>`).join('')}</div>
-  <div class="row exacts" style="margin-top:10px">${e.c.length ? `<button class="ghost" data-act="form" data-k="${k}" aria-expanded="${open}">${open ? 'Hide how-to' : 'How to do it'}</button>` : ''}<button class="ghost" data-act="addset" data-k="${k}">Add set</button><button class="ghost" data-act="exchg" data-k="${esc(k)}" aria-label="Swap or remove ${esc(e.n)}">Change</button></div>
-  ${open && e.c.length ? `${player(k)}<ul class="cues">${e.c.map((c) => `<li>${c}</li>`).join('')}</ul>${videoOn.has(k) ? `<button class="link" data-act="vstop" data-k="${k}">Close video</button>` : `<button class="link" data-act="vphoto" data-k="${k}">${photoOn.has(k) ? 'Stop photo demo' : 'Show start and end positions instead'}</button>`}` : ''}</div>`;
+  ${sets.map((x, i) => `<div class="set ${x.ok ? 'done' : ''}"><span>${i + 1}</span><input aria-label="Set ${i + 1} weight" type="number" inputmode="decimal" step="0.5" min="0" value="${x.kg ?? ''}" data-set="${ek}|${i}|kg" placeholder="kg"><input aria-label="Set ${i + 1} reps" type="number" inputmode="numeric" min="0" value="${x.r ?? ''}" data-set="${ek}|${i}|r" placeholder="${tp ?? ''}"><button class="chk" data-act="tickset" data-k="${ek}|${i}" aria-pressed="${!!x.ok}" aria-label="Set ${i + 1} done">${tickSvg}</button></div>`).join('')}</div>
+  <div class="row exacts" style="margin-top:10px">${e.c.length ? `<button class="ghost" data-act="form" data-k="${ek}" aria-expanded="${open}">${open ? 'Hide how-to' : 'How to do it'}</button>` : ''}<button class="ghost" data-act="addset" data-k="${ek}">Add set</button><button class="ghost" data-act="exchg" data-k="${ek}" aria-label="Swap or remove ${esc(e.n)}">Change</button></div>
+  ${open && e.c.length ? `${player(k)}<ul class="cues">${e.c.map((c) => `<li>${c}</li>`).join('')}</ul>${videoOn.has(k) ? `<button class="link" data-act="vstop" data-k="${ek}">Close video</button>` : `<button class="link" data-act="vphoto" data-k="${ek}">${photoOn.has(k) ? 'Stop photo demo' : 'Show start and end positions instead'}</button>`}` : ''}</div>`;
 }
 
 view('train', vTrain, undefined, () => {
@@ -222,18 +229,26 @@ sheetView('done', () => {
 
 // ---------- another activity: a walk, a run, a sport, a home workout ----------
 const ACTIVITIES = ['Walk', 'Run', 'Cycling', 'Cricket', 'Badminton', 'Football', 'Swim', 'Yoga', 'Home workout'];
-sheetView('activity', () => {
-  const t = today();
+let actDate = '';
+/** Opens the activity sheet for a day: today from Train, the day being looked at from the + menu. */
+export function openActivity(date = today()) {
+  actDate = date;
+  openSheet('activity');
+}
+/** The activity sheet for a day, saying which day when it is not today. */
+export function activitySheet(date: string, t = today()) {
+  const day = forDayLabel(date, t);
   return {
     title: 'Log an activity',
-    sub: 'It counts for your week',
+    sub: day ? `${day} · It counts for your week` : 'It counts for your week',
     body: `<form data-form="actsave" class="form"><div class="chips full" role="group" aria-label="Activity">${ACTIVITIES.map((a) => `<button type="button" class="chip" data-act="actpick" data-k="${a}">${a}</button>`).join('')}</div>
     <label class="full">What did you do?<input name="name" maxlength="40" required autocomplete="off" placeholder="e.g. Walk"></label>
     <label>Minutes<input name="min" type="text" inputmode="numeric" maxlength="3" required autocomplete="off" placeholder="45"></label>
-    <label>Day<input name="date" type="date" min="${addDays(t, -EDIT_DAYS_BACK)}" max="${t}" value="${t}" required></label>
+    <label>Day<input name="date" type="date" min="${addDays(t, -EDIT_DAYS_BACK)}" max="${t}" value="${esc(date)}" required></label>
     <button class="btn wide full">Save</button></form>`,
   };
-});
+}
+sheetView('activity', () => activitySheet(actDate || today()));
 
 forms({
   actsave(f) {
@@ -255,22 +270,30 @@ forms({
 /** The exercise being changed, or null when one is being added. */
 let chg: string | null = null;
 
-sheetView('exchange', () => {
-  const s = cur();
-  if (!s) return { title: 'Change exercise', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
+/**
+ * The sheet for changing or adding an exercise. The short choices come first: exercises for the same muscles,
+ * your own by name, and removing it. The library of every other exercise is last, since it is long.
+ */
+export function exchangeSheet(s: Session, changing: string | null) {
   const plan = planOf(s),
     have = new Set(plan.map((x) => x[0]));
-  const alts = chg ? alternatives(chg).filter((k) => !have.has(k)) : [];
+  const alts = changing ? alternatives(changing).filter((k) => !have.has(k)) : [];
   const rest = Object.keys(EX).filter((k) => !have.has(k) && !alts.includes(k));
   const row = (k: string) => `<button class="ri" data-act="exto" data-k="${k}"><b>${EX[k].n}</b><small>${EX[k].m}</small></button>`;
   const list = (title: string, ks: string[]) => (ks.length ? `<p class="note" style="margin:12px 0 0">${title}</p><div class="res">${ks.map(row).join('')}</div>` : '');
+  const own = `<form data-form="exown" class="form exownf"><label class="full">${alts.length ? 'Or type your own' : 'Type your own'}<input name="name" maxlength="40" autocomplete="off" placeholder="e.g. Cable fly"></label><button class="ghost wide full">Use this exercise</button></form>`;
+  const drop = changing && plan.length > 1 ? `<button class="ghost wide danger" data-act="exdrop" style="margin-top:10px">Remove from this workout</button>` : '';
   return {
-    title: chg ? `Change ${esc(exOf(chg).n)}` : 'Add an exercise',
-    sub: chg ? 'Only this workout changes' : 'It goes at the end of this workout',
-    body: `${list('Works the same muscles', alts)}${list(alts.length ? 'Everything else' : 'Pick one', rest)}
-    <form data-form="exown" class="form" style="margin-top:14px"><label class="full">Or use your own<input name="name" maxlength="40" autocomplete="off" placeholder="e.g. Cable fly"></label><button class="ghost wide full">Use this exercise</button></form>
-    ${chg && plan.length > 1 ? `<button class="ghost wide danger" data-act="exdrop" style="margin-top:10px">Remove from this workout</button>` : ''}`,
+    title: changing ? `Change ${esc(exOf(changing).n)}` : 'Add an exercise',
+    sub: changing ? 'Only this workout changes' : 'It goes at the end of this workout',
+    body: `${list('Works the same muscles', alts)}${own}${drop}${list(alts.length ? 'Everything else' : 'Or pick one', rest)}`,
   };
+}
+
+sheetView('exchange', () => {
+  const s = cur();
+  if (!s) return { title: 'Change exercise', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
+  return exchangeSheet(s, chg);
 });
 
 /** Swaps in or adds the chosen exercise, starting from the weight used last time if there is one. */
@@ -287,7 +310,7 @@ function useExercise(k: string) {
   render(true);
   haptic('press');
   toast(was ? `Swapped for ${exOf(k).n}` : `Added ${exOf(k).n}`);
-  setTimeout(() => document.getElementById(`ex-${k}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120);
+  setTimeout(() => document.getElementById(exDomId(k))?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120);
 }
 
 forms({
@@ -318,7 +341,7 @@ function startSession(day: string) {
 const cur = () => (S.active ? S.lifts[S.active] : null);
 
 act({
-  actopen: () => openSheet('activity'),
+  actopen: () => openActivity(),
   actpick(k, el) {
     const f = el.closest('form');
     const name = f?.querySelector<HTMLInputElement>('input[name=name]');
@@ -422,11 +445,16 @@ act({
       return;
     }
     discardArm = false;
+    const again = !!cur()?.t1; // a past workout that was opened to fix it
     if (S.active) deleteSession(S.active);
     S.active = null;
     rest = null;
     drawRest();
     save();
+    if (again) {
+      go('progress');
+      return toast('Workout deleted');
+    }
     render(true);
   },
   restadd() {
@@ -470,7 +498,7 @@ if (typeof document !== 'undefined') {
       s.ex[ex].forEach((x, j) => {
         if (j > +i && !x.ok && x.kg === '') {
           x.kg = num(t.value) ?? '';
-          const el = document.querySelector<HTMLInputElement>(`[data-set="${ex}|${j}|kg"]`);
+          const el = document.querySelector<HTMLInputElement>(`[data-set="${CSS.escape(`${ex}|${j}|kg`)}"]`);
           if (el) el.value = String(x.kg);
         }
       });
