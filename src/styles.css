@@ -275,6 +275,28 @@ details.card>summary{margin:-4px 0}
 .pr b{font-size:18px;font-weight:600;border-bottom:1.5px dashed var(--mute)}
 .edit{grid-column:1/-1;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));background:var(--panel);border-radius:16px;padding:12px;margin:4px 0 8px}
 
+/* ---------- edit a logged food ---------- */
+.ef{display:flex;flex-direction:column;gap:10px}
+.ef .aitot{margin:0}
+.ef .chips{padding-bottom:2px}
+.ef .ailist{margin:0}
+.eh{font-size:15px;margin:10px 2px -2px}
+.eamt{margin:4px 0 -5px}
+.estep{display:flex;align-items:center;gap:8px}
+.estep input{flex:1;text-align:center;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.estep button{width:48px;height:48px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:24px;line-height:1;font-weight:400;box-shadow:0 1px 2px light-dark(rgba(17,18,20,.06),rgba(0,0,0,.4));transition:transform 160ms var(--out)}
+.estep button:active{transform:scale(.92)}.estep button:disabled{opacity:.4}
+.evals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:520px){.evals{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.emore summary{font-size:14px;font-weight:500;color:var(--mute)}
+.emore summary::before{content:"";flex:1;order:1}
+.emore>summary::after{order:2}
+.emore .evals{padding:2px 0 6px}
+.ewhen{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px;margin-top:2px}
+.ewhen input{font-size:16px;padding:10px 12px}
+.esave{position:sticky;bottom:calc(-20px - var(--safe-b));z-index:2;margin:6px -16px 0;padding:12px 16px calc(10px + var(--safe-b));background:linear-gradient(to bottom,transparent,light-dark(#FBFAF8,#16171A) 14px)}
+.eacts{justify-content:space-between;margin-top:-2px}
+
 /* ---------- forms ---------- */
 label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:500;color:var(--mute)}
 input,select,textarea{font-size:16px;min-height:48px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%;box-shadow:inset 0 1px 2px light-dark(rgba(17,18,20,.04),rgba(0,0,0,.3));transition:border-color 200ms,box-shadow 200ms}

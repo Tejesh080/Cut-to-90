@@ -16,6 +16,7 @@ export interface Entry {
   v: NVec; // nutrients for this amount
   x?: NKey[]; // nutrients only partly known (some foods in a plan meal had no data); v holds the known part
   plan?: string; // "day-slotIndex" when logged from the meal plan
+  items?: [number | string, number][]; // what a plan meal was made of, as [plan food id, grams], so each item can be changed later
   t: number;
 }
 export interface DayLog { e: Entry[]; steps?: 0 | 1; hide?: Partial<Record<Slot, 1>> }

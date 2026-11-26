@@ -2,10 +2,11 @@ import { S, act, forms, go, render, save, toast, view } from '../app';
 import { dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, sessions, streak, totals, avg7, wEntries } from '../logic';
 import { dietOf, hasGap, val, type NKey } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Entry, type Slot } from '../state';
-import { DAYN, LOCALE, addDays, clamp, esc, fmt, nice, num, parseDate, plusSvg, tickSvg, today, uid, weekStart } from '../util';
+import { DAYN, LOCALE, addDays, clamp, clock12, esc, fmt, nice, num, parseDate, plusSvg, tickSvg, today, uid, weekStart } from '../util';
 import { prepFor } from '../data/plan';
 import { PROG } from '../data/workouts';
-import { openLog, openEntry, openSwap } from './food';
+import { openLog, openSwap } from './food';
+import { openEntry } from './edit';
 import { microRows } from './micro';
 import { logged } from '../feedback';
 import { haptic } from '../native';
@@ -94,11 +95,11 @@ function mealRow(d: string, slot: Slot, i: number) {
     const tot = totals(es);
     const first = es[0];
     const title = es.length === 1 ? esc(first.name) : `${esc(first.name)} and ${es.length - 1} more`;
-    const textInner = `${status('Logged', true)}<span class="nm">${title}</span><span class="kk num">${fmt(val(tot, 'kcal'))} kcal · ${Math.round(val(tot, 'protein'))} g protein</span>`;
+    const textInner = `${status(es.length === 1 ? `Logged ${clock12(first.t)}` : 'Logged', true)}<span class="nm">${title}</span><span class="kk num">${fmt(val(tot, 'kcal'))} kcal · ${Math.round(val(tot, 'protein'))} g protein</span>`;
     const text = es.length === 1 ? `<button class="mt2" data-act="entry" data-k="${first.id}" style="border:0;background:none;padding:0;text-align:left" aria-label="Edit ${esc(first.name)}">${textInner}</button>` : `<div class="mt2">${textInner}</div>`;
     const ents = es.length > 1 ? `<div class="ents">${es.map(entryBtn).join('')}</div>` : '';
     return `<li><div class="mr">${plate(slot, true)}${text}<span class="tick on" role="img" aria-label="${name} logged">${tick()}</span></div>${ents}
-    <div class="macts"><button class="ghost sm" data-act="logslot" data-k="${slot}">${plus}Add food</button></div></li>`;
+    <div class="macts">${es.length === 1 ? `<button class="ghost sm" data-act="entry" data-k="${first.id}">Edit</button>` : ''}<button class="ghost sm" data-act="logslot" data-k="${slot}">${plus}Add food</button></div></li>`;
   }
   if (S.prefs.plan && !L?.hide?.[slot]) {
     const m = planMeal(d, i);
@@ -111,7 +112,7 @@ function mealRow(d: string, slot: Slot, i: number) {
   <button class="tick" data-act="logslot" data-k="${slot}" aria-label="Log ${name.toLowerCase()}">${plus}</button></div>${copy ? `<div class="macts">${copy}</div>` : ''}</li>`;
 }
 const entryBtn = (e: Entry) =>
-  `<button class="entry" data-act="entry" data-k="${e.id}"><span><b>${esc(e.name)}</b><br><small>${e.g ? e.g + ' g · ' : ''}${Math.round(val(e.v, 'protein'))} g protein</small></span><span class="num">${fmt(val(e.v, 'kcal'))}</span></button>`;
+  `<button class="entry" data-act="entry" data-k="${e.id}"><span><b>${esc(e.name)}</b><br><small>${clock12(e.t)} · ${e.g ? fmt(e.g) + ' g · ' : ''}${Math.round(val(e.v, 'protein'))} g protein</small></span><span class="num">${fmt(val(e.v, 'kcal'))}</span></button>`;
 
 function nudgeHtml(d: string, p: number) {
   const pend = pendingPlan(d);
