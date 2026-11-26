@@ -175,6 +175,14 @@ export function buildMessages(text: string, image?: string) {
   ];
 }
 
+/**
+ * The whole request body for the provider, shared by the Edge Function and the AI test set so the test set checks
+ * exactly what the app gets. JSON mode is only offered for text; a photo answer is read with extractJson().
+ */
+export function providerBody(text: string, image?: string) {
+  return { model: MODEL, messages: buildMessages(text, image), temperature: 0.2, max_tokens: 1200, ...(image ? {} : { response_format: { type: 'json_object' as const } }) };
+}
+
 /** A code as typed or pasted: without spaces, a line break, or quotes around it. */
 const cleanCode = (x: string | null | undefined) =>
   (x ?? '')

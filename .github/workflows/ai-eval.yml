@@ -1,0 +1,47 @@
+name: AI test set
+# Runs evals/cases.ts against the real AI whenever the AI prompt, its cleaning, the app's AI sums or the food
+# database change, and on demand from the Actions tab. Needs the DEEPSEEK_API_KEY secret (a key kept for testing,
+# added by the owner in Settings > Secrets and variables > Actions); until then it says so and passes.
+on:
+  pull_request:
+    paths:
+      - 'supabase/functions/ai-food/**'
+      - 'src/ai.ts'
+      - 'src/foods.ts'
+      - 'public/foods.json'
+      - 'evals/**'
+      - '.github/workflows/ai-eval.yml'
+  workflow_dispatch:
+concurrency:
+  group: ai-eval-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  ai-test-set:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run the AI test set
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          if [ -z "$DEEPSEEK_API_KEY" ]; then
+            echo "::notice::The AI test set was skipped: add a DEEPSEEK_API_KEY secret in Settings > Secrets and variables > Actions."
+            echo "The AI test set was skipped: no DEEPSEEK_API_KEY secret yet." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npm run eval
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ai-test-set-report
+          path: evals/report.md
+          if-no-files-found: ignore
