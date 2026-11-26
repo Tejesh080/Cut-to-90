@@ -43,7 +43,7 @@ describe('looking a packaged food up online', () => {
     expect(r.note).toBe(''); // the label hint is no longer needed
   });
 
-  it('takes the amount eaten from the page when the person ate a whole pack, not the model's guess of its weight', async () => {
+  it('takes the amount eaten from the page when the person ate a whole pack, not the guessed pack weight', async () => {
     const call = async (body: AiBody) =>
       body.tools
         ? JSON.stringify({ ...page, name: 'My Muscle Chef Marry Me Chicken', pack: 415, grams: 415 })
