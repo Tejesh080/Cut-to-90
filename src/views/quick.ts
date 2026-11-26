@@ -1,5 +1,5 @@
 import { act, closeSheet, go, openSheet, sheetView } from '../app';
-import { $ } from '../util';
+import { openActivity } from './train';
 import { haptic } from '../native';
 import { openLog, openScan } from './food';
 import { logDay, slotNow } from './today';
@@ -62,10 +62,5 @@ act({
     closeSheet();
     go('train');
   },
-  qactivity() {
-    openSheet('activity'); // the sheet lives with the Train screen and opens on today
-    // From another day on Today it is for that day, like everything else in this menu.
-    const day = $<HTMLInputElement>('#sheet form[data-form=actsave] input[name=date]');
-    if (day && logDay() !== today()) day.value = logDay();
-  },
+  qactivity: () => openActivity(logDay()),
 });
