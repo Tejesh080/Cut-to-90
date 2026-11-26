@@ -334,6 +334,21 @@ button.tile:active{transform:scale(.98)}
 .tdots{display:flex;gap:4px;margin-top:auto;padding-top:6px}
 .tdots i{flex:1;height:6px;border-radius:3px;background:var(--track)}
 .tdots i.on{background:var(--fib)}
+.prog.st{display:block;margin-top:2px}.prog.st i{background:var(--fib)}
+.tile small.stdone{color:var(--okc);font-weight:600}
+/* The steps sheet: the day's count beside the last week as bars, with the goal as a line. */
+.stsum{display:flex;align-items:flex-end;gap:14px;padding:16px;margin-top:4px}
+.stsum>div:first-child{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.stsum>div:first-child>b{font-size:calc(40px / var(--ts,1));font-weight:300;letter-spacing:-.04em;line-height:1.05}
+.stsum small{color:var(--mute);font-size:13px}
+.stbars{display:flex;gap:6px;align-items:flex-end;height:84px;flex:none}
+.stbars>span{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--mute);height:100%}
+.stbars>span>span{position:relative;flex:1;width:12px;border-radius:6px;background:var(--track);display:flex;align-items:flex-end;overflow:hidden}
+.stbars i{display:block;width:100%;border-radius:6px;background:var(--mute)}
+.stbars i.on{background:var(--fib)}
+.stbars b{color:var(--ink);font-weight:700;font-size:11px}
+.stgoal{display:flex;align-items:flex-end;gap:10px;margin-top:16px}
+.stgoal label{flex:1}
 
 /* ---------- Today: another day, and the food log ---------- */
 .wk button.tdy:not(.now) .r::after{content:"";position:absolute;left:50%;bottom:-7px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--ink)}

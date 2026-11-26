@@ -19,6 +19,7 @@ import { setCurrency, today } from './util';
 import './views/today';
 import './views/food';
 import './views/foodlog';
+import './views/steps';
 import './views/meals';
 import './views/train';
 import './views/progress';
