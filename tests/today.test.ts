@@ -169,3 +169,15 @@ describe('dashboard tiles', () => {
     expect(stepDays('2026-11-26')).toEqual([false, false, false, false, true, false, true]);
   });
 });
+
+describe('adding several foods in one go', () => {
+  it('sums up the foods added since the sheet opened, skipping any deleted since', async () => {
+    const { S } = await import('../src/app');
+    const { addedSummary } = await import('../src/foodlog');
+    const a = { ...entry('l', 218, 13), id: 'a', name: 'Dal' };
+    const b = { ...entry('l', 146, 5), id: 'b', name: 'Chapati/Roti' };
+    S.days['2026-11-26'] = { e: [a, b] };
+    expect(addedSummary(['a', 'b', 'gone'])).toEqual({ n: 2, kcal: 364, protein: 18, names: 'Dal, Chapati/Roti' });
+    expect(addedSummary([])).toEqual({ n: 0, kcal: 0, protein: 0, names: '' });
+  });
+});
