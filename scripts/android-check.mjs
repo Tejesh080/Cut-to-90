@@ -16,32 +16,45 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const [device] = await android.devices({ omitDriverInstall: true });
 device.setDefaultTimeout(45000);
+let n = 0;
+const failedSteps = [];
+// If the emulator itself goes away, nothing after it can work. Stop at once with one clear line rather than fail
+// every later step, so a dead emulator costs seconds and not the rest of the job's time limit.
+function stopIfGone(e) {
+  if (!/Device is closed/.test(String(e?.message ?? e))) return;
+  const before = failedSteps.length ? ` Steps that failed before that: ${failedSteps.join(', ')}.` : '';
+  console.log(`THE EMULATOR WENT AWAY after ${n} screenshots. That is the test machine, not the app.${before}`);
+  process.exit(2);
+}
 const sh = async (c) => {
   try {
     return String(await device.shell(c));
   } catch (e) {
     note(`shell failed (${c}): ${String(e?.message ?? e).split('\n')[0]}`);
+    stopIfGone(e);
     return '';
   }
 };
 note(`device ${device.model()} sdk ${(await sh('getprop ro.build.version.sdk')).trim()} webview ${(await sh("dumpsys webviewupdate | grep -m1 'Current WebView package'")).trim()}`);
 
-let n = 0;
 async function shot(name, fast = false) {
   const f = `${OUT}/${String(++n).padStart(2, '0')}-${name}.png`;
   // The emulator draws in software and lags behind the page; wait for the page to paint a fresh frame first.
   if (page && !fast) await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50))))).catch(() => {});
   if (!fast) await sleep(1500);
-  await device.screenshot({ path: f });
+  await device.screenshot({ path: f }).catch((e) => {
+    stopIfGone(e);
+    throw e;
+  });
   note(`shot ${f}`);
 }
-const failedSteps = [];
 async function step(name, fn) {
   try {
     await fn();
   } catch (e) {
     failedSteps.push(name);
     note(`STEP FAILED ${name}: ${String(e?.message ?? e).split('\n')[0]}`);
+    stopIfGone(e);
   }
 }
 
@@ -51,16 +64,20 @@ await sh('settings put secure show_ime_with_hard_keyboard 1');
 await sh('settings put global hide_error_dialogs 1');
 await sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS');
 await sh('cmd uimode night no');
-// A just-booted emulator keeps starting system apps for a minute or two. Launching the app then starves it and
-// Android reports it as not responding, so wait for broadcasts to settle and the load to drop first.
-await sh('timeout 240 am wait-for-broadcast-idle');
-for (let i = 0; i < 60; i++) {
-  const load = parseFloat((await sh('cat /proc/loadavg')).split(' ')[0]);
-  if (!(load >= 4)) break;
-  if (i % 10 === 0) note(`waiting for the emulator to settle, load ${load}`);
-  await sleep(5000);
+// A just-booted emulator keeps starting system apps for a minute or two, and changing the text size or dark mode
+// makes every app redraw. Launching the app into that starves it and Android reports it as not responding, so
+// wait for broadcasts to settle and the load to drop first.
+async function settle(why) {
+  await sh('timeout 240 am wait-for-broadcast-idle');
+  for (let i = 0; i < 60; i++) {
+    const load = parseFloat((await sh('cat /proc/loadavg')).split(' ')[0]);
+    if (!(load >= 4)) break;
+    if (i % 10 === 0) note(`waiting for the emulator to settle (${why}), load ${load}`);
+    await sleep(5000);
+  }
+  note(`load ${why}: ${(await sh('cat /proc/loadavg')).trim()}`);
 }
-note(`load before start: ${(await sh('cat /proc/loadavg')).trim()}`);
+await settle('before start');
 await sh('logcat -c');
 
 // Records errors, rejected promises and every toast the app shows, from the first line of the page.
@@ -128,9 +145,17 @@ async function launch(label) {
   await sleep(450);
   await shot(`${label}-splash`, true);
   await sleep(5000);
-  // The emulator's WebView sometimes drops its debugging connection during start-up. Try again rather than stop.
+  // The emulator's WebView sometimes drops its debugging connection during start-up, and a busy emulator can
+  // stop the app as "not responding". Try again rather than stop; start the app again if it is no longer running.
   for (let attempt = 1; ; attempt++) {
     try {
+      if (attempt > 1 && !(await sh(`pidof ${PKG}`)).trim()) {
+        note(`launch ${label}: the app is not running, starting it again`);
+        await settle('before restart');
+        await sh(`am start -n ${PKG}/.MainActivity`);
+        await sleep(6000);
+        lastPid = null;
+      }
       page = attempt === 1 ? await freshWebView(true) : await reattach();
       page.on('console', (m) => {
         if (m.type() === 'error' || m.type() === 'warning') note(`console.${m.type()}: ${m.text()}`);
@@ -458,6 +483,7 @@ await step('light live switch and back', async () => {
   await sleep(2500);
   await metrics('dark live switch again');
 });
+await settle('after the dark mode switches');
 await launch('dark-cold');
 await metrics('dark cold start');
 for (const t of ['today', 'meals', 'train', 'progress', 'shop', 'settings']) {
@@ -480,6 +506,7 @@ await seen('dark');
 // ---------- 10. Large text, as many people set it ----------
 await sh('cmd uimode night no');
 await sh('settings put system font_scale 1.3');
+await settle('after the text size change');
 await launch('bigtext');
 await metrics('font scale 1.3');
 for (const t of ['today', 'meals', 'train', 'progress', 'shop', 'settings']) {

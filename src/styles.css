@@ -278,7 +278,9 @@ details.card>summary{margin:-4px 0}
 .tile{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:24px;text-align:left;color:var(--ink);min-width:0}
 button.tile{font:inherit;cursor:pointer;transition:transform 160ms var(--out)}
 button.tile:active{transform:scale(.98)}
-.th{display:flex;align-items:center;gap:8px;min-height:30px}
+/* Older Android WebViews do not stretch a button's children, so the tile's rows are given their width. */
+.tile>*{align-self:stretch;max-width:100%}
+.th{display:flex;align-items:center;gap:8px;min-height:30px;width:100%}
 .th b{flex:1;font-size:14px;font-weight:600}
 .ti{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--qb);color:var(--qc);flex:none}
 .ti svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
