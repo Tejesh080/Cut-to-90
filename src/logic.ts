@@ -213,6 +213,15 @@ export function logActivity(date: string, name: string, min: number, now = Date.
   return s;
 }
 
+/** Changes a logged activity's name, minutes and day. False, changing nothing, for a gym workout or bad values. */
+export function updateActivity(id: string, name: string, min: number, date: string): boolean {
+  const s = S.lifts[id];
+  const n = cleanName(name);
+  if (!s || s.day !== 'other' || !n || !Number.isInteger(min) || min < 1 || min > 600) return false;
+  Object.assign(s, { name: n, min, date });
+  return true;
+}
+
 /** Removes a workout or activity for good. */
 export function deleteSession(id: string): boolean {
   if (!S.lifts[id]) return false;

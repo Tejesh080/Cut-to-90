@@ -25,6 +25,7 @@ import './views/train';
 import './views/progress';
 import './views/shop';
 import './views/settings';
+import './views/mealmove';
 import './views/quick';
 import './views/recipe';
 import './views/pro';

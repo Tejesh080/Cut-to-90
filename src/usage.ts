@@ -49,3 +49,18 @@ export function quickList(recent: Food[], mine: Food[], used: Used): { most: Foo
   const top = new Set(most.map((f) => String(f.id)));
   return { most, rest: all.filter((f) => !top.has(String(f.id))) };
 }
+
+/**
+ * The quick list, worked out once and then kept. Logging a food changes how often it was used, which would
+ * re-sort "Most used" and move rows under the finger; the log sheet takes the list when it opens and keeps
+ * that order until it is opened again.
+ */
+export function frozenQuickList() {
+  let kept: { most: Food[]; rest: Food[] } | null = null;
+  return {
+    get: (recent: Food[], mine: Food[], used: Used) => (kept ??= quickList(recent, mine, used)),
+    reset: () => {
+      kept = null;
+    },
+  };
+}

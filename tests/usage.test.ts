@@ -107,3 +107,19 @@ describe('copying food from another day', () => {
     expect(S.days['2026-11-26']).toBeUndefined();
   });
 });
+
+describe('the quick list while the log sheet is open', () => {
+  it('is worked out once, so rows do not jump under the finger as foods are added', async () => {
+    const { frozenQuickList } = await import('../src/usage');
+    const f = (id: number, name: string) => ({ id, name, src: 'i' as const, v: [], portions: [] });
+    const recent = [f(1, 'Roti'), f(2, 'Dal'), f(3, 'Curd')];
+    const used: Record<string, [number, number, number]> = { 1: [5, 80, 1], 2: [4, 150, 2], 3: [3, 100, 3] };
+    const list = frozenQuickList();
+    const first = list.get(recent, [], used).most.map((x) => x.name);
+    expect(first).toEqual(['Roti', 'Dal', 'Curd']);
+    used[3] = [9, 100, 9]; // curd is logged again and again
+    expect(list.get(recent, [], used).most.map((x) => x.name)).toEqual(first);
+    list.reset(); // the sheet is opened again
+    expect(list.get(recent, [], used).most.map((x) => x.name)).toEqual(['Curd', 'Roti', 'Dal']);
+  });
+});
