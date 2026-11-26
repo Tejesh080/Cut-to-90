@@ -2,6 +2,7 @@ import type { RemindPrefs } from './reminders';
 import type { Food } from './foods';
 import type { NKey, NVec, Profile, Targets } from './nutrients';
 import { SHOP_TEMPLATE, type ShopItem } from './data/shop';
+import type { Used } from './usage';
 
 export type Slot = 'b' | 'l' | 's' | 'd';
 export const SLOTS: Slot[] = ['b', 'l', 's', 'd'];
@@ -36,6 +37,7 @@ export interface State {
   lifts: Record<string, Session>;
   active: string | null;
   prep: Record<string, Record<number, 1>>;
+  used: Used; // how often each food was logged, the amount last time and when
 }
 
 export const defaultState = (): State => ({
@@ -51,6 +53,7 @@ export const defaultState = (): State => ({
   lifts: {},
   active: null,
   prep: {},
+  used: {},
 });
 
 /** Fill any missing keys so older or partial saves keep working. */
@@ -74,6 +77,7 @@ export function migrate(raw: unknown): State {
     recent: Array.isArray(r.recent) ? r.recent : [],
     lifts: r.lifts && typeof r.lifts === 'object' ? r.lifts : {},
     prep: r.prep && typeof r.prep === 'object' ? r.prep : {},
+    used: r.used && typeof r.used === 'object' ? r.used : {},
   };
 }
 

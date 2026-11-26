@@ -1,8 +1,8 @@
 import { S, act, go, openSheet, render, save, sheetView, tab, toast, view } from '../app';
-import { dayGaps, dayLog, dayTotals, logPlanMeal, logTime, nextDay, peekDay, planDayFor, planFactor, planMeal, sessions, streak, totals, avg7, wEntries } from '../logic';
+import { copyEntries, dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, sessions, streak, totals, avg7, wEntries } from '../logic';
 import { dietOf, hasGap, val, type NKey } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Entry, type Slot } from '../state';
-import { DAYN, LOCALE, addDays, clamp, clock12, dayLabel, daysBetween, esc, fmt, nice, parseDate, plusSvg, tickSvg, today, uid, weekStart } from '../util';
+import { DAYN, LOCALE, addDays, clamp, clock12, dayLabel, daysBetween, esc, fmt, nice, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
 import { prepFor } from '../data/plan';
 import { PROG } from '../data/workouts';
 import { openLog, openSwap } from './food';
@@ -205,10 +205,11 @@ function mealRow(d: string, slot: Slot, i: number) {
   }
   if (S.prefs.plan && !L?.hide?.[slot]) {
     const m = planMeal(d, i);
-    return `<li><div class="mr">${plate(slot, false)}<div class="mt2">${status('From plan')}<span class="nm">${esc(m.name)}</span><span class="kk num">${fmt(val(m.v, 'kcal'))} kcal · ${Math.round(val(m.v, 'protein'))} g protein</span></div>
-    <button class="tick" data-act="plate" data-k="${slot}" aria-label="Mark ${name.toLowerCase()} as eaten">${tick()}</button></div>
-    <p class="note" style="margin:6px 0 0 56px">${esc(m.text)}</p>
-    <div class="macts"><button class="ghost sm" data-act="plswap" data-k="${slot}">Swap</button><button class="ghost sm" data-act="plhide" data-k="${slot}">Not today</button><button class="ghost sm" data-act="logslot" data-k="${slot}">${plus}Other food</button>${copy}</div></li>`;
+    // Logging your own food leads. The plan meal is a suggestion that takes one tap to accept.
+    return `<li><div class="mr">${plate(slot, false)}<div class="mt2">${status('Nothing yet')}<span class="nm">Log ${name.toLowerCase()}</span></div>
+    <button class="tick" data-act="logslot" data-k="${slot}" aria-label="Log ${name.toLowerCase()}">${plus}</button></div>
+    <div class="sug"><span class="sugt"><small>From your plan</small><b>${esc(m.name)}</b><small class="num">${fmt(val(m.v, 'kcal'))} kcal · ${Math.round(val(m.v, 'protein'))} g protein</small></span>
+    <span class="suga"><button class="ghost sm" data-act="plate" data-k="${slot}" aria-label="Log the plan ${name.toLowerCase()}, ${esc(m.name)}">Log it</button><button class="ghost sm" data-act="plswap" data-k="${slot}">Swap</button><button class="ghost sm" data-act="plhide" data-k="${slot}" aria-label="Hide the plan ${name.toLowerCase()} for this day">Hide</button></span></div>${copy ? `<div class="macts">${copy}</div>` : ''}</li>`;
   }
   return `<li><div class="mr">${plate(slot, false)}<div class="mt2">${status('Nothing yet')}<span class="nm">Log ${name.toLowerCase()}</span></div>
   <button class="tick" data-act="logslot" data-k="${slot}" aria-label="Log ${name.toLowerCase()}">${plus}</button></div>${copy ? `<div class="macts">${copy}</div>` : ''}</li>`;
@@ -346,16 +347,12 @@ act({
   entry: (k) => openEntry(k),
   sameyday(k) {
     const d = viewDay(),
-      y = peekDay(addDays(d, -1))?.e.filter((e) => e.slot === k) ?? [];
-    for (const e of y) {
-      const copy = { ...e, v: [...e.v], id: uid(), t: logTime(d, e.slot) };
-      if (e.items) copy.items = e.items.map(([id, g]): [number | string, number] => [id, g]);
-      dayLog(d).e.push(copy);
-    }
+      n = copyEntries(addDays(d, -1), d, k as Slot);
+    if (!n) return;
     haptic('press');
     save();
     render(true);
-    toast(`Copied ${y.length} item${y.length === 1 ? '' : 's'} from ${d === today() ? 'yesterday' : 'the day before'}`);
+    toast(`Copied ${n} food${n === 1 ? '' : 's'} from ${d === today() ? 'yesterday' : 'the day before'}`);
   },
   steps() {
     const L = dayLog(viewDay());

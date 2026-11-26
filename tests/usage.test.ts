@@ -1,0 +1,109 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { S, setState } from '../src/app';
+import { defaultState, migrate, type Entry } from '../src/state';
+import { copyEntries, logFood } from '../src/logic';
+import { lastGrams, noteUse, quickList, type Used } from '../src/usage';
+import type { Food } from '../src/foods';
+import { NKEYS } from '../src/nutrients';
+
+const food = (id: number | string, name: string, portion?: number): Food => ({ id, name, src: 'u', v: NKEYS.map(() => 1), portions: portion ? [['1 piece', portion]] : [] });
+const at = (date: string, h: number, m = 0) => new Date(`${date}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).getTime();
+const entry = (id: string, slot: Entry['slot'], t: number, extra: Partial<Entry> = {}): Entry => ({ id, slot, name: id, fid: null, g: 100, v: NKEYS.map(() => 2), t, ...extra });
+
+beforeEach(() => setState(defaultState()));
+
+describe('remembering how a food is used', () => {
+  it('counts each use and keeps the last amount and time', () => {
+    const u: Used = {};
+    noteUse(u, 7, 300, 1000);
+    noteUse(u, 7, 250, 2000);
+    expect(u['7']).toEqual([2, 250, 2000]);
+  });
+
+  it('offers the amount used last time, and the usual portion for a food never logged', () => {
+    const u: Used = {};
+    noteUse(u, 'a', 300, 1);
+    expect(lastGrams(u, food('a', 'Tenders', 17))).toBe(300);
+    expect(lastGrams(u, food('b', 'Banana', 118))).toBe(118);
+    expect(lastGrams(u, food('c', 'Rice'))).toBe(100);
+  });
+
+  it('is filled in by logging a food', () => {
+    logFood('2026-11-26', 'l', food(42, 'Tenders', 17), 300);
+    logFood('2026-11-26', 'd', food(42, 'Tenders', 17), 280);
+    expect(S.used['42'][0]).toBe(2);
+    expect(S.used['42'][1]).toBe(280);
+  });
+
+  it('survives a save from before it existed', () => {
+    const old = JSON.parse(JSON.stringify(defaultState()));
+    delete old.used;
+    expect(migrate(old).used).toEqual({});
+    expect(migrate({ ...old, used: { '5': [3, 120, 9] } }).used).toEqual({ '5': [3, 120, 9] });
+  });
+});
+
+describe('the list the log sheet opens on', () => {
+  it('puts foods used at least twice first, most used on top, then the rest by how recently they were used', () => {
+    const a = food('a', 'Oats'), b = food('b', 'Eggs'), c = food('c', 'Tea'), d = food('d', 'My dal');
+    const u: Used = { a: [5, 60, 10], b: [2, 100, 30], c: [1, 200, 40] };
+    const q = quickList([c, b, a], [d], u);
+    expect(q.most.map((f) => f.id)).toEqual(['a', 'b']);
+    expect(q.rest.map((f) => f.id)).toEqual(['c', 'd']);
+  });
+
+  it('shows no more than six most-used foods and never lists a food twice', () => {
+    const fs = Array.from({ length: 9 }, (_, i) => food('f' + i, 'F' + i));
+    const u: Used = Object.fromEntries(fs.map((f, i) => [f.id, [10 - i, 100, i]])) as Used;
+    const q = quickList(fs, [fs[0]], u);
+    expect(q.most).toHaveLength(6);
+    const all = [...q.most, ...q.rest].map((f) => f.id);
+    expect(new Set(all).size).toBe(all.length);
+    expect(all).toHaveLength(9);
+  });
+});
+
+describe('copying food from another day', () => {
+  const now = at('2026-11-26', 21, 0);
+
+  it('copies one meal to another day at the same time of day, as new entries', () => {
+    S.days['2026-11-24'] = { e: [entry('x', 'l', at('2026-11-24', 13, 5)), entry('y', 'd', at('2026-11-24', 20, 0))] };
+    expect(copyEntries('2026-11-24', '2026-11-25', 'l', now)).toBe(1);
+    const got = S.days['2026-11-25'].e;
+    expect(got).toHaveLength(1);
+    expect(got[0].id).not.toBe('x');
+    expect(got[0].t).toBe(at('2026-11-25', 13, 5));
+    expect(S.days['2026-11-24'].e).toHaveLength(2);
+  });
+
+  it('copies a whole day and keeps the items of a plan meal apart from the original', () => {
+    const items: [number, number][] = [[1, 90], [2, 200]];
+    S.days['2026-11-25'] = { e: [entry('b', 'b', at('2026-11-25', 8, 0), { items }), entry('l', 'l', at('2026-11-25', 13, 0))] };
+    expect(copyEntries('2026-11-25', '2026-11-23', undefined, now)).toBe(2);
+    const got = S.days['2026-11-23'].e;
+    expect(got.map((e) => e.slot)).toEqual(['b', 'l']);
+    got[0].items![0][1] = 5;
+    expect(S.days['2026-11-25'].e[0].items![0][1]).toBe(90);
+  });
+
+  it('never stamps a time later than now when copying into today', () => {
+    S.days['2026-11-25'] = { e: [entry('b', 'b', at('2026-11-25', 8, 0)), entry('s', 'd', at('2026-11-25', 23, 30))] };
+    copyEntries('2026-11-25', '2026-11-26', undefined, now);
+    const got = S.days['2026-11-26'].e;
+    expect(got[0].t).toBe(at('2026-11-26', 8, 0));
+    expect(got[1].t).toBe(now);
+  });
+
+  it('counts a copied food as used again, at the copied amount', () => {
+    S.days['2026-11-25'] = { e: [entry('t', 'l', at('2026-11-25', 13, 0), { fid: 42, g: 300 }), entry('q', 'l', at('2026-11-25', 13, 0), { fid: null, g: null })] };
+    S.used = { '42': [1, 250, 5] };
+    copyEntries('2026-11-25', '2026-11-26', 'l', now);
+    expect(S.used['42']).toEqual([2, 300, now]);
+    expect(Object.keys(S.used)).toEqual(['42']);
+  });
+
+  it('does nothing when the other day is empty', () => {
+    expect(copyEntries('2026-11-20', '2026-11-26', undefined, now)).toBe(0);
+    expect(S.days['2026-11-26']).toBeUndefined();
+  });
+});
