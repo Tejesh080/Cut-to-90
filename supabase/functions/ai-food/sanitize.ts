@@ -125,13 +125,35 @@ export function buildMessages(text: string, image?: string) {
   ];
 }
 
+/** A code as typed or pasted: without spaces, a line break, or quotes around it. */
+const cleanCode = (x: string | null | undefined) =>
+  (x ?? '')
+    .trim()
+    .replace(/^(["'])(.*)\1$/s, '$2')
+    .trim();
+
+/** What the server says for each reason a tester code is refused. */
+export const TESTER_REFUSED = {
+  none: 'Tester codes are not set up on the server yet',
+  short: 'The tester code saved in Supabase needs 12 characters or more',
+  wrong: 'That tester code is not right',
+} as const;
+
 /**
- * Whether a tester code sent by the app matches the AI_TESTER_CODE secret. Off unless the secret is set and at
- * least 12 characters long. Compares every character so the time taken does not give the secret away.
+ * Checks a tester code sent by the app against the AI_TESTER_CODE secret: 'ok', or why it is refused ('none': no
+ * secret set; 'short': the secret is under 12 characters; 'wrong'). Spaces and quotes pasted around either code
+ * are ignored; otherwise the match is exact. Compares every character so the time taken does not give it away.
  */
-export function testerOk(given: string | null | undefined, secret: string | null | undefined): boolean {
-  if (!secret || secret.length < 12 || !given || given.length !== secret.length) return false;
+export function testerCheck(given: string | null | undefined, rawSecret: string | null | undefined): 'ok' | keyof typeof TESTER_REFUSED {
+  const secret = cleanCode(rawSecret);
+  if (!secret) return 'none';
+  if (secret.length < 12) return 'short';
+  const code = cleanCode(given);
+  if (code.length !== secret.length) return 'wrong';
   let diff = 0;
-  for (let i = 0; i < secret.length; i++) diff |= given.charCodeAt(i) ^ secret.charCodeAt(i);
-  return diff === 0;
+  for (let i = 0; i < secret.length; i++) diff |= code.charCodeAt(i) ^ secret.charCodeAt(i);
+  return diff === 0 ? 'ok' : 'wrong';
 }
+
+/** Whether a tester code sent by the app matches the AI_TESTER_CODE secret. */
+export const testerOk = (given: string | null | undefined, secret: string | null | undefined) => testerCheck(given, secret) === 'ok';
