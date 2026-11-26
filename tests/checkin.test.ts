@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { retarget, weekCheckIn, type CheckInInput } from '../src/checkin';
+import type { WEntry } from '../src/trend';
+import { addDays } from '../src/util';
+
+const END = '2026-11-30'; // a Monday: the week checked is 23 to 29 November
+const T = { kcal: 2200, protein: 180, carbs: 200, fat: 61, fibre: 30 };
+
+/** Weigh-ins every day for `n` days up to the day before END, moving `perWeek` kg a week. */
+const weights = (n: number, start: number, perWeek: number): WEntry[] =>
+  Array.from({ length: n }, (_, i) => [addDays(END, -n + i), +(start + (perWeek / 7) * i).toFixed(2)] as WEntry);
+
+const input = (o: Partial<CheckInInput> = {}): CheckInInput => ({
+  end: END,
+  T,
+  sex: 'm',
+  eaten: () => ({ kcal: 2150, protein: 175, n: 3 }),
+  es: weights(35, 100, -0.5),
+  workouts: ['2026-11-23', '2026-11-25', '2026-11-27'],
+  planned: 4,
+  ...o,
+});
+
+describe('weekly check-in numbers', () => {
+  it('covers the 7 days to yesterday and averages calories over logged days only', () => {
+    const c = weekCheckIn(input({ eaten: (d) => (d === '2026-11-24' || d === '2026-11-30' ? { kcal: 0, protein: 0, n: 0 } : { kcal: d === '2026-11-23' ? 2800 : 2000, protein: 150, n: 2 }) }));
+    expect(c.from).toBe('2026-11-23');
+    expect(c.to).toBe('2026-11-29');
+    expect(c.logged).toBe(6);
+    expect(c.avgKcal).toBe(Math.round((2800 + 2000 * 5) / 6));
+  });
+  it('counts protein days at 90 percent of target or more', () => {
+    const c = weekCheckIn(input({ eaten: (d) => ({ kcal: 2000, protein: d < '2026-11-27' ? 162 : 161, n: 1 }) }));
+    expect(c.proteinDays).toBe(4);
+  });
+  it('counts workouts inside the week against planned gym days', () => {
+    const c = weekCheckIn(input({ workouts: ['2026-11-22', '2026-11-23', '2026-11-29', '2026-11-30'] }));
+    expect([c.workouts, c.planned]).toEqual([2, 4]);
+  });
+  it('compares the 7-day weight average with the week before', () => {
+    const c = weekCheckIn(input());
+    expect(c.wNow).not.toBeNull();
+    expect(c.wChange!).toBeCloseTo(-0.5, 1);
+  });
+  it('has no weight change without weigh-ins in both weeks', () => {
+    const c = weekCheckIn(input({ es: weights(5, 100, -0.5) }));
+    expect(c.wChange).toBeNull();
+  });
+});
+
+describe('weekly check-in advice', () => {
+  it('asks for more logging first when fewer than 4 days were logged', () => {
+    const c = weekCheckIn(input({ eaten: (d) => (d < '2026-11-26' ? { kcal: 2000, protein: 170, n: 1 } : { kcal: 0, protein: 0, n: 0 }) }));
+    expect(c.advice).toEqual({ k: 'log' });
+  });
+  it('points out eating well over target before suggesting any change', () => {
+    const c = weekCheckIn(input({ eaten: () => ({ kcal: 2500, protein: 170, n: 2 }), es: weights(35, 100, 0) }));
+    expect(c.advice).toEqual({ k: 'over', by: 300 });
+  });
+  it('suggests 150 kcal less when the average has stalled for 3 weeks', () => {
+    const c = weekCheckIn(input({ es: weights(35, 100, 0) }));
+    expect(c.advice).toEqual({ k: 'lower', to: 2050 });
+  });
+  it('never suggests going under the calorie floor', () => {
+    const at = (kcal: number) => () => ({ kcal, protein: 170, n: 2 });
+    expect(weekCheckIn(input({ es: weights(35, 100, 0), T: { ...T, kcal: 1600 }, eaten: at(1600) })).advice).toEqual({ k: 'lower', to: 1500 });
+    expect(weekCheckIn(input({ es: weights(35, 100, 0), T: { ...T, kcal: 1500 }, eaten: at(1500) })).advice).toEqual({ k: 'floor' });
+    expect(weekCheckIn(input({ es: weights(35, 100, 0), T: { ...T, kcal: 1250 }, sex: 'f', eaten: at(1250) })).advice).toEqual({ k: 'lower', to: 1200 });
+  });
+  it('suggests 150 kcal more when losing faster than 1.2 kg a week', () => {
+    const c = weekCheckIn(input({ es: weights(35, 100, -1.5) }));
+    expect(c.advice).toEqual({ k: 'raise', to: 2350 });
+  });
+  it('waits two weeks after a change before suggesting another', () => {
+    expect(weekCheckIn(input({ es: weights(35, 100, 0), adjusted: '2026-11-20' })).advice).toEqual({ k: 'wait', until: '2026-12-04' });
+    expect(weekCheckIn(input({ es: weights(35, 100, 0), adjusted: '2026-11-16' })).advice).toEqual({ k: 'lower', to: 2050 });
+  });
+  it('says on track otherwise', () => {
+    expect(weekCheckIn(input()).advice).toEqual({ k: 'ok' });
+  });
+});
+
+describe('retarget', () => {
+  it('keeps protein and fibre, sets fat to a quarter of energy and fills the rest with carbs', () => {
+    expect(retarget(T, 2050)).toEqual({ kcal: 2050, protein: 180, fat: 57, carbs: 204, fibre: 30, custom: true });
+  });
+  it('never returns negative carbs', () => {
+    expect(retarget({ ...T, protein: 400 }, 1500).carbs).toBe(0);
+  });
+});
+
+describe('saved state', () => {
+  it('loads old saves without a check-in date and keeps one when present', async () => {
+    const { migrate } = await import('../src/state');
+    const base = { days: {}, weights: {}, targets: {} };
+    expect(migrate({ ...base, prefs: { plan: true, gymDays: [], haptics: true, currency: 'INR' } }).prefs.adjusted).toBeUndefined();
+    expect(migrate({ ...base, prefs: { plan: true, gymDays: [], haptics: true, currency: 'INR', adjusted: '2026-11-20' } }).prefs.adjusted).toBe('2026-11-20');
+  });
+});

@@ -1,15 +1,18 @@
-import '@fontsource/barlow/400.css';
-import '@fontsource/barlow/500.css';
-import '@fontsource/barlow/600.css';
-import '@fontsource/barlow/700.css';
-import '@fontsource/barlow-condensed/600.css';
-import '@fontsource/barlow-condensed/700.css';
-import '@fontsource/barlow-condensed/800.css';
+import '@fontsource/host-grotesk/300.css';
+import '@fontsource/host-grotesk/400.css';
+import '@fontsource/host-grotesk/500.css';
+import '@fontsource/host-grotesk/600.css';
+import '@fontsource/host-grotesk/700.css';
 import './styles.css';
 import { ACT, FORMS, S, closeSheet, flushSave, go, render, reportError, route, setState, sheet, tab } from './app';
 import { initNative, isNative, setHaptics } from './native';
+import { startCrashReports } from './crash';
+import { applyTextScale } from './textscale';
+
+declare const __APP_VERSION__: string;
 import { prune } from './logic';
 import { loadDB } from './foods';
+import { syncReminders } from './views/remind';
 import { loadState, requestPersist } from './state';
 import { setCurrency, today } from './util';
 import './views/today';
@@ -19,6 +22,9 @@ import './views/train';
 import './views/progress';
 import './views/shop';
 import './views/settings';
+import './views/quick';
+import './views/recipe';
+import './views/pro';
 
 document.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
@@ -53,8 +59,12 @@ window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
 
 let lastDay = today();
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) void flushSave();
-  else if (today() !== lastDay) {
+  if (document.hidden) {
+    void flushSave();
+    return;
+  }
+  applyTextScale(); // the phone's text size may have changed while the app was in the background
+  if (today() !== lastDay) {
     lastDay = today();
     render();
   }
@@ -72,6 +82,7 @@ if (LIVE && /claude|anthropic/i.test(location.hostname)) {
   document.body.prepend(b);
 }
 
+applyTextScale();
 (async () => {
   setState(await loadState());
   prune(today());
@@ -79,12 +90,18 @@ if (LIVE && /claude|anthropic/i.test(location.hostname)) {
   setCurrency(S.prefs.currency);
   route();
   requestPersist();
+  startCrashReports(S.prefs.crash !== false, typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev', isNative() ? 'android' : 'web');
   void initNative({
     state: () => ({ sheetOpen: !!sheet, tab }),
     closeSheet,
     goToday: () => go('today'),
-    onPause: () => void flushSave(),
+    onPause: () => {
+      void flushSave();
+      void syncReminders();
+    },
+    onReminder: (k) => go(k === 'weigh' ? 'progress' : k === 'gym' ? 'train' : 'today'),
   });
+  void syncReminders();
   // Warm the food database in the background so search is instant later.
   const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
   idle(() => loadDB().catch(() => {}));

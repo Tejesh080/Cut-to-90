@@ -8,6 +8,7 @@ Read before larger changes:
 - `docs/superpowers/specs/2026-11-25-sign-in-and-sync-design.md` (Google sign-in and cloud sync)
 - `docs/RELEASE_CHECKLIST.md` (Google Play release steps and real-phone tests)
 - `docs/ANDROID.md` (building, installing and signing the Android app)
+- `docs/STORE_LISTING.md` (Play Store copy, screenshot captions, data safety answers)
 
 ## Commands
 
@@ -16,6 +17,7 @@ Node 22. Python 3 with `openpyxl` only for data rebuilds.
 ```bash
 npm ci              # install
 npm run dev         # local dev server
+npm run lint        # ESLint (bug-catching rules)
 npm test            # Vitest, must pass before any commit
 npm run build       # type check (tsc --noEmit) and production build into dist/
 npm run android     # build, then copy into android/ (open android/ in Android Studio)
@@ -46,9 +48,12 @@ Vanilla TypeScript (strict) with Vite 8. No UI framework. Capacitor 8 wraps the 
 - Old saves must keep loading. Any change to `State` needs a `migrate()` path and a test.
 - Calorie targets never go below 1500 kcal (men) or 1200 kcal (women), including custom targets. No medical claims or diagnoses in copy.
 - Indian Nutrient Databank rows (source `i`) are estimates of standard recipes; keep the note shown in the food detail.
+- Plain Indian foods USDA lacks or gets wrong come from IFCT 2017 (source `n`, in `scripts/build_foods.py`). Deep-fried INDB dishes count only the oil they absorb (`OIL_UPTAKE` in `scripts/build_indb.py`), and INDB vitamin D uses D3 only.
 - User-facing copy: plain English, sentence case, no em dashes.
 - Never commit secrets: `.env`, keystores (`*.jks`), API keys, `android/local.properties`. AI and billing keys belong in Supabase or GitHub secrets, never in the app.
 - Raise `versionCode` in `android/app/build.gradle` for every Play upload.
+- Dark mode in the Android app comes from `MainActivity`, which sets `<html data-theme>` from the phone's night mode, because Android WebView can report a light colour scheme in dark mode. Colour everything with `light-dark()` and the theme variables in `src/styles.css`, never with `prefers-color-scheme` alone.
+- Android's text size setting enlarges fonts but not px or em boxes. `--ts` (`src/textscale.ts`) holds the scale. Text in fixed-size boxes must be able to wrap, or size itself with `--ts`.
 
 ## Workflow
 
@@ -56,12 +61,23 @@ Several people and agents work on this repo in parallel.
 - Work on a branch (`feature/<short-name>`), never directly on `main`. Pull `main` before you start.
 - Open a pull request. CI (tests and build) and the Android APK build must be green before merging.
 - Keep pull requests to one feature so they don't collide with other agents' work.
+- Check screen changes on Android with the device check: it drives every screen on Android 35 and 36 emulators in light mode, dark mode and large text, and saves screenshots. Run it from the Actions tab (Android device check) or push an `audit/<name>` branch (`scripts/android-check.mjs`).
 
 ## Coming next
 
 Before the first launch (free app, India):
 1. Google sign-in and cloud sync with Supabase (Mumbai region), row-level security, and account deletion in the app and on the web. Design: `docs/superpowers/specs/2026-11-25-sign-in-and-sync-design.md`.
 2. Google Play release preparation from `docs/RELEASE_CHECKLIST.md`: app name and id, signing, store listing, declarations, real-phone tests, then a 14-day closed test with at least 12 testers.
-3. Haptics and motion polish, and store assets.
+3. Store assets that need the final name: icon, splash and the feature graphic. Phone screenshots are done (`docs/STORE_LISTING.md`).
 
-After the first launch: AI food logging (Supabase Edge Function calling DeepSeek, with a daily cap), the ₹30 a month tier with Google Play Billing, a plan-based shopping list in rupees, and Australia.
+Built and waiting on sign-in and billing: AI food logging (`src/ai.ts`, `src/views/ai.ts`, Edge Function `ai-food`; design `docs/superpowers/specs/2026-11-26-ai-food-logging-design.md`).
+
+Built:
+- Plan-based shopping list in rupees (`src/data/groceries.ts`)
+- Weekly check-in with one safe calorie suggestion (`src/checkin.ts`, `src/views/checkin.ts`; design `docs/superpowers/specs/2026-11-26-weekly-check-in-design.md`)
+- Workout session progress, personal bests and finish summary (`src/session.ts`)
+- Home recipes, editable, with partly known nutrients flagged in `Food.x` (`src/recipe.ts`, `src/views/recipe.ts`)
+- Optional reminders as local notifications, re-planned on start and pause (`src/reminders.ts`, `src/views/remind.ts`)
+- Backups and a food log CSV saved through the Android share sheet (`saveText()` in `src/native.ts`, `src/export.ts`). The Android WebView cannot download blobs, so never use `<a download>` for files in the app.
+
+After the first launch: the ₹30 a month tier with Google Play Billing (switches AI logging on), and Australia.

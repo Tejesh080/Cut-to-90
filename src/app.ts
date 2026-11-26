@@ -1,5 +1,8 @@
 import { writeState, type State } from './state';
 import { $, esc } from './util';
+import { settle } from './motion';
+import { noteEarlyError } from './crash';
+import { haptic } from './native';
 import { trackView } from './analytics';
 
 /** The single app state object. Views read it, actions mutate it and call save() + render(). */
@@ -40,6 +43,7 @@ const errors: { t: number; msg: string }[] = [];
 let errorShown = false;
 export const recentErrors = () => errors.slice();
 export function reportError(e: unknown) {
+  noteEarlyError(e);
   const msg = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
   errors.push({ t: Date.now(), msg: msg.slice(0, 300) });
   if (errors.length > 20) errors.shift();
@@ -53,12 +57,38 @@ export function reportError(e: unknown) {
 export const TABS = ['today', 'meals', 'train', 'progress', 'shop', 'settings', 'welcome'] as const;
 export type Tab = (typeof TABS)[number];
 export let tab: Tab = 'today';
+/** What the header shows for a screen: a small line above, the title, and optional extra HTML (a pill). */
+export interface Head {
+  sub?: string;
+  title: string;
+  extra?: string;
+}
 const views: Partial<Record<Tab, () => string>> = {};
 const after: Partial<Record<Tab, () => void>> = {};
-export const view = (t: Tab, fn: () => string, afterRender?: () => void) => {
+const heads: Partial<Record<Tab, () => Head>> = {};
+export const view = (t: Tab, fn: () => string, afterRender?: () => void, head?: () => Head) => {
   views[t] = fn;
   if (afterRender) after[t] = afterRender;
+  if (head) heads[t] = head;
 };
+const TAB_INDEX: Partial<Record<Tab, number>> = { today: 0, meals: 1, train: 2, progress: 3, shop: 4 };
+
+function renderHead() {
+  const h = heads[tab]?.() ?? { title: 'Cut to 90' };
+  const set = (sel: string, html: string) => {
+    const el = $(sel);
+    if (el && el.innerHTML !== html) el.innerHTML = html;
+  };
+  set('#tsub', h.sub ? esc(h.sub) : '');
+  set('#ttitle', esc(h.title));
+  set('#tpill', h.extra ?? '');
+  const tabs = $('.tabs');
+  const i = TAB_INDEX[tab];
+  if (tabs) {
+    tabs.style.setProperty('--ti', String(i ?? 0));
+    tabs.classList.toggle('noind', i == null);
+  }
+}
 
 let pending = false;
 /** Re-render the current tab. Skipped while the user is typing in the view, unless forced. */
@@ -72,11 +102,13 @@ export function render(force = false) {
   document.body.dataset.tab = tab;
   const v = $('#view')!;
   v.innerHTML = (views[tab] ?? views.today!)();
+  renderHead();
   document.querySelectorAll<HTMLAnchorElement>('.tabs a, .gear').forEach((a) => {
     const k = a.dataset.k ?? (a.classList.contains('gear') ? 'settings' : '');
     a.setAttribute('aria-current', k === tab ? 'page' : 'false');
   });
   after[tab]?.();
+  settle(v);
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('focusout', () => setTimeout(() => pending && render(), 0));
@@ -87,9 +119,17 @@ export function route() {
   const next: Tab = !S.profile ? 'welcome' : (TABS as readonly string[]).includes(h) && h !== 'welcome' ? h : 'today';
   const changed = next !== tab;
   tab = next;
+  if (changed) enter();
   render(true);
   if (changed) window.scrollTo(0, 0);
   trackView(tab);
+}
+let enterTimer: number | undefined;
+/** Plays the screen's entry animation once, on arrival, not on every re-render. */
+function enter() {
+  document.body.classList.add('enter');
+  clearTimeout(enterTimer);
+  enterTimer = window.setTimeout(() => document.body.classList.remove('enter'), 900);
 }
 export function go(t: Tab) {
   if (location.hash === '#' + t) route();
@@ -106,18 +146,23 @@ export function toast(msg: string) {
 }
 
 // ---------- bottom sheet ----------
-type SheetFn = () => { title: string; body: string };
+type SheetFn = () => { title: string; body: string; sub?: string };
 const sheets: Record<string, SheetFn> = {};
 export const sheetView = (k: string, fn: SheetFn) => (sheets[k] = fn);
 export let sheet: string | null = null;
 let lastFocus: HTMLElement | null = null;
+let outTimer: number | undefined;
+const xSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
 export function openSheet(k: string) {
-  if (!sheet) lastFocus = document.activeElement as HTMLElement;
+  const fresh = !sheet;
+  if (fresh) lastFocus = document.activeElement as HTMLElement;
   sheet = k;
-  renderSheet();
+  clearTimeout(outTimer);
+  renderSheet(fresh);
 }
-export function renderSheet() {
+/** Draws the open sheet. `fresh` plays the slide-up; a re-render of an open sheet must not replay it. */
+export function renderSheet(fresh = false) {
   const el = $('#sheet')!;
   if (!sheet) {
     el.innerHTML = '';
@@ -125,15 +170,33 @@ export function renderSheet() {
     return;
   }
   const s = sheets[sheet]();
-  el.innerHTML = `<div class="sheet-bg" data-act="sheetbg"><div class="sheet-p" role="dialog" aria-modal="true" aria-labelledby="sheet-t">
-  <div class="sheet-h"><h2 id="sheet-t">${s.title}</h2><button class="x" data-act="closesheet" aria-label="Close">&times;</button></div>
+  const sub = s.sub ? `<p>${s.sub}</p>` : '';
+  const scroll = el.querySelector('.sheet-b')?.scrollTop ?? 0;
+  el.innerHTML = `<div class="sheet-bg" data-act="sheetbg" style="${fresh ? '' : 'animation:none'}"><div class="sheet-p" role="dialog" aria-modal="true" aria-labelledby="sheet-t" style="${fresh ? '' : 'animation:none'}">
+  <div class="sheet-h"><div><div style="flex:1;min-width:0"><h2 id="sheet-t">${s.title}</h2>${sub}</div><button class="x" data-act="closesheet" aria-label="Close">${xSvg}</button></div></div>
   <div class="sheet-b">${s.body}</div></div></div>`;
+  if (!fresh) {
+    const b = el.querySelector('.sheet-b');
+    if (b) b.scrollTop = scroll;
+  }
   document.body.classList.add('locked');
+  settle(el);
 }
+/** Run when any sheet closes, however it was closed (the camera must stop, for example). */
+export const sheetClosers: (() => void)[] = [];
 export function closeSheet() {
+  if (!sheet) return;
   sheet = null;
-  renderSheet();
-  lastFocus?.focus?.();
+  sheetClosers.forEach((f) => f());
+  document.body.classList.remove('locked');
+  const el = $('#sheet')!;
+  const bg = el.firstElementChild as HTMLElement | null;
+  if (bg && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    bg.classList.add('out');
+    bg.style.pointerEvents = 'none';
+    outTimer = window.setTimeout(() => !sheet && (el.innerHTML = ''), 260);
+  } else el.innerHTML = '';
+  lastFocus?.focus?.({ preventScroll: true });
 }
 act({
   closesheet: () => closeSheet(),
@@ -145,4 +208,35 @@ if (typeof document !== 'undefined') {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && sheet) closeSheet();
   });
+  // Drag the sheet's header down to close it; a short drag springs back.
+  let drag: { y: number; t: number; dy: number; p: HTMLElement } | null = null;
+  document.addEventListener('pointerdown', (e) => {
+    const h = (e.target as HTMLElement).closest?.('.sheet-h');
+    if (!h || (e.target as HTMLElement).closest('button,a,input')) return;
+    const p = h.closest<HTMLElement>('.sheet-p')!;
+    drag = { y: e.clientY, t: Date.now(), dy: 0, p };
+    p.style.transition = 'none';
+    p.style.animation = 'none';
+    (h as HTMLElement).setPointerCapture?.(e.pointerId);
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const raw = e.clientY - drag.y;
+    drag.dy = raw > 0 ? raw : raw / 6;
+    drag.p.style.transform = `translateY(${drag.dy.toFixed(1)}px)`;
+  });
+  const end = () => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    const speed = d.dy / Math.max(1, Date.now() - d.t);
+    d.p.style.transition = 'transform 440ms var(--drawer)';
+    if (d.dy > 80 || (d.dy > 24 && speed > 0.5)) {
+      d.p.style.transform = 'translateY(105%)';
+      haptic('tap');
+      closeSheet();
+    } else d.p.style.transform = '';
+  };
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
 }

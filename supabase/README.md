@@ -19,6 +19,10 @@ Two choices differ from the first draft of the design (section 6), for simpler a
 - **One JSON table instead of a table per data type.** One security rule and one push and pull path to get right, and changes to the app's saved data need no database migration. Constraints still check the kind, id length (64 characters) and record size (64 kB).
 - **Writes only through `sync_push`**, a `security definer` function that always uses the caller's own user id and takes a per-user lock. Clients can read their own rows directly but cannot insert or update the table.
 
+## AI food logging (not live yet)
+
+`migrations/20261126000000_ai.sql` adds `entitlements` (who has Pro, written only by billing), `ai_usage` (AI logs per user per day) and the service-role-only functions `ai_take(user, cap)` and `ai_refund(user)`. `functions/ai-food/` is the Edge Function that checks Pro and the daily cap, then asks DeepSeek. Design: `docs/superpowers/specs/2026-11-26-ai-food-logging-design.md`. Applied and deployed on 26 November 2026 (see below). The DeepSeek key goes in Supabase secrets as `DEEPSEEK_API_KEY`, never in the app; until it is added the function answers "not switched on yet" and gives the use back.
+
 ## Security
 
 - Row level security is on. Signed-in users can select only their own rows. Signed-out requests can do nothing.
@@ -34,3 +38,4 @@ Apply migrations in filename order, either with the Supabase CLI (`supabase db p
 - Project `Cut-to-90`, ref `yqgvnqeexiytedrwjkzw`, region `ap-south-1` (Mumbai), in the free organization "Tejesh". Upgrade the organization to Pro in place before public launch (daily backups).
 - 25 November 2026: `20261125000000_sync.sql` applied (recorded in Supabase as migration `sync`). A rolled-back smoke test on the live database confirmed: a signed-in user can push and pull their own records, cannot insert into the table directly, cannot see another user's records, and signed-out requests are refused.
 - Security advisor: two warnings that signed-in users can run `SECURITY DEFINER` functions (`sync_push`, `delete_my_account`). Both are intended: each acts only on the caller's own `auth.uid()`, and direct writes to the table are revoked. Performance advisor: the `sync_records_user_rev` index is unused only because there is no data yet.
+- 26 November 2026: `20261126000000_ai.sql` applied (recorded as migration `ai`) and Edge Function `ai-food` deployed (JWT required). A rolled-back smoke test confirmed: no Pro returns -1, uses count up to the cap then return -2, and signed-in users cannot call `ai_take`. A request without sign-in is refused with 401. The security advisor shows only the two intended warnings above.

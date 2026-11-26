@@ -1,7 +1,9 @@
-import { S, act, go, render, save, toast, view } from '../app';
+import { S, act, go, openSheet, render, save, sheetView, view } from '../app';
 import { lastSets, nextDay, sessions } from '../logic';
+import { restLeft, sessionProgress, sessionSummary } from '../session';
+import { tw, twAttr } from '../motion';
 import type { Session } from '../state';
-import { $, DAYS, LOCALE, dowOf, esc, fmt, nice, num, pad, sum, tickSvg, today, weekStart } from '../util';
+import { $, DAYN, DAYS, LOCALE, addDays, dowOf, esc, fmt, nice, num, pad, parseDate, tickSvg, today, weekStart } from '../util';
 import { EX, ORDER, PROG, topOfRange, type Prescription } from '../data/workouts';
 import { haptic, isNative } from '../native';
 import { videoSrc } from '../video';
@@ -11,6 +13,30 @@ const videoOn = new Set<string>();
 const photoOn = new Set<string>();
 let discardArm = false;
 
+/** This week, Monday first: done, missed or upcoming gym days, and today. */
+/** "3 × 8-12 each leg" as HTML: the sets and reps never split across lines, so large text can only wrap "each leg". */
+export function setsReps(sets: number, reps: string) {
+  const m = /^(.*?)( each leg)?$/.exec(reps)!;
+  return `<span class="nw">${sets} × ${m[1]}</span>${m[2] ?? ''}`;
+}
+
+export function trainWeek(d: string, gymDays: number[], did: Set<number>) {
+  const ws = weekStart(d);
+  return DAYS.map((n, i) => {
+    const day = addDays(ws, i),
+      gym = gymDays.includes(i),
+      done = did.has(i),
+      missed = gym && !done && day < d;
+    return {
+      letter: n[0],
+      day: parseDate(day).getDate(),
+      now: day === d,
+      cls: done ? 'did' : missed ? 'gym miss' : gym ? 'gym' : '',
+      label: `${DAYN[i]}${gym ? ', gym day' : ''}${done ? ', done' : missed ? ', missed' : ''}`,
+    };
+  });
+}
+
 function vTrain() {
   const a = S.active ? S.lifts[S.active] : null;
   if (a) return vSession(a);
@@ -19,22 +45,45 @@ function vTrain() {
     ws = weekStart(d),
     days = S.prefs.gymDays;
   const did = new Set(sessions().filter((s) => s.done && s.date >= ws).map((s) => dowOf(s.date)));
-  return `<section class="wrap"><h2 style="margin-top:4px">Training</h2>
-  <p class="note">Four sessions on rotation: Upper A, Lower A, Upper B, Lower B. Miss a day and the next session just waits for you. Change your gym days in Settings.</p>
-  <div class="week">${DAYS.map((n, i) => `<div class="wd ${days.includes(i) ? 'gym' : ''} ${did.has(i) ? 'did' : ''} ${i === dowOf(d) ? 'now' : ''}">${n}<i></i></div>`).join('')}</div>
-  <p class="note">Red ring: planned gym day. Green: done.</p>
-  <div class="sess">${ORDER.map((k) => {
-    const p = PROG[k];
-    return `<div class="card"><h3>${p.n} <small>${p.t}${k === nd ? ', up next' : ''}</small></h3><ol>${p.x.map((x) => `<li>${EX[x[0]].n}: ${x[1]} x ${x[2]}</li>`).join('')}</ol><button class="${k === nd ? 'btn' : 'ghost'}" data-act="start" data-k="${k}">Start ${p.n}</button></div>`;
-  }).join('')}</div>
-  <div class="card" style="margin-top:16px"><h3>How each session runs</h3><ul class="cues"><li>Warm up 5 minutes on the bike, then 2 lighter ramp-up sets on the first lift.</li><li>Leave 1 to 2 reps in the tank on every set.</li><li>When every set hits the top of the rep range, add 2.5 kg (or the next dumbbell) next time.</li><li>Finish with a 10 to 15 minute incline walk at 10 to 12% and about 5 km/h.</li><li>Keep your 10,000 steps on rest days.</li></ul>
+  const list = (k: string) => `<ol class="exl">${PROG[k].x.map((x) => `<li><span>${EX[x[0]].n}</span><b class="num">${setsReps(x[1], x[2])}</b></li>`).join('')}</ol>`;
+  const next = PROG[nd];
+  const doneN = did.size;
+  return `<section class="wrap">
+  <div class="wk tw" role="list" aria-label="This week">${trainWeek(d, days, did)
+    .map((w) => `<div role="listitem" class="${w.now ? 'now' : ''}" aria-label="${w.label}">${w.letter}<span class="r ${w.cls}">${w.cls === 'did' ? tickSvg : w.day}</span></div>`)
+    .join('')}</div>
+  <p class="note">Ringed days are gym days. ${doneN} of ${days.length} sessions done this week.</p>
+  <div class="card nextup"><span class="upill">Up next</span><h2>${next.n}</h2><p class="note" style="margin:0">${next.t} · ${next.x.length} exercises · about an hour plus a 10 to 15 minute walk</p>
+  ${list(nd)}<button class="btn wide" data-act="start" data-k="${nd}">Start ${next.n}</button></div>
+  <div class="sec"><h2>The rotation</h2><small>Miss a day and the next one waits</small></div>
+  <div class="stack12">${ORDER.filter((k) => k !== nd)
+    .map((k) => `<details class="card sesd"><summary><span><b>${PROG[k].n}</b><small>${PROG[k].t} · ${PROG[k].x.length} exercises</small></span></summary>${list(k)}<button class="ghost" data-act="start" data-k="${k}">Start ${PROG[k].n}</button></details>`)
+    .join('')}</div>
+  <div class="card" style="margin-top:12px"><h3>How each session runs</h3><ul class="cues"><li>Warm up 5 minutes on the bike, then 2 lighter ramp-up sets on the first lift.</li><li>Leave 1 to 2 reps in the tank on every set.</li><li>When every set hits the top of the rep range, add 2.5 kg (or the next dumbbell) next time.</li><li>Finish with a 10 to 15 minute incline walk at 10 to 12% and about 5 km/h.</li><li>Keep your 10,000 steps on rest days.</li></ul>
   <p class="note">New to lifting, injured, or managing a health condition? Get a trainer or physio to check your technique first.</p></div></section>`;
 }
 
+const MAX_MIN = 240; // a session left open for hours has no meaningful duration
+const elapsed = (t0: number, now = Date.now()) => Math.max(1, Math.floor((now - t0) / 60000));
+
+function progressCard(s: Session) {
+  const p = PROG[s.day],
+    g = sessionProgress(s, p.x),
+    pct = g.total ? (g.done / g.total) * 100 : 0,
+    mins = elapsed(s.t0),
+    next = g.current ? EX[g.current].n : 'the incline walk';
+  return `<div class="card sprog">
+  <div class="sp1"><b class="num">${g.done}</b><span>of ${g.total} sets</span>${mins <= MAX_MIN ? `<span class="spt num" id="spmin">${mins} min</span>` : ''}</div>
+  <div class="prog" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax="${g.total}" aria-valuenow="${g.done}"><i ${twAttr('sprog')} style="${tw('sprog', 'width', pct.toFixed(1) + '%', '0%')}"></i></div>
+  <small>${g.volume ? `${fmt(g.volume)} kg moved · ` : ''}${g.done === g.total && g.total ? 'All sets done. Finish with the walk.' : `Up next: ${esc(next)}`}</small></div>`;
+}
+
 function vSession(s: Session) {
-  const p = PROG[s.day];
-  return `<section class="wrap"><small>${nice(s.date)}, started ${new Date(s.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}</small><h2 style="margin:0">${p.n}: ${p.t}</h2>
-  ${p.x.map((x) => exCard(s, x)).join('')}
+  const p = PROG[s.day],
+    cur = sessionProgress(s, p.x).current;
+  return `<section class="wrap">
+  ${progressCard(s)}
+  ${p.x.map((x, i) => exCard(s, x, i, p.x.length, x[0] === cur)).join('')}
   <div class="ex"><div class="exh"><h3>Finisher: incline walk</h3><span class="tgt">10 to 15 min</span></div><p class="note">Treadmill at 10 to 12% incline, about 5 km/h. Easy enough to talk.</p></div>
   <div class="row" style="margin:18px 0"><button class="btn" data-act="finish">Finish workout</button><button class="ghost" data-act="discard">${discardArm ? 'Tap again to discard' : 'Discard'}</button></div></section>`;
 }
@@ -49,20 +98,21 @@ function player(k: string) {
   return `<button class="player ${photo ? 'photo' : ''}" data-act="vplay" data-k="${k}" aria-label="${photo ? 'Stop demo' : 'Play ' + esc(e.n) + ' video'}"><i class="f0" style="background-image:url(demos/${k}.jpg)"></i><i class="f1" style="background-image:url(demos/${k}.jpg)"></i><span class="ph">${label}</span>${photo ? '' : '<span class="pb"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg></span>'}</button>`;
 }
 
-function exCard(s: Session, [k, n, range, rest]: Prescription) {
+function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count: number, isCur: boolean) {
   const e = EX[k],
     sets = s.ex[k] ?? [],
     last = lastSets(k, s.id),
     tp = topOfRange(range),
     sec = /s$/.test(range);
-  let hint = 'First time: pick a weight you could lift 2 more times than the target.';
+  let hint = 'First time: pick a weight you could lift for 2 more reps than the target.';
   if (last) {
-    const ls = last.map((x) => `${x.kg || 0}${sec ? '' : ' kg'} x ${x.r || 0}`).join(', ');
+    const ls = last.map((x) => `${x.kg || 0}${sec ? '' : ' kg'} × ${x.r || 0}`).join(', ');
     const hit = tp != null && last.length >= n && last.every((x) => +x.r >= tp);
     hint = `Last time: ${ls}. ` + (hit ? (sec ? 'Add 10 seconds or a plate on your back.' : 'You hit the top of the range: add 2.5 kg or the next dumbbell.') : 'Beat it by one rep on at least one set.');
   }
-  const open = openEx.has(k);
-  return `<div class="ex" id="ex-${k}"><div class="exh"><h3>${e.n}</h3><span class="tgt">${n} x ${range}</span></div>
+  const open = openEx.has(k),
+    fin = sets.length > 0 && sets.every((x) => x.ok);
+  return `<div class="ex${isCur ? ' cur' : ''}${fin ? ' fin' : ''}" id="ex-${k}"><span class="exn">${isCur ? 'Now · ' : ''}${i + 1} of ${count}</span><div class="exh"><h3>${e.n}</h3>${fin ? `<span class="tgt ok">${tickSvg}Done</span>` : `<span class="tgt">${setsReps(n, range)}</span>`}</div>
   <small>${e.m} · rest ${rest >= 120 ? rest / 60 + ' min' : rest + ' s'}</small>
   <p class="hint">${hint}</p>
   <div class="sets"><div class="set seth"><span></span><span>${sec ? 'Added kg' : 'kg'}</span><span>${sec ? 'Seconds' : 'Reps'}</span><span></span></div>
@@ -71,15 +121,23 @@ function exCard(s: Session, [k, n, range, rest]: Prescription) {
   ${open ? `${player(k)}<ul class="cues">${e.c.map((c) => `<li>${c}</li>`).join('')}</ul>${videoOn.has(k) ? `<button class="link" data-act="vstop" data-k="${k}">Close video</button>` : `<button class="link" data-act="vphoto" data-k="${k}">${photoOn.has(k) ? 'Stop photo demo' : 'Show start and end positions instead'}</button>`}` : ''}</div>`;
 }
 
-view('train', vTrain);
+view('train', vTrain, undefined, () => {
+  const s = S.active ? S.lifts[S.active] : null;
+  if (!s) return { sub: 'Four sessions on rotation', title: 'Training' };
+  const p = PROG[s.day];
+  return { sub: `${nice(s.date)}, started ${new Date(s.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}`, title: `${p.n}: ${p.t}` };
+});
 
 // ---------- rest timer ----------
-let rest: { end: number; name: string; done?: boolean } | null = null;
+// Drawn once, then only the clock and the draining bar change, so a tap on +30 s or Skip is never lost to a
+// redraw mid-press.
+let rest: { end: number; total: number; name: string; done?: boolean } | null = null;
 let restT: number | undefined;
 function startRest(sec: number, name: string) {
-  rest = { end: Date.now() + sec * 1000, name };
+  rest = { end: Date.now() + sec * 1000, total: sec, name };
   clearInterval(restT);
   restT = window.setInterval(drawRest, 250);
+  $('#restbar')!.innerHTML = '';
   drawRest();
 }
 function drawRest() {
@@ -90,32 +148,74 @@ function drawRest() {
     clearInterval(restT);
     return;
   }
-  const left = Math.ceil((rest.end - Date.now()) / 1000);
+  const { left, frac } = restLeft(rest, Date.now());
   if (left <= 0) {
     if (!rest.done) {
       rest.done = true;
+      haptic('success');
       try {
         navigator.vibrate?.([200, 100, 200]);
       } catch {
         /* not supported */
       }
+      el.innerHTML = `<div class="rest go" role="status"><b>Go</b><span class="rl">Rest over. Next set of ${esc(rest.name)}.</span><button data-act="restskip">Close</button></div>`;
     }
-    el.innerHTML = `<div class="rest go" role="status"><b>Go</b><span class="rl">Rest over. Next set of ${esc(rest.name)}.</span><button data-act="restskip">Close</button></div>`;
     if (left < -20) {
       rest = null;
       drawRest();
     }
     return;
   }
-  el.innerHTML = `<div class="rest" role="timer"><b>${Math.floor(left / 60)}:${pad(left % 60)}</b><span class="rl">Rest, then ${esc(rest.name)}</span><button data-act="restadd">+30 s</button><button data-act="restskip">Skip</button></div>`;
+  const clock = `${Math.floor(left / 60)}:${pad(left % 60)}`;
+  const live = el.querySelector<HTMLElement>('.rest:not(.go)');
+  if (live) {
+    live.querySelector('b')!.textContent = clock;
+    live.style.setProperty('--f', frac.toFixed(3));
+    return;
+  }
+  el.innerHTML = `<div class="rest" role="timer" aria-label="Rest timer" style="--f:${frac.toFixed(3)}"><i class="rbar" aria-hidden="true"></i><b>${clock}</b><span class="rl">Rest, then ${esc(rest.name)}</span><button data-act="restadd">+30 s</button><button data-act="restskip">Skip</button></div>`;
 }
-setInterval(() => {
-  document.querySelectorAll('.player.photo').forEach((d) => {
-    d.classList.toggle('alt');
-    const p = d.querySelector('.ph');
-    if (p) p.textContent = d.classList.contains('alt') ? 'End position' : 'Start position';
-  });
-}, 1300);
+if (typeof document !== 'undefined') {
+  // The minutes on the session card tick while the screen is open.
+  setInterval(() => {
+    const m = $('#spmin');
+    const s = S?.active ? S.lifts[S.active] : null;
+    if (m && s) m.textContent = `${elapsed(s.t0)} min`;
+  }, 20000);
+  setInterval(() => {
+    document.querySelectorAll('.player.photo').forEach((d) => {
+      d.classList.toggle('alt');
+      const p = d.querySelector('.ph');
+      if (p) p.textContent = d.classList.contains('alt') ? 'End position' : 'Start position';
+    });
+  }, 1300);
+}
+
+// ---------- finish summary ----------
+let lastDone: string | null = null;
+const kgText = (kg: number) => (Number.isInteger(kg) ? String(kg) : kg.toFixed(1));
+const trophy =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0Z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4v3h-4z"/></svg>';
+sheetView('done', () => {
+  const s = lastDone ? S.lifts[lastDone] : null;
+  if (!s) return { title: 'Workout saved', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
+  const p = PROG[s.day],
+    out = sessionSummary(s, sessions(), p.x, Date.now());
+  const stats = [
+    [String(out.sets), out.sets === 1 ? 'set' : 'sets'],
+    ...(out.minutes <= MAX_MIN ? [[String(out.minutes), out.minutes === 1 ? 'minute' : 'minutes']] : []),
+    [fmt(out.volume), 'kg moved'],
+  ];
+  const prs = out.prs.length
+    ? `<div class="card prs"><h3>${trophy}New personal best${out.prs.length > 1 ? 's' : ''}</h3><ul>${out.prs.map((r) => `<li><span>${esc(EX[r.k].n)}</span><b class="num">${kgText(r.kg)} kg × ${r.r}</b></li>`).join('')}</ul><p class="note">Judged on estimated one-rep max, so more weight or more reps both count.</p></div>`
+    : `<p class="note donenote">No new bests this time. Next session, beat last time by one rep on at least one set.</p>`;
+  return {
+    title: `${p.n} done`,
+    sub: `${p.t} · ${nice(s.date)}`,
+    body: `<div class="card dstats" style="--n:${stats.length}">${stats.map(([v, l]) => `<div><b class="num">${v}</b><small>${l}</small></div>`).join('')}</div>
+  ${prs}<button class="btn wide" data-act="closesheet">Done</button>`,
+  };
+});
 
 // ---------- actions ----------
 function startSession(day: string) {
@@ -132,6 +232,7 @@ function startSession(day: string) {
   S.active = id;
   save();
   go('train');
+  window.scrollTo({ top: 0 });
 }
 const cur = () => (S.active ? S.lifts[S.active] : null);
 
@@ -191,7 +292,6 @@ act({
   finish() {
     const s = cur();
     if (!s) return;
-    const sets = Object.values(s.ex).flat().filter((x) => x.ok);
     s.done = 1;
     s.t1 = Date.now();
     S.active = null;
@@ -199,8 +299,9 @@ act({
     drawRest();
     save();
     haptic('success');
-    toast(`${PROG[s.day].n} done: ${sets.length} set${sets.length === 1 ? '' : 's'}, ${fmt(sum(sets, (x) => (+x.kg || 0) * (+x.r || 0)))} kg moved`);
+    lastDone = s.id;
     render(true);
+    openSheet('done');
   },
   discard() {
     if (!discardArm) {
@@ -220,6 +321,7 @@ act({
   restadd() {
     if (rest) {
       rest.end += 30000;
+      rest.total += 30;
       rest.done = false;
       drawRest();
     }
@@ -240,26 +342,28 @@ function setField(t: HTMLInputElement) {
   else row.r = v == null ? '' : v;
   return s;
 }
-document.addEventListener('input', (e) => {
-  const t = e.target as HTMLInputElement;
-  if (t.dataset?.set) setField(t);
-});
-document.addEventListener('change', (e) => {
-  const t = e.target as HTMLInputElement;
-  if (!t.dataset?.set) return;
-  const s = setField(t);
-  if (!s) return;
-  const [ex, i, f] = t.dataset.set.split('|');
-  if (f === 'kg' && t.value !== '') {
-    // Carry the weight down to later empty sets. Update the inputs in place: re-rendering here would
-    // swallow the tap on the tick button that caused this blur.
-    s.ex[ex].forEach((x, j) => {
-      if (j > +i && !x.ok && x.kg === '') {
-        x.kg = num(t.value) ?? '';
-        const el = document.querySelector<HTMLInputElement>(`[data-set="${ex}|${j}|kg"]`);
-        if (el) el.value = String(x.kg);
-      }
-    });
-  }
-  save();
-});
+if (typeof document !== 'undefined') {
+  document.addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.dataset?.set) setField(t);
+  });
+  document.addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (!t.dataset?.set) return;
+    const s = setField(t);
+    if (!s) return;
+    const [ex, i, f] = t.dataset.set.split('|');
+    if (f === 'kg' && t.value !== '') {
+      // Carry the weight down to later empty sets. Update the inputs in place: re-rendering here would
+      // swallow the tap on the tick button that caused this blur.
+      s.ex[ex].forEach((x, j) => {
+        if (j > +i && !x.ok && x.kg === '') {
+          x.kg = num(t.value) ?? '';
+          const el = document.querySelector<HTMLInputElement>(`[data-set="${ex}|${j}|kg"]`);
+          if (el) el.value = String(x.kg);
+        }
+      });
+    }
+    save();
+  });
+}

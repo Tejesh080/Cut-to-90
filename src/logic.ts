@@ -19,6 +19,7 @@ export const dayGaps = (d: string): Set<NKey> => nutrientGaps(S.days[d]?.e ?? []
 
 export function logFood(date: string, slot: Slot, f: Food, grams: number): Entry {
   const e: Entry = { id: uid(), slot, name: f.brand ? `${f.name} (${f.brand})` : f.name, fid: f.id, g: grams, v: forGrams(f, grams), t: Date.now() };
+  if (f.x?.length) e.x = [...f.x];
   dayLog(date).e.push(e);
   rememberFood(f);
   return e;
@@ -86,13 +87,49 @@ export function removeEntry(id: string) {
 
 export function rememberFood(f: Food) {
   const snap: Food = { id: f.id, name: f.name, src: f.src, v: f.v, portions: f.portions.slice(0, 4), brand: f.brand };
+  if (f.diet) snap.diet = f.diet;
+  if (f.jain) snap.jain = true;
+  if (f.x?.length) snap.x = [...f.x];
   S.recent = [snap, ...S.recent.filter((x) => x.id !== f.id)].slice(0, 30);
+}
+
+/** Replaces a food of the user's own after an edit, keeping its place in your foods and recent foods. */
+export function updateOwnFood(f: Food) {
+  const i = S.myFoods.findIndex((m) => m.id === f.id);
+  if (i < 0) return false;
+  S.myFoods[i] = f;
+  const r = S.recent.findIndex((m) => m.id === f.id);
+  if (r >= 0) {
+    rememberFood(f);
+    const [snap] = S.recent.splice(0, 1);
+    S.recent.splice(r, 0, snap);
+  }
+  return true;
+}
+
+/** Removes a food of the user's own (a label food, barcode product or recipe). Entries already logged keep their values. */
+export function forgetFood(id: Food['id']) {
+  const n = S.myFoods.length;
+  S.myFoods = S.myFoods.filter((f) => f.id !== id);
+  S.recent = S.recent.filter((f) => f.id !== id);
+  return S.myFoods.length < n;
 }
 
 export const planDayFor = (date: string) => (parseDate(date).getDay() + 6) % 7;
 export const planMeal = (date: string, slotIdx: number, s: Pick<State, 'profile' | 'prefs' | 'targets'> = S): PlanMeal => {
   return scaledPlanDay(planDayFor(date), s)[slotIdx];
 };
+
+/** Days in a row with something logged, counting back from today (or from yesterday if today is still empty). */
+export function streak(todayIso: string, days: Record<string, DayLog> = S.days): number {
+  let d = days[todayIso]?.e.length ? todayIso : addDays(todayIso, -1);
+  let n = 0;
+  while (days[d]?.e.length && n < 3650) {
+    n++;
+    d = addDays(d, -1);
+  }
+  return n;
+}
 
 /** Drop food logs older than ~13 months to keep storage small (weights and workouts are kept). */
 export function prune(todayIso: string) {

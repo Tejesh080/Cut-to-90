@@ -10,9 +10,10 @@ const atLeast = (gap: boolean) => (gap ? 'at least ' : '');
 export const mbar = (label: string, x: number, t: number, gap = false) =>
   `<div class="mbar"><small><span>${label}</span><span>${atLeast(gap)}${Math.round(x)} / ${t} g</span></small><i><b style="width:${clamp((x / (t || 1)) * 100, 0, 100).toFixed(0)}%"></b></i></div>`;
 
-export function microCard(tot: NVec, open = false, title = 'Vitamins and minerals', gaps: ReadonlySet<NKey> = new Set()) {
+/** The micronutrient rows with how many are at target, shared by the card here and Today's macro card. */
+export function microRows(tot: NVec, gaps: ReadonlySet<NKey> = new Set()) {
   const p = S.profile;
-  if (!p) return '';
+  if (!p) return null;
   const list = microTargets(p, S.targets.kcal);
   let onTarget = 0,
     counted = 0,
@@ -43,7 +44,14 @@ export function microCard(tot: NVec, open = false, title = 'Vitamins and mineral
   const gapNote = partial
     ? ' "At least" means some foods here have no data for that nutrient, so the real amount is likely higher. Indian recipes have no vitamin B12, sugar or omega-3 data, and quick adds have no vitamin or mineral data.'
     : '';
-  return `<details class="card" ${open ? 'open' : ''} style="margin-top:16px"><summary><span style="flex:1">${title}</span><small>${onTarget} of ${counted} at target</small></summary>
-  <div class="micros">${rows}</div>
-  <p class="note" style="margin-top:10px">Targets are ICMR-NIN 2020 values for Indian adults of your age and sex. Green means you've hit it, yellow means under half.${gapNote}</p></details>`;
+  const note = `Targets are ICMR-NIN 2020 values for Indian adults of your age and sex. Green means you've hit it, amber means under half.${gapNote}`;
+  return { rows, onTarget, counted, note };
+}
+
+export function microCard(tot: NVec, open = false, title = 'Vitamins and minerals', gaps: ReadonlySet<NKey> = new Set()) {
+  const m = microRows(tot, gaps);
+  if (!m) return '';
+  return `<details class="card" ${open ? 'open' : ''} style="margin-top:12px"><summary><span style="flex:1">${title}</span><small>${m.onTarget} of ${m.counted} at target</small></summary>
+  <div class="micros">${m.rows}</div>
+  <p class="note" style="margin-top:10px">${m.note}</p></details>`;
 }

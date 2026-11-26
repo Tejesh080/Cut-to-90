@@ -1,0 +1,141 @@
+import { S, act, openSheet, renderSheet, save, sheetView, toast } from '../app';
+import { SRC_LABEL, defaultGrams, forGrams, search, type Food } from '../foods';
+import { val } from '../nutrients';
+import { buildRecipe, recipeIssue, recipeServing, type RecipeItem } from '../recipe';
+import { $, esc, fmt, num, uid } from '../util';
+import { haptic } from '../native';
+import { backToSearch, nutriBoxes, selectedFood, showFood } from './food';
+import { updateOwnFood } from '../logic';
+
+// The home recipe builder: ingredients by raw weight, servings, and an optional cooked weight.
+// The draft stays in memory until it's saved, so closing the sheet by mistake loses nothing.
+
+const R = { name: '', items: [] as RecipeItem[], servings: 4, cooked: null as number | null, q: '', editId: null as Food['id'] | null };
+const fresh = () => Object.assign(R, { name: '', items: [], servings: 4, cooked: null, q: '', editId: null });
+let found: Food[] = [];
+const xSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+
+const line = (f: Food, g: number) => {
+  const v = forGrams(f, g);
+  return `${fmt(val(v, 'kcal'))} kcal · ${fmt(val(v, 'protein'))} g protein`;
+};
+function itemsHtml() {
+  if (!R.items.length) return '<p class="empty" style="margin:6px 0 10px">No ingredients yet. Search below and tap one to add it.</p>';
+  return `<div class="rlist">${R.items
+    .map(
+      (it, i) => `<div class="ritem"><span><b>${esc(it.f.name)}</b><small id="rl-${i}">${line(it.f, it.g)}</small></span>
+    <label class="rg"><input type="number" inputmode="decimal" min="0" step="any" data-ri="${i}" value="${it.g}" aria-label="Grams of ${esc(it.f.name)}"><small>g</small></label>
+    <button class="x" data-act="rdel" data-k="${i}" aria-label="Remove ${esc(it.f.name)}">${xSvg}</button></div>`,
+    )
+    .join('')}</div>`;
+}
+function foundHtml() {
+  if (!R.q.trim()) return '';
+  found = search(R.q, S.myFoods, S.recent.map((r) => r.id)).slice(0, 6);
+  if (!found.length) return '<p class="empty">No match. Try fewer words.</p>';
+  return `<div class="res">${found.map((f, i) => `<button class="ri" data-act="radd" data-k="${i}"><b>${esc(f.name)}</b><small><span class="tag">${SRC_LABEL[f.src]}</span>${line(f, 100)} per 100 g</small><span class="num">+</span></button>`).join('')}</div>`;
+}
+function totHtml() {
+  if (!R.items.length) return '';
+  const draft = buildRecipe('draft', R.name || 'Recipe', R.items.filter((i) => i.g > 0), Math.max(1, R.servings || 1), R.cooked);
+  const g = draft.portions[0][1];
+  return `<p class="note" style="margin:12px 0 0">One serving, about ${fmt(g)} g</p>${nutriBoxes(recipeServing(draft))}`;
+}
+const refreshTotals = () => {
+  const el = $('#rtot');
+  if (el) el.innerHTML = totHtml();
+};
+
+sheetView('recipe', () => ({
+  title: R.editId != null ? 'Edit recipe' : 'Home recipe',
+  sub: R.editId != null ? 'Meals you already logged keep their values' : 'Add what goes in the pot, then log a serving',
+  body: `<label>Recipe name<input id="rname" maxlength="60" autocomplete="off" placeholder="e.g. Mum's dal tadka" value="${esc(R.name)}"></label>
+  <div class="sec2"><b>Ingredients</b><small>raw weights</small></div>
+  <div id="ritems">${itemsHtml()}</div>
+  <input id="rq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Add an ingredient: toor dal, ghee, onion" aria-label="Search ingredients" value="${esc(R.q)}">
+  <div id="rres">${foundHtml()}</div>
+  <div class="rgrid"><label>Servings<input id="rserv" type="number" inputmode="numeric" min="1" max="50" step="1" value="${R.servings}"></label><label>Cooked weight (g)<input id="rcook" type="number" inputmode="decimal" min="1" step="any" placeholder="Optional" value="${R.cooked ?? ''}"></label></div>
+  <p class="note">For the truest servings, weigh the whole pot after cooking. Left empty, servings split the raw weight.</p>
+  <div id="rtot">${totHtml()}</div>
+  <button class="btn wide" data-act="rsave" style="margin-top:4px">${R.editId != null ? 'Save changes' : 'Save and log a serving'}</button>
+  <div class="row" style="justify-content:center;margin-top:4px"><button class="link" data-act="rback">Back to search</button></div>`,
+}));
+
+let qTimer: number | undefined;
+if (typeof document !== 'undefined') {
+  document.addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.id === 'rq') {
+      R.q = t.value;
+      clearTimeout(qTimer);
+      qTimer = window.setTimeout(() => {
+        const el = $('#rres');
+        if (el) el.innerHTML = foundHtml();
+      }, 120);
+    } else if (t.id === 'rname') R.name = t.value;
+    else if (t.id === 'rserv') {
+      R.servings = Math.round(num(t.value) ?? 0);
+      refreshTotals();
+    } else if (t.id === 'rcook') {
+      const c = num(t.value);
+      R.cooked = c != null && c > 0 ? c : null;
+      refreshTotals();
+    } else if (t.dataset?.ri != null) {
+      const i = +t.dataset.ri,
+        it = R.items[i];
+      if (!it) return;
+      it.g = num(t.value) ?? 0;
+      const l = $(`#rl-${i}`);
+      if (l) l.textContent = line(it.f, it.g);
+      refreshTotals();
+    }
+  });
+}
+
+act({
+  recipe() {
+    if (R.editId != null) fresh(); // a new recipe never continues an abandoned edit
+    openSheet('recipe');
+    const b = $('.sheet-b');
+    if (b) b.scrollTop = 0;
+  },
+  rback() {
+    backToSearch();
+  },
+  radd(k) {
+    const f = found[+k];
+    if (!f) return;
+    R.items.push({ f, g: defaultGrams(f) });
+    R.q = '';
+    haptic('tap');
+    renderSheet();
+  },
+  rdel(k) {
+    R.items.splice(+k, 1);
+    renderSheet();
+  },
+  redit() {
+    const sel = selectedFood();
+    const f = sel ? S.myFoods.find((m) => m.id === sel.id) : null;
+    if (!f?.recipe) return;
+    Object.assign(R, { name: f.name, items: f.recipe.items.map((i) => ({ ...i })), servings: f.recipe.servings, cooked: f.recipe.cooked, q: '', editId: f.id });
+    openSheet('recipe');
+    const b = $('.sheet-b');
+    if (b) b.scrollTop = 0;
+  },
+  rsave() {
+    const issue = recipeIssue(R.name, R.items, R.servings, R.cooked);
+    if (issue) return toast(issue);
+    const editing = R.editId;
+    const food = buildRecipe(editing != null ? String(editing) : 'u-' + uid(), R.name, R.items, R.servings, R.cooked);
+    if (editing != null) {
+      food.id = editing;
+      updateOwnFood(food);
+    } else S.myFoods.unshift(food);
+    save();
+    fresh();
+    haptic('success');
+    toast(editing != null ? 'Recipe updated' : 'Recipe saved to your foods');
+    showFood(food);
+  },
+});

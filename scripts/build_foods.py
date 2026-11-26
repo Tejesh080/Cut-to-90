@@ -10,11 +10,13 @@ Sources (public domain, CC0):
 
 Output (compact JSON):
   {"v": 1, "n": [nutrient keys], "f": [[fdc_id, name, src, [per-100 g values], [[portion, grams], ...]], ...]}
-  src is "s" (SR Legacy), "f" (FNDDS) or "r" (home recipe computed from USDA ingredients). A null value means USDA has no figure for that nutrient.
+  src is "s" (SR Legacy), "f" (FNDDS), "n" (Indian Food Composition Tables 2017, for plain Indian foods USDA lacks)
+  or "r" (home recipe computed from those ingredients). A null value means the source has no figure for that nutrient.
 """
 import csv
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -30,6 +32,11 @@ NUTRIENTS = [
 NID = {nid: i for i, (_, nid) in enumerate(NUTRIENTS)}
 
 SR_SKIP_CATEGORIES = {"3", "21", "25", "26", "27"}  # baby, fast food, restaurant, branded, QC
+# USDA rows whose values are wrong for the food they name. Each is replaced below.
+DROP = {
+    # 22.5 g carbs and 23.3 g sugar per 100 g: not paneer. IFCT paneer (below) replaces it.
+    "Cheese, paneer",
+}
 SKIP_WORDS = ("infant formula", "baby food", "milk, human", "babyfood", "toddler formula")
 MAX_PORTIONS = 4
 
@@ -65,7 +72,7 @@ def load(dirpath, src):
                 cat = 0
             if 9000 <= cat < 9800:  # WWEIA baby foods, formula, human milk
                 continue
-        if any(w in low for w in SKIP_WORDS):
+        if any(w in low for w in SKIP_WORDS) or name in DROP:
             continue
         foods[r["fdc_id"]] = {"name": name, "vals": [None] * len(NUTRIENTS), "portions": []}
     # FNDDS food_nutrient.csv stores the legacy nutrient number (e.g. 203) instead of the FDC id (1003).
@@ -116,8 +123,80 @@ def load(dirpath, src):
         v = f["vals"]
         if v[0] is None or v[1] is None:  # need kcal and protein at minimum
             continue
-        out.append([int(fid), f["name"], src, [rd(x) for x in v], f["portions"][:MAX_PORTIONS]])
+        out.append([int(fid), f["name"], src, [rd(x) for x in v], order_portions(f["name"], f["portions"], v[0])[:MAX_PORTIONS]])
     return out
+
+
+# The first portion is the one the app offers by default, so it has to be one a person would eat.
+# USDA lists portions in no useful order: a banana came first as "1 linear inch", milk as "1 individual school
+# container" and whole wheat bread lost its regular slice when only four were kept.
+ODD_PORTION = re.compile(
+    r"linear inch|cubic inch|surface inch|school container|snack-size|in shell|yields|yield after|\(yield|excluding refuse|"
+    r"\bpot\b|servings\)|^1 fl oz$|\bNFS\b|NS as to|individual container|container|package|packet|"
+    r"^1 (nut|peanut|pea|grape|ball|cube)\b|melon\b|^1 slice$",
+    re.I,
+)
+GOOD_PORTION = re.compile(
+    r"medium|regular|^1 (banana|mango|apple|orange|fruit|egg|puri|paratha|naan|pakora|roti|chappatti|item|piece|bar|patty)\b",
+    re.I,
+)
+
+# Portions people in India use for everyday foods, offered first. Grams are for the amount named.
+INDIAN_PORTIONS = {
+    "Milk, whole": [["1 glass (250 ml)", 258], ["1 cup (150 ml)", 155]],
+    "Milk, low fat (1%)": [["1 glass (250 ml)", 258], ["1 cup (150 ml)", 155]],
+    "Milk, reduced fat (2%)": [["1 glass (250 ml)", 258], ["1 cup (150 ml)", 155]],
+    "Milk, fat free (skim)": [["1 glass (250 ml)", 258], ["1 cup (150 ml)", 155]],
+    "Tea, hot, with milk": [["1 cup (150 ml)", 150]],
+    "Tea, hot, leaf, black": [["1 cup (150 ml)", 150]],
+    "Coffee, brewed": [["1 cup (150 ml)", 150]],
+    "Yogurt, whole milk, plain": [["1 bowl (150 g)", 150]],
+    "Yogurt, low fat milk, plain": [["1 bowl (150 g)", 150]],
+    "Dal": [["1 bowl (150 g)", 150]],
+    "Peanuts, roasted, unsalted": [["1 handful (30 g)", 30]],
+    "Almonds, unsalted": [["10 almonds", 12]],
+    "Cashews, unsalted": [["10 cashews", 15]],
+    "Papaya, raw": [["1 bowl (150 g)", 150]],
+    "Guava, raw": [["1 guava", 100]],
+    "Oats, raw": [["1 serving (40 g)", 40]],
+    "Ghee, clarified butter": [["1 teaspoon", 4.7], ["1 tablespoon", 14]],
+}
+
+
+# A whole pie, pizza, cake or loaf, or anything over 500 g, is not one person's serving.
+WHOLE_PORTION = re.compile(r"^1 (\w+ )*?(pie|pizza|cake|loaf|lb|bag)\b|^1 whole\b", re.I)
+MAX_PORTION_KCAL = 800  # a cup of oil (2,000 kcal) or a whole coconut is not a serving
+
+
+def order_portions(name, portions, kcal=None):
+    """Indian portions first, then sensible ones, then the rest, with odd ones last. Stable otherwise."""
+    extra = [list(p) for p in INDIAN_PORTIONS.get(name, [])]
+    have = {p[0] for p in extra}
+    rest = [p for p in portions if p[0] not in have]
+
+    def rank(p):
+        too_much = kcal is not None and kcal * p[1] / 100 > MAX_PORTION_KCAL
+        if ODD_PORTION.search(p[0]) or WHOLE_PORTION.search(p[0]) or p[1] > 500 or too_much:
+            return 2
+        return 0 if GOOD_PORTION.search(p[0]) else 1
+
+    return extra + sorted(rest, key=rank)
+
+
+# Plain Indian foods USDA lacks or gets wrong, per 100 g, from the Indian Food Composition Tables 2017 (IFCT,
+# ICMR-NIN). Nutrients not listed stay null (unknown). Source code "n" in the app.
+IFCT = [
+    # IFCT 2017 food code L003: 18.86 g protein, 24.78 g fat, 2.41 g carbohydrate (lactose), 1278 kJ.
+    # Saturated fat, calcium and sodium come from UK CoFID paneer (15 of 25 g fat saturated, 537 mg calcium and
+    # 19 mg sodium at 47% water), scaled to IFCT's 52% water.
+    ["n-L003", "Paneer", {"kcal": 305, "protein": 18.9, "carbs": 2.41, "sugar": 2.41, "fat": 24.8, "satfat": 14.9, "fibre": 0, "calcium": 487, "sodium": 17},
+     [["1 serving (50 g)", 50], ["1 cube (15 g)", 15]]],
+]
+
+
+def ifct_rows():
+    keys = [k for k, _ in NUTRIENTS]
+    return [[fid, name, "n", [vals.get(k) for k in keys], portions] for fid, name, vals, portions in IFCT]
 
 
 # Home-style dishes USDA doesn't list, computed from USDA ingredients (grams per batch).
@@ -133,9 +212,22 @@ RECIPES = [
     ("Egg bhurji, home style", [("Egg, whole, raw", 200), ("Onions, raw", 50), ("Tomatoes, raw", 60), ("Canola oil", 10), ("Spices, turmeric, ground", 1)], [("1 plate (2 eggs)", 160)], 0.9),
     ("Aloo sabzi (potato curry), home style", [("Potato, boiled, NFS", 300), ("Onions, raw", 50), ("Tomatoes, raw", 80), ("Canola oil", 15), ("Spices, turmeric, ground", 1), ("Spices, cumin seed", 2)], [("1 bowl", 200)], 1.0),
     ("Raita (cucumber yoghurt)", [("Yogurt, whole milk, plain", 200), ("Cucumber, raw", 80), ("Spices, cumin seed", 1)], [("1 bowl", 140)], 1.0),
-    ("Masala chai with milk and sugar", [("Tea, hot, leaf, black", 150), ("Milk, whole", 100), ("Sugar, white, granulated or lump", 8)], [("1 cup", 250)], 1.0),
+    ("Chai (tea with milk and sugar)", [("Tea, hot, leaf, black", 150), ("Milk, whole", 100), ("Sugar, white, granulated or lump", 8)], [("1 cup (150 ml)", 150), ("1 large mug (250 ml)", 250)], 1.0),
     ("Lassi, sweet", [("Yogurt, whole milk, plain", 200), ("Milk, whole", 50), ("Sugar, white, granulated or lump", 20)], [("1 glass", 270)], 1.0),
     ("Mango lassi", [("Yogurt, whole milk, plain", 150), ("Mango, raw", 100), ("Milk, whole", 50), ("Sugar, white, granulated or lump", 10)], [("1 glass", 300)], 1.0),
+    # Added in the November 2026 audit: everyday foods people searched for and didn't find.
+    ("Dal tadka (toor dal), home style", [("Pigeon peas (red gram), mature seeds, cooked, boiled, without salt", 300), (WATER, 150), ("Ghee, clarified butter", 10), ("Onions, raw", 30), ("Tomatoes, raw", 40), ("Garlic, raw", 5), ("Spices, cumin seed", 2), ("Spices, turmeric, ground", 1), ("Spices, chili powder", 1)], [("1 bowl (150 g)", 150)], 1.0),
+    ("Moong dal (yellow), home style", [("Mung beans, mature seeds, cooked, boiled, without salt", 300), (WATER, 150), ("Ghee, clarified butter", 8), ("Tomatoes, raw", 30), ("Spices, cumin seed", 2), ("Spices, turmeric, ground", 1)], [("1 bowl (150 g)", 150)], 1.0),
+    ("Jeera rice, home style", [("Rice, white, cooked, no added fat", 300), ("Ghee, clarified butter", 10), ("Spices, cumin seed", 3)], [("1 bowl (150 g)", 150), ("1 plate (250 g)", 250)], 1.0),
+    ("Pongal (ven pongal), home style", [("Rice, white, cooked, no added fat", 200), ("Mung beans, mature seeds, cooked, boiled, without salt", 100), (WATER, 60), ("Ghee, clarified butter", 15), ("Cashews, unsalted", 10), ("Spices, pepper, black", 2), ("Spices, cumin seed", 2)], [("1 bowl (200 g)", 200)], 1.0),
+    ("Chicken tikka, home style", [("Chicken breast, baked, broiled, or roasted, skin not eaten, from raw", 400), ("Yogurt, whole milk, plain", 60), ("Canola oil", 10), ("Lemon juice, 100%, freshly squeezed", 10), ("Garlic, raw", 5), ("Ginger root, raw", 5), ("Spices, chili powder", 3), ("Spices, cumin seed", 1)], [("1 plate (6 pieces)", 180), ("1 piece", 30)], 0.95),
+    ("Paneer bhurji, home style", [("Paneer", 200), ("Onions, raw", 60), ("Tomatoes, raw", 80), ("Canola oil", 10), ("Spices, turmeric, ground", 1), ("Spices, chili powder", 1)], [("1 plate", 150)], 0.95),
+    ("Salad, kachumber (cucumber, tomato, onion)", [("Cucumber, raw", 100), ("Tomatoes, raw", 100), ("Onions, raw", 50), ("Lemon juice, 100%, freshly squeezed", 10)], [("1 bowl", 130)], 1.0),
+    # Fried in oil: counts the 25 g the batter absorbs, not the pan of oil. Frying and syrup lose about a quarter of the water.
+    ("Jalebi, home style", [("Wheat flour, white, all-purpose, enriched, bleached", 100), ("Yogurt, whole milk, plain", 30), (WATER, 80), ("Canola oil", 25), ("Sugar, white, granulated or lump", 150), (WATER, 75)], [("1 piece", 25), ("1 plate (4 pieces)", 100)], 0.75),
+    ("Instant noodles (Maggi style), cooked", [("Soup, ramen noodle, any flavor, dry", 70), (WATER, 160)], [("1 pack, cooked", 230)], 1.0),
+    # The potato vada counts the 12 g of oil it absorbs; the pav is a soft white roll.
+    ("Vada pav, home style", [("Potato, boiled, NFS", 70), ("Chickpea flour (besan)", 15), (WATER, 12), ("Canola oil", 12), ("Roll, white, soft", 40), ("Spices, turmeric, ground", 1)], [("1 vada pav", 145)], 0.97),
 ]
 
 
@@ -166,7 +258,7 @@ def main():
         print(__doc__)
         sys.exit(1)
     sr, fndds, dest = sys.argv[1:]
-    foods = load(fndds, "f") + load(sr, "s")
+    foods = load(fndds, "f") + load(sr, "s") + ifct_rows()
     foods += recipes(foods)
     foods.sort(key=lambda r: (r[2] != "f", r[1].lower()))
     data = {"v": 1, "n": [k for k, _ in NUTRIENTS], "f": foods}

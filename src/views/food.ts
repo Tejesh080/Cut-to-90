@@ -1,6 +1,6 @@
-import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetView, toast } from '../app';
-import { SRC_LABEL, dbReady, defaultGrams, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
-import { activePlan, dayLog, findEntry, logFood, logPlanMeal, logQuick, planDayFor, removeEntry, resizeEntry, scaledPlanDay } from '../logic';
+import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetClosers, sheetView, toast } from '../app';
+import { SRC_LABEL, chipLabel, dbReady, defaultGrams, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
+import { activePlan, dayLog, findEntry, forgetFood, logFood, logPlanMeal, logQuick, planDayFor, removeEntry, resizeEntry, scaledPlanDay } from '../logic';
 import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
 import { $, esc, fmt, num, sig, today, uid } from '../util';
@@ -10,6 +10,7 @@ import { haptic } from '../native';
 type Mode = 'search' | 'detail' | 'custom' | 'quick' | 'scan' | 'edit' | 'swap';
 const F = { mode: 'search' as Mode, slot: 'b' as Slot, date: '', q: '', sel: null as Food | null, grams: 100, edit: '', msg: '' };
 let results: Food[] = [];
+let forgetArm = false;
 let dbError = false;
 
 export function openLog(slot: Slot, date = today()) {
@@ -23,6 +24,11 @@ export function openLog(slot: Slot, date = today()) {
         dbError = true;
         if (F.mode === 'search') updateResults();
       });
+}
+/** Opens the food sheet straight on the barcode scanner. */
+export function openScan(slot: Slot) {
+  openLog(slot);
+  setMode('scan');
 }
 export function openEntry(id: string) {
   Object.assign(F, { mode: 'edit', edit: id, msg: '' });
@@ -54,7 +60,7 @@ function resultsHtml() {
   if (!F.q.trim()) {
     const mine = S.myFoods.filter((m) => !S.recent.some((r) => r.id === m.id));
     results = [...S.recent, ...mine];
-    if (!results.length) return `<p class="empty">Type any food: chicken breast, roti, dal, banana, Greek yoghurt. Your recent foods will show up here.</p>`;
+    if (!results.length) return `<p class="empty">Type any food: roti, dal, paneer, egg, banana. Your recent foods will show up here.</p>`;
     return `<p class="note" style="margin:10px 0 0">Recent and your own foods</p><div class="res">${results.map(foodRow).join('')}</div>`;
   }
   results = search(F.q, S.myFoods, S.recent.map((r) => r.id));
@@ -91,7 +97,7 @@ function dietMark(f: Food) {
 function detailBody() {
   const f = F.sel!;
   const chips = [['100 g', 100] as [string, number], ...f.portions]
-    .map(([l, g], i) => `<button class="chip" data-act="fpor" data-k="${g}" aria-pressed="${Math.abs(F.grams - g) < 0.01}">${esc(l)}${i ? ` <small>${fmt(g)} g</small>` : ''}</button>`)
+    .map(([l, g], i) => `<button class="chip" data-act="fpor" data-k="${g}" aria-pressed="${Math.abs(F.grams - g) < 0.01}">${esc(i ? chipLabel(l, g) : l)}${i ? ` <small>${fmt(g)} g</small>` : ''}</button>`)
     .join('');
   return `<p style="margin-top:4px"><span class="tag">${SRC_LABEL[f.src]}</span>${dietMark(f)}<b>${esc(f.name)}</b>${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</p>
   <label>Amount in grams<input id="fg" type="number" inputmode="decimal" min="1" step="1" value="${Math.round(F.grams * 10) / 10}"></label>
@@ -99,10 +105,16 @@ function detailBody() {
   <div id="fprev">${nutriBoxes(forGrams(f, F.grams))}</div>
   ${slotChips()}
   <button class="btn wide" data-act="fadd">Add to ${SLOT_NAME[F.slot].toLowerCase()}</button>
-  <div class="row" style="justify-content:center;margin-top:4px"><button class="link" data-act="fmode" data-k="search">Back to search</button></div>
+  <div class="row" style="justify-content:center;margin-top:4px"><button class="link" data-act="fmode" data-k="search">Back to search</button>${
+    S.myFoods.find((m) => m.id === f.id)?.recipe ? '<button class="link" data-act="redit">Edit recipe</button>' : ''
+  }${
+    S.myFoods.some((m) => m.id === f.id) ? `<button class="link danger" data-act="fforget">${forgetArm ? 'Tap again to delete' : 'Delete from my foods'}</button>` : ''
+  }</div>
   <h3 style="font-size:19px;margin-top:8px">Vitamins and minerals</h3><div id="fmic">${nutriKv(forGrams(f, F.grams))}</div>
   ${f.src === 'r' ? '<p class="note">Home recipe estimate, worked out from USDA ingredients for a typical home version.</p>' : ''}
   ${f.src === 'o' ? '<p class="note">From Open Food Facts, a crowd-sourced database. Check it against the label.</p>' : ''}
+  ${f.src === 'n' ? '<p class="note">From the Indian Food Composition Tables (IFCT 2017, ICMR-NIN). Nutrients they don\'t give are left out.</p>' : ''}
+  ${f.x?.length ? `<p class="note">Some ingredients have no data for ${f.x.map((k) => META[k].label.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())).join(', ')}, so those are at least the amounts shown.</p>` : ''}
   ${f.src === 'i' ? '<p class="note">Standard Indian recipe from the Indian Nutrient Databank. Home cooking varies, especially oil and ghee, so treat these as estimates. Vitamin B12 is not measured in this data.</p>' : ''}`;
 }
 
@@ -184,7 +196,7 @@ sheetView('food', () => {
       return {
         title: `Add to ${where}`,
         body: `${slotChips()}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search 12,000+ foods" aria-label="Search foods" value="${esc(F.q)}">
-        <div class="row" style="margin-top:10px;gap:8px"><button class="ghost sm" data-act="fmode" data-k="scan">Scan barcode</button><button class="ghost sm" data-act="fmode" data-k="custom">From label</button><button class="ghost sm" data-act="fmode" data-k="quick">Quick add</button></div>
+        <div class="row" style="margin-top:10px;gap:8px"><button class="ghost sm" data-act="fmode" data-k="scan">Scan barcode</button><button class="ghost sm" data-act="fmode" data-k="custom">From label</button><button class="ghost sm" data-act="fmode" data-k="quick">Quick add</button><button class="ghost sm" data-act="recipe">Home recipe</button></div>
         <div id="fres">${resultsHtml()}</div>`,
       };
   }
@@ -211,10 +223,34 @@ document.addEventListener('input', (e) => {
 });
 
 function pick(f: Food) {
+  forgetArm = false;
   F.sel = f;
   F.grams = defaultGrams(f);
   setMode('detail');
 }
+/** The food on the amount screen, if any. */
+export const selectedFood = () => F.sel;
+/** Shows a food's amount screen in the food sheet, for logging it to the meal the sheet was opened for. */
+export function showFood(f: Food) {
+  F.sel = f;
+  F.grams = defaultGrams(f);
+  F.mode = 'detail';
+  F.msg = '';
+  openSheet('food');
+  toTop();
+}
+/** Back to the food search, keeping the meal and date. */
+export function backToSearch() {
+  F.mode = 'search';
+  openSheet('food');
+  toTop();
+  focusSoon('#fq');
+}
+// Switching from another sheet keeps its scroll position; a different screen should start at the top.
+const toTop = () => {
+  const b = $('.sheet-b');
+  if (b) b.scrollTop = 0;
+};
 
 act({
   fslot(k) {
@@ -231,6 +267,24 @@ act({
   fpick(k) {
     const f = results[+k];
     if (f) pick(f);
+  },
+  fforget() {
+    const f = F.sel;
+    if (!f) return;
+    if (!forgetArm) {
+      forgetArm = true;
+      renderSheet();
+      setTimeout(() => {
+        forgetArm = false;
+      }, 4000);
+      return;
+    }
+    forgetArm = false;
+    forgetFood(f.id);
+    save();
+    toast(`Deleted ${f.name}. Meals you already logged keep it.`);
+    setMode('search');
+    focusSoon('#fq');
   },
   fpor(k) {
     F.grams = +k;
@@ -409,5 +463,6 @@ function stopScan() {
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
 }
+sheetClosers.push(stopScan);
 document.addEventListener('keydown', (e) => e.key === 'Escape' && stopScan());
 document.addEventListener('visibilitychange', () => document.hidden && stopScan());

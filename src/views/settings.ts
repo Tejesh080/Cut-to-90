@@ -1,7 +1,10 @@
-import { S, act, flushSave, forms, go, render, save, setState, toast, view } from '../app';
+import { remindCard } from './remind';
+import { S, act, flushSave, forms, go, render, reportError, save, setState, toast, view } from '../app';
 import { ACTIVITY, DIETS, PACES, calcTargets, checkCustomTargets, kcalFloor, type Diet, type Profile, type Sex } from '../nutrients';
 import { defaultState, isValidBackup, migrate } from '../state';
-import { haptic, setHaptics } from '../native';
+import { haptic, isNative, saveText, setHaptics } from '../native';
+import { setCrashReports } from '../crash';
+import { foodLogCsv } from '../export';
 import { $, DAYS, esc, fmt, num, setCurrency, today } from '../util';
 
 declare const __APP_VERSION__: string;
@@ -11,24 +14,28 @@ let sexPick: Sex = 'm';
 let dietPick: Diet | null = null;
 let wipeArm = false;
 
+const sexSeg = () =>
+  `<div class="full"><small>Sex (for energy and nutrient targets)</small><div class="seg" role="group" style="margin-top:4px">${(['m', 'f'] as Sex[])
+    .map((s) => `<button type="button" data-act="psex" data-k="${s}" aria-pressed="${s === sexPick}">${s === 'm' ? 'Male' : 'Female'}</button>`)
+    .join('')}</div></div>`;
+const dietSeg = () =>
+  `<div class="full"><small>What do you eat? (for meal suggestions)</small><div class="seg" role="group" style="margin-top:4px">${DIETS.map((d) => `<button type="button" data-act="pdiet" data-k="${d.v}" aria-pressed="${d.v === dietPick}">${d.label}</button>`).join('')}</div></div>`;
+const bodyFields = (p: Partial<Profile>) => `<label>Age<input name="age" type="number" inputmode="numeric" min="18" max="100" required value="${p.age ?? ''}" placeholder="30"></label>
+  <label>Height (cm)<input name="height" type="number" inputmode="decimal" step="any" min="120" max="230" required value="${p.heightCm ?? ''}" placeholder="175"></label>
+  <label>Current weight (kg)<input name="start" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.startKg ?? ''}" placeholder="90"></label>`;
+const goalField = (p: Partial<Profile>) =>
+  `<label>Goal weight (kg)<input name="goal" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.goalKg ?? ''}" placeholder="80"></label>`;
+const planFields = (p: Partial<Profile>) => `<label class="full">Activity<select name="activity">${ACTIVITY.map((a) => `<option value="${a.v}" ${a.v === (p.activity ?? 1.55) ? 'selected' : ''}>${a.label}</option>`).join('')}</select></label>
+  <label class="full">Pace<select name="pace">${PACES.map((x) => `<option value="${x}" ${x === (p.pace ?? 0.5) ? 'selected' : ''}>Lose ${x} kg a week${x === 0.5 ? ' (recommended)' : x === 1 ? ' (aggressive)' : ''}</option>`).join('')}</select></label>`;
+
 function profileFields(p: Partial<Profile>) {
   sexPick = p.sex ?? sexPick;
   dietPick = p.diet ?? dietPick;
-  return `<div class="full"><small>Sex (for energy and nutrient targets)</small><div class="seg" role="group" style="margin-top:4px">${(['m', 'f'] as Sex[])
-    .map((s) => `<button type="button" data-act="psex" data-k="${s}" aria-pressed="${s === sexPick}">${s === 'm' ? 'Male' : 'Female'}</button>`)
-    .join('')}</div></div>
-  <div class="full"><small>What do you eat? (for meal suggestions)</small><div class="seg" role="group" style="margin-top:4px">${DIETS
-    .map((d) => `<button type="button" data-act="pdiet" data-k="${d.v}" aria-pressed="${d.v === dietPick}">${d.label}</button>`)
-    .join('')}</div></div>
-  <label>Age<input name="age" type="number" inputmode="numeric" min="18" max="100" required value="${p.age ?? ''}" placeholder="30"></label>
-  <label>Height (cm)<input name="height" type="number" inputmode="decimal" step="any" min="120" max="230" required value="${p.heightCm ?? ''}" placeholder="175"></label>
-  <label>Current weight (kg)<input name="start" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.startKg ?? ''}" placeholder="90"></label>
-  <label>Goal weight (kg)<input name="goal" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.goalKg ?? ''}" placeholder="80"></label>
-  <label class="full">Activity<select name="activity">${ACTIVITY.map((a) => `<option value="${a.v}" ${a.v === (p.activity ?? 1.55) ? 'selected' : ''}>${a.label}: ${a.hint}</option>`).join('')}</select></label>
-  <label class="full">Pace<select name="pace">${PACES.map((x) => `<option value="${x}" ${x === (p.pace ?? 0.5) ? 'selected' : ''}>Lose ${x} kg a week${x === 0.5 ? ' (recommended)' : x === 1 ? ' (aggressive)' : ''}</option>`).join('')}</select></label>`;
+  return sexSeg() + dietSeg() + bodyFields(p) + goalField(p) + planFields(p);
 }
 
-function readProfile(f: HTMLFormElement): Profile | string {
+/** The profile in a form, or the reason it isn't complete. `preview` skips the diet question (targets don't depend on it). */
+function readProfile(f: HTMLFormElement, preview = false): Profile | string {
   const d = new FormData(f);
   const age = num(d.get('age')),
     h = num(d.get('height')),
@@ -36,11 +43,13 @@ function readProfile(f: HTMLFormElement): Profile | string {
     g = num(d.get('goal'));
   if (age == null || age < 18) return 'Cut to 90 is built for adults 18 and over.';
   if (h == null || h < 120 || h > 230) return 'Enter your height in cm';
+  // Before a goal is typed, the live preview invites one instead of showing what reads like an error.
+  if (preview && g == null && s != null && s >= 35) return 'Enter a goal weight to see your daily targets';
   if (s == null || g == null || s < 35 || g < 35) return 'Enter your current and goal weight in kg';
   if (g >= s) return 'Set a goal weight below your current weight';
   if (g / (h / 100) ** 2 < 18.5) return 'That goal is below a healthy weight for your height. Please choose a higher goal.';
-  if (!dietPick) return 'Choose what you eat: veg, veg + egg, non-veg or Jain';
-  return { sex: sexPick, age, heightCm: h, startKg: s, goalKg: g, activity: num(d.get('activity')) ?? 1.55, pace: num(d.get('pace')) ?? 0.5, diet: dietPick };
+  if (!dietPick && !preview) return 'Choose what you eat: veg, veg + egg, non-veg or Jain';
+  return { sex: sexPick, age, heightCm: h, startKg: s, goalKg: g, activity: num(d.get('activity')) ?? 1.55, pace: num(d.get('pace')) ?? 0.5, diet: dietPick ?? 'veg' };
 }
 
 function targetPreview(p: Profile | string) {
@@ -54,28 +63,57 @@ const dayChips = (days: number[]) =>
   `<div class="chips wrapc">${DAYS.map((d, i) => `<button type="button" class="chip" data-act="tday" data-k="${i}" aria-pressed="${days.includes(i)}">${d}</button>`).join('')}</div>`;
 
 // ---------- welcome / onboarding ----------
-let wDays = [0, 1, 3, 4];
+const wDays = [0, 1, 3, 4];
 let wPlan = true;
 function vWelcome() {
-  return `<section class="band"><div class="wrap"><p class="date">Free, private, works offline</p><h1>Cut to your goal weight, one plate at a time.</h1>
-  <p class="kc">Log any food with full vitamins and minerals, follow a 4-day strength plan with video demos, and watch your weight trend.</p></div></section>
-  <section class="wrap"><form data-form="welcome" class="card form" style="margin-top:4px">
-  <h3 class="full">About you</h3>${profileFields({})}
-  <div class="full" id="tprev"><p class="note">Fill in your details to see your daily targets.</p></div>
-  <h3 class="full" style="margin-top:6px">How do you want to eat?</h3>
-  <div class="full"><button type="button" class="switch" data-act="wplan" aria-pressed="${wPlan}"><i></i><span><b>Suggest meals from the high-protein plan</b><br><small>A budget week of meals you can tick off, swap or ignore. Turn off to just log what you eat.</small></span></button></div>
-  <h3 class="full" style="margin-top:6px">Gym days</h3><div class="full">${dayChips(wDays)}</div>
-  <p class="note full">Your data stays on this device. Cut to 90 is a general fitness and nutrition tool, not medical advice. If you're pregnant, have a medical condition or a history of disordered eating, talk to your doctor before dieting.</p>
-  <button class="btn wide full">Start</button></form></section>`;
+  const back = (n: number) => `<button type="button" class="ghost" data-act="wstep" data-k="${n}">Back</button>`;
+  const next = (n: number) => `<button type="button" class="btn" data-act="wstep" data-k="${n}" style="flex:1">Continue</button>`;
+  return `<section class="wrap"><form data-form="welcome" class="wz" data-step="1" novalidate>
+  <div class="wzh" aria-hidden="true"><div class="steps"><i class="on"></i><i></i><i></i></div></div>
+  <p class="sr" id="wzc" aria-live="polite">Step 1 of 3</p>
+  <div class="ws s1">
+   <h1 class="wzt">Cut to your goal weight, one plate at a time.</h1>
+   <p class="kc">Log any food with full vitamins and minerals, follow a 4-day strength plan with video demos, and watch your weight trend. Free, private and offline.</p>
+   <div class="card form"><h3 class="full">About you</h3>${sexSeg()}${bodyFields({})}</div>
+   <div class="row wzn">${next(2)}</div>
+  </div>
+  <div class="ws s2">
+   <h2 class="wzt">Your goal</h2>
+   <div class="card form">${goalField({})}${planFields({})}</div>
+   <div class="card" id="tprev" style="margin-top:12px"><p class="note">Fill in your goal to see your daily targets.</p></div>
+   <div class="row wzn">${back(1)}${next(3)}</div>
+  </div>
+  <div class="ws s3">
+   <h2 class="wzt">How you eat and train</h2>
+   <div class="card form">${dietSeg()}
+    <div class="full"><button type="button" class="switch" data-act="wplan" aria-pressed="${wPlan}"><i></i><span><b>Suggest meals from the high-protein plan</b><br><small>A budget week of meals you can tick off, swap or ignore. Turn off to just log what you eat.</small></span></button></div></div>
+   <div class="card" style="margin-top:12px"><h3>Gym days</h3><p class="note">Four sessions rotate through the week. Pick the days you can train.</p>${dayChips(wDays)}</div>
+   <p class="note" style="margin-top:12px">Your data stays on this device. Cut to 90 is a general fitness and nutrition tool, not medical advice. If you're pregnant, have a medical condition or a history of disordered eating, talk to your doctor before dieting.</p>
+   <div class="row wzn">${back(2)}<button class="btn" style="flex:1">Start</button></div>
+  </div></form></section>`;
 }
-view('welcome', vWelcome);
+
+/** Moves the welcome form between its three steps without re-rendering, so typed values stay. */
+function wizardStep(f: HTMLFormElement, n: number) {
+  f.dataset.step = String(n);
+  f.querySelectorAll('.steps i').forEach((d, i) => d.classList.toggle('on', i < n));
+  const c = $('#wzc');
+  if (c) c.textContent = `Step ${n} of 3`;
+  const t = $('#tprev');
+  if (n === 2 && t) t.innerHTML = targetPreview(readProfile(f, true));
+  window.scrollTo(0, 0);
+  f.querySelector<HTMLElement>(`.s${n} input, .s${n} button`)?.focus({ preventScroll: true });
+}
+
+view('welcome', vWelcome, undefined, () => ({ sub: 'Free, private, works offline', title: 'Welcome to Cut to 90' }));
 
 // ---------- settings ----------
 function vSettings() {
   const p = S.profile!,
     T = S.targets;
-  return `<section class="wrap"><h2 style="margin-top:4px">Settings</h2>
-  <form data-form="profile" class="card form"><h3 class="full">Profile and targets</h3>${profileFields(p)}
+  return `<section class="wrap">
+  <button class="card procard" data-act="pro"><span class="prospark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 13.6 8 18 9.5l-4.4 1.6L12 15.5l-1.6-4.4L6 9.5 10.4 8Z"/></svg></span><span><b>Cut to 90 Pro</b><small>Log meals by describing them or snapping a photo. Coming soon, ₹30 a month.</small></span><i aria-hidden="true"></i></button>
+  <form data-form="profile" class="card form" style="margin-top:12px"><h3 class="full">Profile and targets</h3>${profileFields(p)}
   <div class="full" id="tprev">${targetPreview(p)}</div><button class="btn blue full">Save and recalculate targets</button></form>
   <form data-form="targets" class="card form" style="margin-top:16px"><h3 class="full">Custom daily targets</h3>
   <p class="note full">Override the calculated numbers, for example to match a plan from your dietitian.</p>
@@ -89,23 +127,27 @@ function vSettings() {
   <button class="switch" data-act="plantoggle" aria-pressed="${S.prefs.plan}"><i></i><span><b>Meal plan suggestions on Today</b></span></button>
   <label style="margin-top:10px">Shopping list currency<select id="currency"><option value="INR" ${S.prefs.currency === 'INR' ? 'selected' : ''}>Indian rupees (₹)</option><option value="AUD" ${S.prefs.currency === 'AUD' ? 'selected' : ''}>Australian dollars ($)</option></select></label>
   <button class="switch" data-act="haptoggle" aria-pressed="${S.prefs.haptics !== false}"><i></i><span><b>Vibration feedback</b><br><small>A small buzz when you log food, tick a set or hit your protein</small></span></button>
+  <button class="switch" data-act="crashtoggle" aria-pressed="${S.prefs.crash !== false}" style="margin-top:6px"><i></i><span><b>Send crash reports</b><br><small>If the app crashes, send the error (not your log or weight) so it gets fixed</small></span></button>
   <p class="note" style="margin:12px 0 4px">Gym days</p>${dayChips(S.prefs.gymDays)}</div>
+  ${remindCard()}
   <div class="card" style="margin-top:16px"><h3>Your data</h3>
-  <p class="note">Your log, weights and workouts are stored on this device only and never sent to a server. The app counts anonymous page views (no cookies, nothing from your log). Back up before changing phones or clearing browser data.</p>
-  <div class="row"><button class="ghost" data-act="export">Download backup</button><label class="ghost" style="cursor:pointer;flex-direction:row;color:var(--ink);font-size:16px">Restore backup<input id="importf" type="file" accept="application/json,.json" hidden></label></div>
+  <p class="note">Your log, weights and workouts are stored on this device only and never sent to a server. ${isNative() ? 'Back up before changing phones or uninstalling the app.' : 'The website counts anonymous page views (no cookies, nothing from your log). Back up before changing phones or clearing browser data.'}</p>
+  <div class="row"><button class="ghost" data-act="export">${isNative() ? 'Save backup' : 'Download backup'}</button><label class="ghost" style="cursor:pointer;flex-direction:row;color:var(--ink);font-size:14px;font-weight:600">Restore backup<input id="importf" type="file" accept="application/json,.json" hidden></label></div>
+  <div class="row" style="margin-top:10px"><button class="ghost" data-act="exportcsv">Food log as a spreadsheet</button></div>
+  <p class="note" style="margin-top:6px">Every logged food with its date, meal, grams, calories and macros, as a CSV file for Excel, Google Sheets or your dietitian.</p>
   <div class="row" style="margin-top:10px"><button class="ghost danger" data-act="wipe">${wipeArm ? 'Tap again to delete everything' : 'Delete all my data'}</button></div></div>
   <div class="card" style="margin-top:16px"><h3>About</h3>
-  <p>Cut to 90 ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020.</p>
+  <p>Cut to 90 ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024). Paneer: Indian Food Composition Tables 2017 (ICMR-NIN). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020.</p>
   <p class="note">General fitness and wellness information only. Not a medical device and not medical advice. <a href="privacy.html">Privacy policy</a></p></div></section>`;
 }
-view('settings', vSettings);
+view('settings', vSettings, undefined, () => ({ sub: 'Your targets, plan and data', title: 'Settings' }));
 
 // ---------- live target preview ----------
 document.addEventListener('input', (e) => {
   const f = (e.target as HTMLElement).closest('form');
   if (f && (f.dataset.form === 'welcome' || f.dataset.form === 'profile')) {
     const el = $('#tprev');
-    if (el) el.innerHTML = targetPreview(readProfile(f));
+    if (el) el.innerHTML = targetPreview(readProfile(f, true));
   }
 });
 
@@ -115,14 +157,30 @@ act({
     el.parentElement!.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
     const f = el.closest('form');
     const t = $('#tprev');
-    if (f && t) t.innerHTML = targetPreview(readProfile(f));
+    if (f && t) t.innerHTML = targetPreview(readProfile(f, true));
   },
   psex(k, el) {
     sexPick = k as Sex;
     el.parentElement!.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
     const f = el.closest('form');
     const t = $('#tprev');
-    if (f && t) t.innerHTML = targetPreview(readProfile(f));
+    if (f && t) t.innerHTML = targetPreview(readProfile(f, true));
+  },
+  wstep(k, el) {
+    const f = el.closest('form') as HTMLFormElement,
+      to = +k,
+      from = +(f.dataset.step ?? 1);
+    if (to > from) {
+      // Check this step's fields before moving on; the browser explains what is wrong.
+      const fields = [...f.querySelectorAll<HTMLInputElement>(`.s${from} input, .s${from} select`)];
+      if (!fields.every((i) => i.reportValidity())) return haptic('warning');
+      if (from === 2) {
+        const p = readProfile(f, true);
+        if (typeof p === 'string') return toast(p);
+      }
+    }
+    haptic('tap');
+    wizardStep(f, to);
   },
   wplan(_k, el) {
     wPlan = !wPlan;
@@ -137,6 +195,12 @@ act({
     el.setAttribute('aria-pressed', String(i < 0));
     if (S.profile) save();
   },
+  crashtoggle() {
+    S.prefs.crash = S.prefs.crash === false;
+    setCrashReports(S.prefs.crash, VERSION, isNative() ? 'android' : 'web');
+    save();
+    render(true);
+  },
   haptoggle() {
     S.prefs.haptics = S.prefs.haptics === false;
     setHaptics(S.prefs.haptics);
@@ -149,16 +213,26 @@ act({
     save();
     render(true);
   },
-  export() {
-    const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `cut-to-90-backup-${today()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast('Backup downloaded');
+  async export() {
+    try {
+      const r = await saveText(`cut-to-90-backup-${today()}.json`, JSON.stringify(S, null, 1), 'application/json');
+      if (r === 'downloaded') toast('Backup downloaded');
+    } catch (e) {
+      reportError(e);
+      toast('Could not save the backup. Try again.');
+    }
+  },
+  async exportcsv() {
+    const n = Object.values(S.days).reduce((a, d) => a + d.e.length, 0);
+    if (!n) return toast('Nothing logged yet');
+    try {
+      // The byte-order mark makes Excel read the file as UTF-8.
+      const r = await saveText(`cut-to-90-food-log-${today()}.csv`, '\ufeff' + foodLogCsv(S.days), 'text/csv');
+      if (r === 'downloaded') toast('Food log downloaded');
+    } catch (e) {
+      reportError(e);
+      toast('Could not save the food log. Try again.');
+    }
   },
   wipe() {
     if (!wipeArm) {

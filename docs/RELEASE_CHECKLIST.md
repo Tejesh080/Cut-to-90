@@ -43,7 +43,7 @@ The longest wait is the closed test: 12 testers opted in for 14 days in a row, t
 ## 5. App content declarations (Claude drafts the answers, Owner submits)
 
 - [ ] **Privacy policy** in the listing and inside the app (in the app already, under Settings).
-- [ ] **Data safety form**. Today the developer collects no personal data: everything stays on the phone; barcode numbers go to Open Food Facts and videos load from YouTube. This changes completely once sign-in ships (see `docs/superpowers/specs/2026-11-25-sign-in-and-sync-design.md`, section 11).
+- [ ] **Data safety form**. Today the developer collects no personal data: everything stays on the phone; barcode numbers go to Open Food Facts and videos load from YouTube. This changes completely once sign-in ships (see `docs/superpowers/specs/2026-11-25-sign-in-and-sync-design.md`, section 11). Crash reports (Sentry, on by default, switch in Settings) mean declaring **App info and performance: Crash logs and Diagnostics**, collected, not shared, not linked to the user, used for app functionality and analytics; data is encrypted in transit. In Sentry, turn on Project settings, Security and privacy, **Prevent storing of IP addresses**. For readable stack traces, create a Sentry organization token (Settings, Developer settings, Organization tokens) and add it as `SENTRY_AUTH_TOKEN` in Vercel (Project, Settings, Environment variables, Production) and in GitHub (Settings, Secrets and variables, Actions). Builds then upload source maps to Sentry and delete them, so they are never published.
 - [ ] **Account deletion questions**. Today: the app has no accounts. Once sign-in ships, deletion must be possible inside the app and through a web link given in the form.
 - [ ] **Health apps declaration**. Every app must complete it. Select "Nutrition and weight management" and "Activity and fitness". No Health Connect access.
 - [ ] **Content rating** questionnaire.
@@ -57,7 +57,8 @@ Use at least two phones: your S23 and a low-end Android phone (2 to 3 GB of RAM,
 
 First run
 - [ ] Fresh install, onboarding for each diet (veg, veg + egg, non-veg, Jain), and the calorie floor (a small woman's target never goes below 1,200 kcal).
-- [ ] Settings, Download backup works and the file opens.
+- [ ] Settings, Save backup opens the share sheet; save it to Drive or Files and check the file opens. Restore it on a second phone.
+- [ ] Settings, Food log as a spreadsheet: share it to Google Sheets or Excel and check the rows.
 
 Logging
 - [ ] Search "dal", "roti", "paneer", "poha", "chai": sensible Indian results first.
@@ -65,11 +66,20 @@ Logging
 - [ ] Quick add, then the vitamins card shows "at least" for missing data.
 - [ ] Today, "Ate this" on a plan meal; Swap; Not today.
 - [ ] Edit an entry's grams; delete an entry.
+- [ ] Home recipe: build a dal from 3 or 4 ingredients with a cooked weight, save it, log a serving, then find it again in search.
 
 Plans and training
 - [ ] Meals screen for each diet at a low (1,200) and high (2,600) kcal target: portions look like real food.
 - [ ] A technique video plays (it loads through the website's relay page).
 - [ ] Start and finish a workout; rest timer; haptics on and off.
+- [ ] Finish summary after a workout shows a personal best when you beat a lift (try one more rep than last time).
+- [ ] Weekly check-in on Progress after a week of use; tap a suggested target and check Settings shows custom targets.
+
+Reminders
+- [ ] Turn on each reminder in Settings: Android 13+ asks for notification permission once; refusing leaves the switch off with a message.
+- [ ] Set a reminder 2 minutes ahead, close the app: it arrives (Android may delay it a few minutes, which is fine) and tapping it opens the right screen.
+- [ ] Weigh in, then set the weigh-in reminder for later today and close the app: no reminder today, one tomorrow.
+- [ ] Restart the phone: reminders still arrive.
 
 Phone behaviour
 - [ ] Back button: closes a sheet, then goes to Today, then exits.
@@ -85,7 +95,7 @@ Phone behaviour
 - [ ] Recruit 15 to 20 testers (Google needs at least 12 opted in for 14 days in a row; spares cover drop-outs). Family, friends, gym mates, colleagues.
 - [ ] Create a closed testing track, upload the signed bundle, add testers by email list or Google Group, share the opt-in link.
 - [ ] Ask testers to actually use the app every few days and send feedback; Google asks about your testing when you apply for production.
-- [ ] Watch Play Console's crash and ANR reports during the test.
+- [ ] Watch Play Console's crash and ANR reports and the Sentry project `tejesh-25/cut-to-90` during the test.
 - [ ] After 14 full days with 12 or more opted in, apply for production access and answer the questions.
 
 ## 8. Production

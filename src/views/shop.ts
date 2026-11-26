@@ -1,12 +1,19 @@
 import { S, act, forms, render, save, toast, view } from '../app';
-import { currencySymbol, esc, money, nice, num, sum, tickSvg, today, uid } from '../util';
+import { currencySymbol, esc, fmt, money, nice, num, sum, tickSvg, today, uid } from '../util';
 import { PPD, SHOP_TEMPLATE, TRIM, storesFor, weeklyCost, type ShopItem } from '../data/shop';
+import { mergePlanItems, planShopItems } from '../data/groceries';
+import { scaledPlanDay } from '../logic';
+import { dietOf } from '../nutrients';
+import { haptic } from '../native';
+import { tw, twAttr } from '../motion';
 
 let editing: string | null = null;
 let adding = false;
 let resetArm = false;
 
 const aud = () => S.prefs.currency === 'AUD';
+/** Weekly amounts in whole rupees (pro-rated costs would otherwise show paise); dollars keep cents. */
+const wk = (n: number) => money(aud() ? n : Math.round(n));
 const total = () => sum(S.shop.items, weeklyCost) - (aud() && S.shop.trim ? sum(TRIM, (t) => t[1]) : 0);
 
 function editor(it: ShopItem | null) {
@@ -27,12 +34,23 @@ function editor(it: ShopItem | null) {
 function row(it: ShopItem) {
   const h = !!S.shop.have[it.id];
   return `<div class="si ${h ? 'have' : ''}"><button class="chk" data-act="have" data-k="${esc(it.id)}" aria-pressed="${h}" aria-label="Got ${esc(it.name)}">${tickSvg}</button>
-  <div class="st"><b>${esc(it.name)}</b><small>${esc(it.qty)}${it.product ? ' from ' + esc(it.product) : ''}${it.checked ? ` · price ${nice(it.checked)}` : ''}</small></div>
-  <button class="pr" data-act="sedit" data-k="${esc(it.id)}" aria-label="Edit ${esc(it.name)}"><b>${money(weeklyCost(it))}</b><small>${it.pack != null ? money(it.pack) + (it.unit || ' pack') : 'a week'}</small></button>
+  <div class="st"><b>${esc(it.name)}</b><small>${esc(it.qty)}${it.product ? ' from ' + esc(it.product) : ''}${it.checked ? ` · priced ${nice(it.checked)}` : ''}</small></div>
+  <button class="pr" data-act="sedit" data-k="${esc(it.id)}" aria-label="Edit ${esc(it.name)}"><b>${wk(weeklyCost(it))}</b><small>${it.pack != null ? money(it.pack) + (it.unit || ' pack') : 'a week'}</small></button>
   ${editing === it.id ? editor(it) : ''}</div>`;
 }
 
-function vShop() {
+const DIET_WORD = { veg: 'veg', egg: 'veg and egg', nonveg: 'non-veg', jain: 'Jain' } as const;
+function planCard() {
+  if (aud() || !S.profile) return '';
+  const has = S.shop.items.some((i) => i.id.startsWith('plan-'));
+  if (has)
+    return `<div class="row sb" style="margin-top:12px"><small>Plan items use typical November 2026 prices. Tap a price to set yours.</small><button class="ghost sm" data-act="splan">Update from plan</button></div>`;
+  return `<div class="card" style="margin-top:12px"><h3>Build this week's list from your meal plan</h3>
+  <p class="note">Works out what to buy for your ${DIET_WORD[dietOf(S.profile)]} plan at ${fmt(S.targets.kcal)} kcal a day: cooked dal back to dry dal, roti to atta, curries to paneer, vegetables and oil. Typical prices you can change.</p>
+  <button class="btn" data-act="splan">Build my list</button></div>`;
+}
+
+export function vShop() {
   const items = S.shop.items,
     haveN = items.filter((i) => S.shop.have[i.id]).length;
   const STORES = storesFor(S.prefs.currency);
@@ -41,23 +59,40 @@ function vShop() {
     .map((s) => {
       const its = items.filter((i) => i.store === s);
       if (!its.length) return '';
-      return `<div class="store"><h3>${esc(s)}<small>${its.length} item${its.length > 1 ? 's' : ''}, ${money(sum(its, weeklyCost))} a week</small></h3>${its.map(row).join('')}</div>`;
+      return `<div class="store"><h3>${esc(s)}<small>${its.length} item${its.length > 1 ? 's' : ''}, ${wk(sum(its, weeklyCost))} a week</small></h3>${its.map(row).join('')}</div>`;
     })
     .join('');
-  return `<section class="wrap"><div class="row sb" style="align-items:flex-end;margin-top:4px">
-  <div><small>Weekly shop, pro-rated</small><div class="money">${money(total())}</div><small>${haveN} of ${items.length} in the ${aud() ? 'trolley' : 'bag'}.${aud() ? ` Template prices checked ${nice(S.shop.checked, true)}.` : ''}</small></div>
-  ${aud() ? `<button class="switch" data-act="trim" aria-pressed="${S.shop.trim}"><i></i><span><b>Hardcore trim</b><br><small>Save ${money(sum(TRIM, (t) => t[1]))} a week</small></span></button>` : ''}</div>
+  // With nothing on the list yet, a ₹0 total says nothing: lead with the plan card instead.
+  const summary =
+    items.length || aud()
+      ? `<div class="card row sb" style="align-items:flex-end">
+  <div style="flex:1;min-width:0"><small>Weekly food cost</small><div class="money">${wk(total())}</div>
+  ${items.length ? `<div class="prog" role="progressbar" aria-label="Items in the ${aud() ? 'trolley' : 'bag'}" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${haveN}"><i ${twAttr('shopbag')} style="${tw('shopbag', 'width', ((haveN / items.length) * 100).toFixed(1) + '%', '0%')}"></i></div>` : ''}
+  <small>${haveN === items.length && items.length ? `Everything's in the ${aud() ? 'trolley' : 'bag'}.` : `${haveN} of ${items.length} in the ${aud() ? 'trolley' : 'bag'}.`}${aud() ? ` Template prices checked ${nice(S.shop.checked, true)}.` : ''}</small></div>
+  ${aud() ? `<button class="switch" data-act="trim" aria-pressed="${S.shop.trim}"><i></i><span><b>Hardcore trim</b><br><small>Save ${money(sum(TRIM, (t) => t[1]))} a week</small></span></button>` : ''}</div>`
+      : '';
+  return `<section class="wrap">${summary}
   ${aud() && S.shop.trim ? `<div class="card" style="margin-top:14px"><h3>Trim swaps</h3><ul class="list">${TRIM.map((t) => `<li><b>${t[0]}</b> (save ${money(t[1])})<br><small>${t[2]}</small></li>`).join('')}</ul></div>` : ''}
+  ${planCard()}
   ${groups || `<div class="card" style="margin-top:14px"><h3>Your weekly groceries</h3><p class="note">Add what you buy each week with its price in ${aud() ? 'dollars' : 'rupees'}, and how many packs you use. The app adds up your weekly cost and lets you tick things off in the shop.</p></div>`}
   ${adding ? editor(null) : ''}
-  <div class="row" style="margin-top:14px"><button class="btn blue" data-act="sadd">${adding ? 'Close' : 'Add item'}</button><button class="ghost" data-act="sclear">New week: clear ticks</button>${aud() ? `<button class="ghost" data-act="sreset">${resetArm ? 'Tap again to reset' : 'Reset to starter list'}</button>` : ''}</div>
+  <div class="row" style="margin-top:14px"><button class="btn blue" data-act="sadd">${adding ? 'Close' : 'Add item'}</button>${haveN ? '<button class="ghost" data-act="sclear">New week: clear ticks</button>' : ''}${aud() ? `<button class="ghost" data-act="sreset">${resetArm ? 'Tap again to reset' : 'Reset to starter list'}</button>` : ''}</div>
   <p class="note" style="margin-top:10px">Prices change weekly and by store. Tap any price to update it; the weekly total recalculates.${aud() ? ' The starter list is for Adelaide stores.' : ''}</p>
   ${aud() ? `<div class="card" style="margin-top:16px"><h3>Best protein per dollar</h3><div class="scroll"><table class="stack"><thead><tr><th>Protein source</th><th class="n">g per $1</th><th class="n">$ per 30 g</th><th class="n">% kcal protein</th><th>Why</th></tr></thead><tbody>
   ${PPD.map((r) => `<tr><td><b>${r[0]}</b></td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td>${r[4]}</td></tr>`).join('')}</tbody></table></div><p class="note">Based on the starter list prices in November 2026.</p></div>` : ''}</section>`;
 }
-view('shop', vShop);
+view('shop', vShop, undefined, () => ({ sub: 'Weekly groceries', title: 'Shopping' }));
 
 act({
+  splan() {
+    const had = S.shop.items.some((i) => i.id.startsWith('plan-'));
+    const fresh = planShopItems([0, 1, 2, 3, 4, 5, 6].map((d) => scaledPlanDay(d)), '') // typical prices, not checked by the user, so no date;
+    S.shop.items = mergePlanItems(S.shop.items, fresh);
+    haptic('press');
+    save();
+    render(true);
+    toast(had ? 'Updated from your meal plan' : `Added ${fresh.length} items from your meal plan`);
+  },
   have(k) {
     if (S.shop.have[k]) delete S.shop.have[k];
     else S.shop.have[k] = 1;
