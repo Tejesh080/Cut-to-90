@@ -5,7 +5,7 @@
 // Until sign-in and billing exist, a tester can be let in with a code: set the AI_TESTER_CODE secret (12 characters
 // or more) and enter the same code in the app. Testers share one daily allowance, AI_TESTER_DAILY_CAP (default 40).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { TESTER_REFUSED, checkInput, extractJson, providerBody, sanitizeReply, testerCheck } from './sanitize.ts';
+import { TESTER_REFUSED, checkInput, readMeal, testerCheck, type AiBody } from './sanitize.ts';
 
 const CAP = Number(Deno.env.get('AI_DAILY_CAP') ?? 30);
 const TESTER_CAP = Number(Deno.env.get('AI_TESTER_DAILY_CAP') ?? 40);
@@ -61,18 +61,25 @@ Deno.serve(async (req) => {
     return reply(503, { error: 'off', message: 'AI logging is not switched on yet' });
   }
   try {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 25_000);
-    const res = await fetch('https://api.deepseek.com/chat/completions', {
-      method: 'POST',
-      signal: ctl.signal,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify(providerBody(text.trim(), image)),
-    });
-    clearTimeout(timer);
-    if (!res.ok) throw new Error(`provider ${res.status}`);
-    const out = await res.json();
-    const clean = sanitizeReply(extractJson(String(out?.choices?.[0]?.message?.content ?? '')));
+    // One request to DeepSeek, cut off after `ms`. The meal request gets 25 s; a lookup online up to 35 s more.
+    const call = async (body: AiBody) => {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), body.tools ? 35_000 : 25_000);
+      try {
+        const res = await fetch('https://api.deepseek.com/chat/completions', {
+          method: 'POST',
+          signal: ctl.signal,
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) throw new Error(`provider ${res.status}`);
+        const out = await res.json();
+        return String(out?.choices?.[0]?.message?.content ?? '');
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    const clean = await readMeal(text.trim(), image, call);
     if (!clean) throw new Error('unreadable answer');
     return reply(200, { ...clean, left: Math.max(0, cap - Number(used)) });
   } catch (e) {

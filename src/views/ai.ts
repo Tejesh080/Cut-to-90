@@ -1,5 +1,5 @@
 import { S, act, closeSheet, openSheet, render, renderSheet, save, sheetClosers, sheetView, toast } from '../app';
-import { AiError, aiRow, askAi, gramStep, labelFor, photoToDataUrl, rowFood, rowVec, setRowGrams, setRowValue, useSource, wantsLabel, type AiRow } from '../ai';
+import { AiError, aiRow, askAi, gramStep, labelFor, photoToDataUrl, siteOf, rowFood, rowVec, setRowGrams, setRowValue, useSource, wantsLabel, type AiRow } from '../ai';
 import { SRC_LABEL, dbReady, loadDB } from '../foods';
 import { logFood } from '../logic';
 import { I, val, type NKey, type NVec } from '../nutrients';
@@ -134,9 +134,11 @@ const chipsHtml = (v: NVec) =>
 
 /** Where an item's numbers come from, with the switch to the other source when there is one. */
 function srcHtml(r: AiRow, i: number) {
-  const flag = r.it.confidence !== 'high' && r.it.from !== 'label' ? ` · <span class="aiflag">${r.it.confidence === 'low' ? 'Check this food' : 'Check the amount'}</span>` : '';
+  const flag = r.it.confidence !== 'high' && r.it.from !== 'label' && r.it.from !== 'web' ? ` · <span class="aiflag">${r.it.confidence === 'low' ? 'Check this food' : 'Check the amount'}</span>` : '';
   if (r.own) return `<span class="tag own">Your numbers</span>Changed by you${flag}`;
   if (r.it.from === 'label') return `<span class="tag lbl">Label</span>Read from the nutrition label`;
+  // A page found online: its site is named so the person can judge it. Not a link, so the app never leaves itself.
+  if (r.it.from === 'web') return `<span class="tag lbl">Online</span>From the product's page on ${esc(siteOf(r.it.url))}`;
   if (r.use === 'food' && r.food)
     return `<span class="tag">${SRC_LABEL[r.food.src]}</span>${esc(r.food.name)} · <button class="link" data-act="aisrc" data-k="${i}">Use the AI's numbers</button>${flag}`;
   if (r.food)
@@ -148,7 +150,7 @@ function srcHtml(r: AiRow, i: number) {
  * Whether to offer a photo of the label for a row: a packaged food the AI estimated, or the only item when the
  * AI's note points to the label.
  */
-const showLabel = (r: AiRow) => r.keep && r.it.from !== 'label' && (wantsLabel(r.it) || (A.rows.length === 1 && /\blabel\b/i.test(A.note)));
+const showLabel = (r: AiRow) => r.keep && r.it.from !== 'label' && r.it.from !== 'web' && (wantsLabel(r.it) || (A.rows.length === 1 && /\blabel\b/i.test(A.note)));
 
 /** Take a photo of the label, or choose one, for one row. The label's numbers then replace the estimate. */
 function labelHtml(r: AiRow, i: number) {
