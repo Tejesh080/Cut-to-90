@@ -12,16 +12,31 @@ const note = (s) => {
   lines.push(s);
   console.log(s);
 };
+const saveRun = () => writeFileSync(`${OUT}/run.txt`, lines.join('\n') + '\n');
+const VIDEO = 'technique video';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const [device] = await android.devices({ omitDriverInstall: true });
 device.setDefaultTimeout(45000);
 let n = 0;
 const failedSteps = [];
+let videoStep = false;
+let videoShot = false;
 // If the emulator itself goes away, nothing after it can work. Stop at once with one clear line rather than fail
 // every later step, so a dead emulator costs seconds and not the rest of the job's time limit.
 function stopIfGone(e) {
   if (!/Device is closed/.test(String(e?.message ?? e))) return;
+  if (videoStep) {
+    // The video is the last step: everything else was checked and its logs are already saved. Say so loudly,
+    // and fail the run only if some other step failed.
+    const others = failedSteps.filter((s) => s !== VIDEO);
+    const got = videoShot ? 'Its screenshot was taken first.' : 'The video was not checked in this run.';
+    note(`THE EMULATOR WENT AWAY while the how-to video played. That is the test machine, not the app. ${got}`);
+    console.log(`::warning::The emulator crashed while the how-to video played. ${got} Every other step ran before it.`);
+    saveRun();
+    if (others.length) console.log(`${others.length} step(s) failed: ${others.join(', ')}`);
+    process.exit(others.length ? 1 : 0);
+  }
   const before = failedSteps.length ? ` Steps that failed before that: ${failedSteps.join(', ')}.` : '';
   console.log(`THE EMULATOR WENT AWAY after ${n} screenshots. That is the test machine, not the app.${before}`);
   process.exit(2);
@@ -469,15 +484,7 @@ await step('session', async () => {
   }
 });
 
-await step('technique video', async () => {
-  // Videos play through the live website's relay page inside the app, so this needs the site deployed.
-  await page.click('[data-act=form] >> nth=0');
-  await sleep(1200);
-  await page.click('[data-act=vplay] >> nth=0');
-  await sleep(9000);
-  note(`video frames: ${JSON.stringify(page.frames().map((f) => f.url()).filter((u) => u && u !== 'about:blank'))}`);
-  await shot('light-howto-video');
-});
+// The how-to video is checked last (section 12): playing it has crashed the emulator itself.
 
 // ---------- 7. Back button rules ----------
 await step('back button', async () => {
@@ -603,19 +610,49 @@ await step('bigtext onboarding', async () => {
   await sleep(900);
   await shot('bigtext-welcome-3');
 });
-await sh('settings put system font_scale 1.0');
 
 // ---------- 11. The device log ----------
+// Saved before the video, so they are kept whatever the video does to the emulator, and again after it.
+async function saveLogs() {
+  const logcat = await sh('logcat -d -v brief');
+  writeFileSync(
+    `${OUT}/logcat.txt`,
+    logcat
+      .split('\n')
+      .filter((l) => /Capacitor|chromium|AndroidRuntime|cutto90|SplashScreen|WebView|^E\//.test(l))
+      .join('\n'),
+  );
+  saveRun();
+}
 await seen('end');
-const logcat = await sh('logcat -d -v brief');
-writeFileSync(
-  `${OUT}/logcat.txt`,
-  logcat
-    .split('\n')
-    .filter((l) => /Capacitor|chromium|AndroidRuntime|cutto90|SplashScreen|WebView|^E\//.test(l))
-    .join('\n'),
-);
-writeFileSync(`${OUT}/run.txt`, lines.join('\n') + '\n');
+await saveLogs();
+
+// ---------- 12. The workout how-to video, last ----------
+// Playing a video has crashed the Android 35 emulator itself (the emulator process went away seconds after the
+// video started, twice on 26 November 2026), which threw away the dark and large-text passes that used to
+// follow. So it runs last: a crash here costs this one screenshot and nothing else.
+// Videos play through the live website's relay page inside the app, so this needs the site deployed.
+videoStep = true;
+await step(VIDEO, async () => {
+  // Finish the welcome form the large-text pass left open, then start a workout.
+  await page.click('[data-act=pdiet][data-k=veg]');
+  await page.click('form[data-form=welcome] .s3 button:not([type=button])');
+  await sleep(1500);
+  await go('train');
+  await page.click('[data-act=start] >> nth=0');
+  await sleep(1200);
+  await page.click('[data-act=form] >> nth=0');
+  await sleep(1200);
+  await page.click('[data-act=vplay] >> nth=0');
+  await sleep(9000);
+  note(`video frames: ${JSON.stringify(page.frames().map((f) => f.url()).filter((u) => u && u !== 'about:blank'))}`);
+  await shot('bigtext-howto-video');
+  videoShot = true;
+});
+// Also a check that the emulator is still there: if it is not, this stops the run as described in stopIfGone.
+await sh('settings put system font_scale 1.0');
+await seen('after the video');
+await saveLogs();
 await device.close();
 // Steps keep going after a failure so one run shows everything, but the run as a whole must not pass.
 if (failedSteps.length) {
