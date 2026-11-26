@@ -31,6 +31,7 @@ Vanilla TypeScript (strict) with Vite 8. No UI framework. Capacitor 8 wraps the 
 - `src/app.ts`: shared state `S`, hash routes (`#today #meals #train #progress #shop #settings #welcome`), `render()`, bottom sheet, toasts, debounced `save()`
 - `src/views/*.ts`: one file per screen. Each returns an HTML string and registers handlers with `act({...})` (for `data-act` buttons) and `forms({...})` (for `data-form` forms)
 - `src/logic.ts`, `src/trend.ts`: daily log, totals, weight trend, workout history
+- `src/entryedit.ts`, `src/foodlog.ts`: changing a food after it was logged (a draft that is saved in one go) and the day-by-day food log
 - `src/nutrients.ts`: energy and macro targets, ICMR-NIN 2020 micronutrient targets, the calorie floor
 - `src/foods.ts`: food database loading, search (synonyms, aliases, ranking), barcode conversion
 - `src/state.ts`: the `State` shape, `migrate()` for old saves, IndexedDB with a localStorage fallback
@@ -53,6 +54,8 @@ Vanilla TypeScript (strict) with Vite 8. No UI framework. Capacitor 8 wraps the 
 - Never commit secrets: `.env`, keystores (`*.jks`), API keys, `android/local.properties`. AI and billing keys belong in Supabase or GitHub secrets, never in the app.
 - Raise `versionCode` in `android/app/build.gradle` for every Play upload.
 - Dark mode in the Android app comes from `MainActivity`, which sets `<html data-theme>` from the phone's night mode, because Android WebView can report a light colour scheme in dark mode. Colour everything with `light-dark()` and the theme variables in `src/styles.css`, never with `prefers-color-scheme` alone.
+- Today can show any day (`viewDay()` in `src/views/today.ts`). Anything that logs food, steps or a weigh-in must use `logDay()` or `viewDay()`, not `today()`, so it lands on the day being looked at. Leaving the Today tab goes back to today.
+- Logged food is edited through a `Draft` (`src/entryedit.ts`) and saved with `applyDraft()`; do not change an `Entry` in place from a view. Plan meals keep their items in `Entry.items`, and the meal's nutrients are always the sum of those items.
 - Android's text size setting enlarges fonts but not px or em boxes. `--ts` (`src/textscale.ts`) holds the scale. Text in fixed-size boxes must be able to wrap, or size itself with `--ts`.
 
 ## Workflow
@@ -73,6 +76,9 @@ Before the first launch (free app, India):
 Built and waiting on sign-in and billing: AI food logging (`src/ai.ts`, `src/views/ai.ts`, Edge Function `ai-food`; design `docs/superpowers/specs/2026-11-26-ai-food-logging-design.md`).
 
 Built:
+- Easy logging and fixing: a + on every search row, "Add and pick another", and an edit sheet for any logged food with its name, amount, plan meal items, nutrition, meal, date and time (`src/views/edit.ts`)
+- Any day on Today from the week strip, and a food log of every day (`src/views/foodlog.ts`)
+- Today as a dashboard: calorie and protein hero, then Macros, Nutrients, Weight and Steps tiles (`src/views/todaybits.ts`, `src/views/weight.ts`)
 - Plan-based shopping list in rupees (`src/data/groceries.ts`)
 - Weekly check-in with one safe calorie suggestion (`src/checkin.ts`, `src/views/checkin.ts`; design `docs/superpowers/specs/2026-11-26-weekly-check-in-design.md`)
 - Workout session progress, personal bests and finish summary (`src/session.ts`)
