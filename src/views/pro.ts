@@ -56,11 +56,11 @@ forms({
     renderSheet();
     const r = await checkTester(code);
     testerBusy = false;
-    if (r === 'ok') {
+    if (r.r === 'ok') {
       await setTester(code);
       testerOpen = false;
       toast('AI logging is on for this phone');
-    } else toast(r === 'wrong' ? 'That tester code is not right' : 'No connection. Try again when you are online.');
+    } else toast(r.r === 'wrong' ? r.why : 'No connection. Try again when you are online.');
     renderSheet();
   },
 });

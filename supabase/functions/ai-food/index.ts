@@ -5,7 +5,7 @@
 // Until sign-in and billing exist, a tester can be let in with a code: set the AI_TESTER_CODE secret (12 characters
 // or more) and enter the same code in the app. Testers share one daily allowance, AI_TESTER_DAILY_CAP (default 40).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { MODEL, buildMessages, checkInput, extractJson, sanitizeReply, testerOk } from './sanitize.ts';
+import { MODEL, TESTER_REFUSED, buildMessages, checkInput, extractJson, sanitizeReply, testerCheck } from './sanitize.ts';
 
 const CAP = Number(Deno.env.get('AI_DAILY_CAP') ?? 30);
 const TESTER_CAP = Number(Deno.env.get('AI_TESTER_DAILY_CAP') ?? 40);
@@ -23,9 +23,12 @@ Deno.serve(async (req) => {
   const url = Deno.env.get('SUPABASE_URL')!;
   const auth = req.headers.get('Authorization') ?? '';
   // A tester code stands in for a signed-in Pro user. A code that is sent but wrong is refused outright.
+  // The reason is given so the owner can tell a missing or short secret from a mistyped code; it reveals only
+  // whether tester codes are switched on, never anything about the code itself.
   const code = req.headers.get('x-tester-code');
-  const tester = testerOk(code, Deno.env.get('AI_TESTER_CODE'));
-  if (code && !tester) return reply(401, { error: 'signin', message: 'That tester code is not right' });
+  const check = code ? testerCheck(code, Deno.env.get('AI_TESTER_CODE')) : null;
+  const tester = check === 'ok';
+  if (check && check !== 'ok') return reply(401, { error: 'signin', message: TESTER_REFUSED[check] });
   let userId: string | null = null;
   if (!tester) {
     const userClient = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });

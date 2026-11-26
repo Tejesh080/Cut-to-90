@@ -30,13 +30,15 @@ export async function loadTester() {
  * Asks the server whether a tester code is right, without using up an AI log: an empty request is refused
  * for a wrong code before anything else, and for being empty when the code is right.
  */
-export async function checkTester(code: string, fetcher: typeof fetch = fetch, fnUrl = AI_FN, anonKey = SUPABASE_ANON): Promise<'ok' | 'wrong' | 'offline'> {
+export async function checkTester(code: string, fetcher: typeof fetch = fetch, fnUrl = AI_FN, anonKey = SUPABASE_ANON): Promise<{ r: 'ok' | 'offline' } | { r: 'wrong'; why: string }> {
   try {
     const res = await fetcher(fnUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${anonKey}`, apikey: anonKey, 'x-tester-code': code }, body: '{}' });
-    const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    return res.status === 400 && body?.error === 'input' ? 'ok' : 'wrong';
+    const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+    if (res.status === 400 && body?.error === 'input') return { r: 'ok' };
+    // The server says why: no code set up on it, a code there that is too short, or a code that does not match.
+    return { r: 'wrong', why: res.status === 401 && body?.message ? body.message : 'That tester code is not right' };
   } catch {
-    return 'offline';
+    return { r: 'offline' };
   }
 }
 
