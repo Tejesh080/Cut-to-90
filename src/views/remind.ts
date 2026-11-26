@@ -1,6 +1,5 @@
 import { S, act, render, reportError, save, toast } from '../app';
-import { nextDay, sessions } from '../logic';
-import { PROG } from '../data/workouts';
+import { nextDay, programme, sessions } from '../logic';
 import { haptic, isNative, notificationsAllowed, scheduleReminders } from '../native';
 import { DEFAULT_TIMES, planReminders, validTime, type RemindKind } from '../reminders';
 
@@ -19,7 +18,7 @@ export async function syncReminders() {
     const prefs = S.prefs.remind ?? {};
     const any = ROWS.some((r) => prefs[r.k]);
     if (any && !(await notificationsAllowed(false))) return;
-    const plan = planReminders(new Date(), prefs, S.prefs.gymDays, PROG[nextDay()].n, (d) => ({
+    const plan = planReminders(new Date(), prefs, S.prefs.gymDays, programme().s[nextDay()].n, (d) => ({
       weighed: S.weights[d] != null,
       logged: S.days[d]?.e.length ?? 0,
       trained: sessions().some((s) => s.done && s.date === d),

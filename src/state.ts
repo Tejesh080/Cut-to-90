@@ -2,6 +2,7 @@ import type { RemindPrefs } from './reminders';
 import type { Food } from './foods';
 import type { NKey, NVec, Profile, Targets } from './nutrients';
 import { SHOP_TEMPLATE, type ShopItem } from './data/shop';
+import { PROG, sameAsDefault, type Prescription, type ProgSession, type Programme } from './data/workouts';
 import type { Used } from './usage';
 
 export type Slot = 'b' | 'l' | 's' | 'd';
@@ -23,7 +24,8 @@ export interface Entry {
 /** st: steps counted or typed for the day. steps: the old yes or no tick from before counts existed. */
 export interface DayLog { e: Entry[]; st?: number; steps?: 0 | 1; hide?: Partial<Record<Slot, 1>> }
 export interface SetRow { kg: number | ''; r: number | ''; ok: 0 | 1 }
-/** plan: this workout's own exercises as [exercise, sets, reps, rest seconds], once it was changed from the programme.
+/** plan: this workout's own exercises as [exercise, sets, reps, rest seconds], given when the workout starts so
+ * later programme edits never change it, and replaced when an exercise is swapped, added or removed mid-workout.
  * name, min: another activity (day "other"): what it was and for how many minutes. */
 export interface Session { id: string; day: string; date: string; ex: Record<string, SetRow[]>; plan?: [string, number, string, number][]; name?: string; min?: number; t0: number; t1?: number; done: 0 | 1 }
 
@@ -41,6 +43,7 @@ export interface State {
   active: string | null;
   prep: Record<string, Record<number, 1>>;
   used: Used; // how often each food was logged, the amount last time and when
+  prog?: Programme; // the person's own training programme; undefined means the built-in one (PROG and ORDER)
 }
 
 export const defaultState = (): State => ({
@@ -59,6 +62,40 @@ export const defaultState = (): State => ({
   used: {},
 });
 
+/**
+ * A saved programme made safe to use: a rotation of sessions that exist, each with a name, a focus line and
+ * exercise rows of [key, sets, reps, rest seconds]. Odd rows are fixed where possible and dropped otherwise.
+ * Undefined when there is no usable programme, so the built-in default applies.
+ */
+export function cleanProgramme(p: unknown): Programme | undefined {
+  if (!p || typeof p !== 'object') return undefined;
+  const r = p as Partial<Programme>;
+  if (!Array.isArray(r.order) || !r.s || typeof r.s !== 'object') return undefined;
+  const s: Record<string, ProgSession> = {};
+  for (const [k, v] of Object.entries(r.s)) {
+    if (!k || !v || typeof v !== 'object') continue;
+    const rows = Array.isArray(v.x) ? v.x : [];
+    const x: Prescription[] = [];
+    for (const row of rows) {
+      if (!Array.isArray(row) || typeof row[0] !== 'string' || !row[0]) continue;
+      x.push([row[0], clampInt(row[1], 1, 20, 3), String(row[2] ?? '8-12').slice(0, 20) || '8-12', clampInt(row[3], 0, 600, 90)]);
+    }
+    s[k] = { n: String(v.n ?? '').slice(0, 40) || 'Session', t: String(v.t ?? '').slice(0, 40), x };
+  }
+  const order = r.order.filter((k): k is string => typeof k === 'string' && !!s[k]);
+  if (!order.length) return undefined;
+  return { order, s: Object.fromEntries(order.map((k) => [k, s[k]])) };
+}
+/** A saved programme made safe, or undefined when it is exactly the built-in one, so a later default applies. */
+const ownProgramme = (p: unknown): Programme | undefined => {
+  const c = cleanProgramme(p);
+  return sameAsDefault(c) ? undefined : c;
+};
+const clampInt = (v: unknown, lo: number, hi: number, dflt: number) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
+};
+
 /** Fill any missing keys so older or partial saves keep working. */
 export function migrate(raw: unknown): State {
   const d = defaultState();
@@ -67,6 +104,15 @@ export function migrate(raw: unknown): State {
   // Saves from before version 3 came from the Adelaide app: keep them in dollars with the Adelaide starter list.
   const legacy = r.prefs?.currency == null;
   const items = Array.isArray(r.shop?.items) ? r.shop!.items : legacy ? SHOP_TEMPLATE.map((i) => ({ ...i })) : d.shop.items;
+  const lifts = r.lifts && typeof r.lifts === 'object' ? r.lifts : {};
+  // Finished gym workouts from before a workout carried its own list are frozen here, so editing the programme
+  // later never changes what a past workout shows. They could only have come from the built-in programme.
+  for (const s of Object.values(lifts)) {
+    if (s && s.done && !s.plan && s.day !== 'other' && PROG[s.day]) {
+      s.plan = PROG[s.day].x.map((x): Prescription => [...x]);
+      s.name ??= PROG[s.day].n;
+    }
+  }
   return {
     ...d,
     ...r,
@@ -78,9 +124,10 @@ export function migrate(raw: unknown): State {
     weights: r.weights && typeof r.weights === 'object' ? r.weights : {},
     myFoods: Array.isArray(r.myFoods) ? r.myFoods : [],
     recent: Array.isArray(r.recent) ? r.recent : [],
-    lifts: r.lifts && typeof r.lifts === 'object' ? r.lifts : {},
+    lifts,
     prep: r.prep && typeof r.prep === 'object' ? r.prep : {},
     used: r.used && typeof r.used === 'object' ? r.used : {},
+    prog: ownProgramme(r.prog),
   };
 }
 

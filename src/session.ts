@@ -1,5 +1,6 @@
 // Pure helpers for the active workout screen and its finish summary.
-import { EX, PROG, e1rm, type Exercise, type Prescription } from './data/workouts';
+import { S } from './app';
+import { defaultProgramme, EX, e1rm, type Exercise, type Prescription, type Programme } from './data/workouts';
 import type { Session, SetRow } from './state';
 
 const timed = (range: string) => /s$/.test(range);
@@ -66,17 +67,26 @@ export function restLeft(r: { end: number; total: number }, now: number) {
   return { left: Math.ceil(ms / 1000), frac: Math.min(1, Math.max(0, ms / (r.total * 1000))) };
 }
 
+// ---------- the person's own programme ----------
+/**
+ * The one place the programme is read: the person's edited copy once they have changed anything, otherwise a
+ * fresh copy of the built-in programme that is not kept, so a later app version can still improve the default (PROG and ORDER in src/data/workouts.ts). Never read PROG or ORDER
+ * directly where the person's programme is meant; the built-in ones are only the default and the names of
+ * sessions from old saves.
+ */
+export const programme = (): Programme => S.prog ?? defaultProgramme();
+
 // ---------- changing a workout while doing it ----------
 // A workout starts from the programme. The first change gives it its own list of exercises, so the programme
 // itself never changes and the next session starts from the programme again.
 
 const blank = (n: number): SetRow[] => Array.from({ length: n }, () => ({ kg: '', r: '', ok: 0 }));
 
-/** The exercises of a workout: its own list once it was changed, otherwise the programme's. */
-export const planOf = (s: Session): Prescription[] => s.plan ?? PROG[s.day]?.x ?? [];
+/** The exercises of a workout: its own list once it has one, otherwise the programme's. */
+export const planOf = (s: Session): Prescription[] => s.plan ?? programme().s[s.day]?.x ?? [];
 
 function own(s: Session): Prescription[] {
-  return (s.plan ??= (PROG[s.day]?.x ?? []).map((x): Prescription => [...x]));
+  return (s.plan ??= (programme().s[s.day]?.x ?? []).map((x): Prescription => [...x]));
 }
 
 /** An exercise from the library, or one of the person's own (keys starting "u:" carry their name). */

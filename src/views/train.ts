@@ -1,12 +1,34 @@
-import { S, act, closeSheet, forms, go, openSheet, render, save, sheetView, toast, view } from '../app';
-import { deleteSession, finishSession, lastSets, logActivity, nextDay, sessions, trainedDays } from '../logic';
+import { S, act, closeSheet, forms, go, openSheet, render, renderSheet, save, sheet, sheetView, toast, view } from '../app';
+import {
+  deleteSession,
+  finishSession,
+  keepSessionPlan,
+  lastSets,
+  logActivity,
+  nextDay,
+  planChanged,
+  progAddExercise,
+  progAddSession,
+  progMoveExercise,
+  progMoveSession,
+  progRemoveExercise,
+  progRemoveSession,
+  progRename,
+  progSetPrescription,
+  progSwapExercise,
+  programme,
+  resetProgramme,
+  sessionName,
+  sessions,
+  trainedDays,
+} from '../logic';
 import { forDayLabel, pickedDay } from '../foodlog';
 import { EDIT_DAYS_BACK } from '../entryedit';
 import { addExercise, alternatives, customKey, exOf, planOf, removeExercise, restLeft, sessionProgress, sessionSummary, swapExercise } from '../session';
 import { tw, twAttr } from '../motion';
 import type { Session } from '../state';
 import { $, DAYN, DAYS, LOCALE, addDays, esc, fmt, nice, num, pad, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
-import { EX, ORDER, PROG, topOfRange, type Prescription } from '../data/workouts';
+import { EX, sameAsDefault, topOfRange, type Prescription } from '../data/workouts';
 import { haptic, isNative } from '../native';
 import { stepGoal } from '../steps';
 import { videoSrc } from '../video';
@@ -15,6 +37,7 @@ const openEx = new Set<string>();
 const videoOn = new Set<string>();
 const photoOn = new Set<string>();
 let discardArm = false;
+let resetArm = false; // Reset to default asks for a second tap, like Discard
 
 /**
  * The element id of an exercise card. A custom exercise's key has spaces and a colon ("u:Cable fly"), which an id
@@ -49,25 +72,40 @@ export function trainWeek(d: string, gymDays: number[], did: Set<number>) {
 export function vTrain() {
   const a = S.active ? S.lifts[S.active] : null;
   if (a) return vSession(a);
-  const nd = nextDay(),
+  const p = programme(),
+    nd = nextDay(),
     d = today(),
     days = S.prefs.gymDays;
   const did = trainedDays(d);
-  const list = (k: string) => `<ol class="exl">${PROG[k].x.map((x) => `<li><span>${EX[x[0]].n}</span><b class="num">${setsReps(x[1], x[2])}</b></li>`).join('')}</ol>`;
-  const next = PROG[nd];
+  const exl = (k: string) =>
+    p.s[k].x.length
+      ? `<ol class="exl">${p.s[k].x.map((x) => `<li><span>${esc(exOf(x[0]).n)}</span><b class="num">${setsReps(x[1], x[2])}</b></li>`).join('')}</ol>`
+      : '<p class="note">No exercises yet.</p>';
+  // An empty session cannot be started: the button edits it instead. The next session's is the screen's main button.
+  const goBtn = (k: string, main: boolean) => {
+    const cls = main ? 'class="btn" style="flex:1 1 auto"' : 'class="ghost"';
+    return p.s[k].x.length
+      ? `<button ${cls} data-act="start" data-k="${esc(k)}">Start ${esc(p.s[k].n)}</button>`
+      : `<button ${cls} data-act="progedit" data-k="${esc(k)}">Add exercises</button>`;
+  };
+  const next = p.s[nd];
   const doneN = did.size;
   return `<section class="wrap">
   <div class="wk tw" role="list" aria-label="This week">${trainWeek(d, days, did)
     .map((w) => `<div role="listitem" class="${w.now ? 'now' : ''}" aria-label="${w.label}">${w.letter}<span class="r ${w.cls}">${w.cls === 'did' ? tickSvg : w.day}</span></div>`)
     .join('')}</div>
   <p class="note">Ringed days are gym days. ${doneN} of ${days.length} sessions done this week.</p>
-  <div class="card nextup"><span class="upill">Up next</span><h2>${next.n}</h2><p class="note" style="margin:0">${next.t} · ${next.x.length} exercises · about an hour plus a 10 to 15 minute walk</p>
-  ${list(nd)}<button class="btn wide" data-act="start" data-k="${nd}">Start ${next.n}</button></div>
+  <div class="card nextup"><span class="upill">Up next</span><h2>${esc(next.n)}</h2><p class="note" style="margin:0">${esc(next.t)} · ${next.x.length} exercises · about an hour plus a 10 to 15 minute walk</p>
+  ${exl(nd)}<div class="row" style="margin-top:10px">${goBtn(nd, true)}<button class="ghost" data-act="progedit" data-k="${esc(nd)}" aria-label="Edit ${esc(next.n)}">Edit</button></div></div>
   <div class="card actcard"><span><b>Did something else?</b><small>A walk, a run, a sport or a home workout counts for your week too.</small></span><button class="ghost" data-act="actopen">Log it</button></div>
   <div class="sec"><h2>The rotation</h2><small>Miss a day and the next one waits</small></div>
-  <div class="stack12">${ORDER.filter((k) => k !== nd)
-    .map((k) => `<details class="card sesd"><summary><span><b>${PROG[k].n}</b><small>${PROG[k].t} · ${PROG[k].x.length} exercises</small></span></summary>${list(k)}<button class="ghost" data-act="start" data-k="${k}">Start ${PROG[k].n}</button></details>`)
+  <div class="stack12">${p.order
+    .filter((k) => k !== nd)
+    .map((k) => `<details class="card sesd"><summary><span><b>${esc(p.s[k].n)}</b><small>${esc(p.s[k].t)} · ${p.s[k].x.length} exercises</small></span></summary>${exl(k)}<div class="row" style="margin-top:10px">${goBtn(k, false)}<button class="ghost" data-act="progedit" data-k="${esc(k)}" aria-label="Edit ${esc(p.s[k].n)}">Edit</button></div></details>`)
     .join('')}</div>
+  <div class="card" style="margin-top:12px"><h3>Your programme</h3>
+  <p class="note">Change any session or add your own. Workouts you already did keep the name and exercises they were done with.</p>
+  <div class="row"><button class="ghost" data-act="progadd">${plusSvg}Add a session</button>${sameAsDefault(S.prog) ? '' : `<button class="ghost danger" data-act="progreset">${resetArm ? 'Tap again to reset' : 'Reset to default'}</button>`}</div></div>
   <div class="card" style="margin-top:12px"><h3>How each session runs</h3><ul class="cues"><li>Warm up 5 minutes on the bike, then 2 lighter ramp-up sets on the first lift.</li><li>Leave 1 to 2 reps in the tank on every set.</li><li>When every set hits the top of the rep range, add 2.5 kg (or the next dumbbell) next time.</li><li>Finish with a 10 to 15 minute incline walk at 10 to 12% and about 5 km/h.</li><li>Walk your ${fmt(stepGoal(S.prefs))} steps on rest days.</li></ul>
   <p class="note">New to lifting, injured, or managing a health condition? Get a trainer or physio to check your technique first.</p></div></section>`;
 }
@@ -89,10 +127,15 @@ function progressCard(s: Session) {
 export function vSession(s: Session) {
   const plan = planOf(s),
     cur = sessionProgress(s, plan).current;
+  // A workout changed from the programme can hand its list back, so the next one starts from it.
+  const keep = planChanged(s)
+    ? `<div class="card actcard" style="margin-top:12px"><span><b>Changed from your programme?</b><small>Keep this workout's exercises for next time.</small></span><button class="ghost" data-act="keepplan">Keep this change for next time</button></div>`
+    : '';
   return `<section class="wrap">
   ${progressCard(s)}
   ${plan.map((x, i) => exCard(s, x, i, plan.length, x[0] === cur)).join('')}
   <button class="ghost wide exadd" data-act="exadd">${plusSvg}Add an exercise</button>
+  ${keep}
   <div class="ex"><div class="exh"><h3>Finisher: incline walk</h3><span class="tgt">10 to 15 min</span></div><p class="note">Treadmill at 10 to 12% incline, about 5 km/h. Easy enough to talk.</p></div>
   <div class="row" style="margin:18px 0"><button class="btn" data-act="finish">${s.t1 ? 'Save changes' : 'Finish workout'}</button><button class="ghost${s.t1 ? ' danger' : ''}" data-act="discard">${discardArm ? `Tap again to ${s.t1 ? 'delete' : 'discard'}` : s.t1 ? 'Delete workout' : 'Discard'}</button></div></section>`;
 }
@@ -133,9 +176,15 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
 
 view('train', vTrain, undefined, () => {
   const s = S.active ? S.lifts[S.active] : null;
-  if (!s) return { sub: 'Four sessions on rotation', title: 'Training' };
-  const p = PROG[s.day];
-  return { sub: `${nice(s.date)}, started ${new Date(s.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}`, title: `${p.n}: ${p.t}` };
+  if (!s) {
+    const n = programme().order.length;
+    return { sub: `${n} ${n === 1 ? 'session' : 'sessions'} on rotation`, title: 'Training' };
+  }
+  const t = programme().s[s.day]?.t;
+  return {
+    sub: `${nice(s.date)}, started ${new Date(s.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}`,
+    title: t ? `${sessionName(s)}: ${t}` : sessionName(s),
+  };
 });
 
 // ---------- rest timer ----------
@@ -209,7 +258,7 @@ const trophy =
 sheetView('done', () => {
   const s = lastDone ? S.lifts[lastDone] : null;
   if (!s) return { title: 'Workout saved', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
-  const p = PROG[s.day],
+  const t = programme().s[s.day]?.t,
     out = sessionSummary(s, sessions(), planOf(s), Date.now());
   const stats = [
     [String(out.sets), out.sets === 1 ? 'set' : 'sets'],
@@ -220,8 +269,8 @@ sheetView('done', () => {
     ? `<div class="card prs"><h3>${trophy}New personal best${out.prs.length > 1 ? 's' : ''}</h3><ul>${out.prs.map((r) => `<li><span>${esc(exOf(r.k).n)}</span><b class="num">${kgText(r.kg)} kg × ${r.r}</b></li>`).join('')}</ul><p class="note">Judged on estimated one-rep max, so more weight or more reps both count.</p></div>`
     : `<p class="note donenote">No new bests this time. Next session, beat last time by one rep on at least one set.</p>`;
   return {
-    title: `${p.n} done`,
-    sub: `${p.t} · ${nice(s.date)}`,
+    title: `${esc(sessionName(s))} done`,
+    sub: `${t ? `${esc(t)} · ` : ''}${nice(s.date)}`,
     body: `<div class="card dstats" style="--n:${stats.length}">${stats.map(([v, l]) => `<div><b class="num">${v}</b><small>${l}</small></div>`).join('')}</div>
   ${prs}<button class="btn wide" data-act="closesheet">Done</button>`,
   };
@@ -271,22 +320,29 @@ forms({
 let chg: string | null = null;
 
 /**
- * The sheet for changing or adding an exercise. The short choices come first: exercises for the same muscles,
- * your own by name, and removing it. The library of every other exercise is last, since it is long.
+ * The body of a sheet for picking an exercise, shared by a workout in progress and the programme editor. The
+ * short choices come first: exercises for the same muscles, your own by name, and removing it. The library of
+ * every other exercise is last, since it is long.
  */
-export function exchangeSheet(s: Session, changing: string | null) {
-  const plan = planOf(s),
-    have = new Set(plan.map((x) => x[0]));
+function exchangeBody(plan: Prescription[], changing: string | null, acts: { to: string; drop: string; own: string }, dropLabel: string) {
+  const have = new Set(plan.map((x) => x[0]));
   const alts = changing ? alternatives(changing).filter((k) => !have.has(k)) : [];
   const rest = Object.keys(EX).filter((k) => !have.has(k) && !alts.includes(k));
-  const row = (k: string) => `<button class="ri" data-act="exto" data-k="${k}"><b>${EX[k].n}</b><small>${EX[k].m}</small></button>`;
+  const row = (k: string) => `<button class="ri" data-act="${acts.to}" data-k="${k}"><b>${EX[k].n}</b><small>${EX[k].m}</small></button>`;
   const list = (title: string, ks: string[]) => (ks.length ? `<p class="note" style="margin:12px 0 0">${title}</p><div class="res">${ks.map(row).join('')}</div>` : '');
-  const own = `<form data-form="exown" class="form exownf"><label class="full">${alts.length ? 'Or type your own' : 'Type your own'}<input name="name" maxlength="40" autocomplete="off" placeholder="e.g. Cable fly"></label><button class="ghost wide full">Use this exercise</button></form>`;
-  const drop = changing && plan.length > 1 ? `<button class="ghost wide danger" data-act="exdrop" style="margin-top:10px">Remove from this workout</button>` : '';
+  const own = `<form data-form="${acts.own}" class="form exownf"><label class="full">${alts.length ? 'Or type your own' : 'Type your own'}<input name="name" maxlength="40" autocomplete="off" placeholder="e.g. Cable fly"></label><button class="ghost wide full">Use this exercise</button></form>`;
+  const drop = changing && plan.length > 1 ? `<button class="ghost wide danger" data-act="${acts.drop}" style="margin-top:10px">${dropLabel}</button>` : '';
+  return `${list('Works the same muscles', alts)}${own}${drop}${list(alts.length ? 'Everything else' : 'Or pick one', rest)}`;
+}
+
+/**
+ * The sheet for changing or adding an exercise in the workout in progress.
+ */
+export function exchangeSheet(s: Session, changing: string | null) {
   return {
     title: changing ? `Change ${esc(exOf(changing).n)}` : 'Add an exercise',
     sub: changing ? 'Only this workout changes' : 'It goes at the end of this workout',
-    body: `${list('Works the same muscles', alts)}${own}${drop}${list(alts.length ? 'Everything else' : 'Or pick one', rest)}`,
+    body: exchangeBody(planOf(s), changing, { to: 'exto', drop: 'exdrop', own: 'exown' }, 'Remove from this workout'),
   };
 }
 
@@ -321,18 +377,232 @@ forms({
   },
 });
 
+// ---------- editing the programme ----------
+/** The session the edit sheet is working on. */
+let progEdit = '';
+/** The exercise being changed in the programme sheet, or null when one is being added. */
+let pchg: string | null = null;
+let sdelArm = false; // removing a session asks for a second tap
+
+/**
+ * The sheet for editing one session of the programme: its name, its exercises with their sets, reps and rest,
+ * and its place in the rotation. Every change is saved at once, so there is nothing to lose on closing.
+ */
+export function progSheet(k: string) {
+  const p = programme(),
+    ses = p.s[k];
+  if (!ses) return { title: 'Edit session', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
+  const i = p.order.indexOf(k);
+  const rows = ses.x
+    .map(([key, sets, reps, rest], j) => {
+      const e = exOf(key),
+        ek = esc(key);
+      return `<div class="pex"><div class="pexh"><b>${esc(e.n)}</b><small>${j + 1} of ${ses.x.length}</small></div>
+    <div class="pexf">
+      <label>Sets<input type="number" inputmode="numeric" min="1" max="20" value="${sets}" data-prog="${ek}|sets" aria-label="Sets of ${esc(e.n)}"></label>
+      <label>Reps<input type="text" maxlength="20" value="${esc(reps)}" data-prog="${ek}|reps" aria-label="Rep range for ${esc(e.n)}" placeholder="8-12"></label>
+      <label>Rest s<input type="number" inputmode="numeric" min="0" max="600" step="15" value="${rest}" data-prog="${ek}|rest" aria-label="Rest seconds after ${esc(e.n)}"></label>
+    </div>
+    <div class="row exacts"><button class="ghost" data-act="xmove" data-k="${ek}|-1" ${j === 0 ? 'disabled' : ''} aria-label="Move ${esc(e.n)} earlier">Up</button><button class="ghost" data-act="xmove" data-k="${ek}|1" ${j === ses.x.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(e.n)} later">Down</button><button class="ghost" data-act="pexchg" data-k="${ek}" aria-label="Swap or remove ${esc(e.n)}">Change</button></div></div>`;
+    })
+    .join('');
+  return {
+    title: esc(ses.n),
+    sub: `Session ${i + 1} of ${p.order.length}`,
+    body: `<div class="progedit">
+    <form data-form="prename" class="form"><label class="full">Name<input name="name" maxlength="40" autocomplete="off" value="${esc(ses.n)}" required></label><button class="ghost wide full">Save name</button></form>
+    ${ses.x.length ? '' : '<p class="note" style="margin:12px 0 0">No exercises yet. Add the first one below.</p>'}${rows}
+    <button class="ghost wide exadd" data-act="pexadd" style="margin-top:10px">${plusSvg}Add an exercise</button>
+    <div class="row exacts" style="margin-top:14px"><button class="ghost" data-act="smove" data-k="-1" ${i === 0 ? 'disabled' : ''}>Move earlier</button><button class="ghost" data-act="smove" data-k="1" ${i === p.order.length - 1 ? 'disabled' : ''}>Move later</button></div>
+    ${p.order.length > 1 ? `<button class="ghost wide danger" data-act="progsdel" style="margin-top:10px">${sdelArm ? 'Tap again to remove this session' : 'Remove this session'}</button>` : ''}
+    <p class="note" style="margin:12px 0 0">Changes apply from the next workout. Workouts you already did keep what they were done with.</p>
+  </div>`,
+  };
+}
+sheetView('prog', () => progSheet(progEdit));
+
+/** The sheet for swapping, removing or adding an exercise of a programme session. */
+function progExchangeSheet() {
+  const ses = programme().s[progEdit];
+  if (!ses) return { title: 'Change exercise', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
+  return {
+    title: pchg ? `Change ${esc(exOf(pchg).n)}` : 'Add an exercise',
+    sub: pchg ? `${esc(ses.n)} changes from the next workout` : `It goes at the end of ${esc(ses.n)}`,
+    body: exchangeBody(ses.x, pchg, { to: 'pexto', drop: 'pexdrop', own: 'pexown' }, 'Remove from this session'),
+  };
+}
+sheetView('pexchange', progExchangeSheet);
+
+/** Swaps in or adds the chosen exercise to the programme session being edited. */
+function useProgExercise(k: string) {
+  const was = pchg;
+  const ok = was ? progSwapExercise(progEdit, was, k) : progAddExercise(progEdit, k);
+  if (!ok) return toast('That exercise is already in this session');
+  save();
+  openSheet('prog'); // replaces the picker, so the edited list is straight away in front of the finger
+  render(true); // and the Train screen behind it stays true, so closing the sheet shows the change
+  haptic('press');
+  toast(was ? `Swapped for ${exOf(k).n}` : `Added ${exOf(k).n}`);
+}
+
+act({
+  progedit(k) {
+    progEdit = k;
+    sdelArm = false;
+    openSheet('prog');
+  },
+  progadd() {
+    const k = progAddSession();
+    progEdit = k;
+    sdelArm = false;
+    save();
+    openSheet('prog');
+    render(true); // the new session's card appears on the Train screen behind the sheet
+    toast('Session added. Give it a name and exercises.');
+  },
+  progreset() {
+    if (!resetArm) {
+      resetArm = true;
+      render(true);
+      setTimeout(() => {
+        if (resetArm) {
+          resetArm = false;
+          render(true);
+        }
+      }, 4000);
+      return;
+    }
+    resetArm = false;
+    resetProgramme();
+    save();
+    render(true);
+    haptic('press');
+    toast('Back to the default programme');
+  },
+  keepplan() {
+    const s = cur();
+    if (!s || !keepSessionPlan(s)) return toast('That session is no longer in your programme');
+    save();
+    render(true);
+    haptic('success');
+    toast('Kept for your next workout');
+  },
+  xmove(k) {
+    const i = k.lastIndexOf('|');
+    const dir = k.slice(i + 1) === '-1' ? -1 : 1;
+    if (!progMoveExercise(progEdit, k.slice(0, i), dir as -1 | 1)) return;
+    save();
+    renderSheet();
+    render(true);
+  },
+  smove(k) {
+    if (!progMoveSession(progEdit, (+k === -1 ? -1 : 1) as -1 | 1)) return;
+    save();
+    renderSheet();
+    render(true);
+  },
+  progsdel() {
+    if (!sdelArm) {
+      sdelArm = true;
+      renderSheet();
+      setTimeout(() => {
+        if (sdelArm) {
+          sdelArm = false;
+          if (sheet === 'prog') renderSheet();
+        }
+      }, 4000);
+      return;
+    }
+    sdelArm = false;
+    const name = programme().s[progEdit]?.n ?? 'The session';
+    if (!progRemoveSession(progEdit)) return toast('A workout from this session is in progress');
+    save();
+    closeSheet();
+    render(true);
+    haptic('press');
+    toast(`${name} removed`);
+  },
+  pexchg(k) {
+    pchg = k;
+    openSheet('pexchange');
+  },
+  pexadd() {
+    pchg = null;
+    openSheet('pexchange');
+  },
+  pexto: (k) => useProgExercise(k),
+  pexdrop() {
+    if (!pchg) return;
+    const name = exOf(pchg).n;
+    if (!progRemoveExercise(progEdit, pchg)) return toast('A session keeps at least one exercise');
+    pchg = null;
+    save();
+    openSheet('prog');
+    render(true);
+    toast(`${name} removed from this session`);
+  },
+});
+
+forms({
+  prename(f) {
+    const n = String(new FormData(f).get('name') || '');
+    if (!progRename(progEdit, n)) return toast('Type a name for this session');
+    save();
+    renderSheet(); // the sheet's title shows the new name
+    render(true); // and so does the card behind it
+    toast('Session renamed');
+  },
+  pexown(f) {
+    const k = customKey(String(new FormData(f).get('name') || ''));
+    if (!k) return toast('Type the name of the exercise');
+    useProgExercise(k);
+  },
+});
+
+// Sets, reps and rest in the programme sheet are saved when the input is left. On values a workout cannot use,
+// the sheet is drawn again, which puts back what was there.
+if (typeof document !== 'undefined') {
+  document.addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (!t.dataset?.prog || sheet !== 'prog') return;
+    const i = t.dataset.prog.lastIndexOf('|');
+    const key = t.dataset.prog.slice(0, i);
+    const row = t.closest('.pex');
+    if (!row) return;
+    const inputs = [...row.querySelectorAll<HTMLInputElement>('[data-prog]')];
+    const valOf = (f: string) => inputs.find((el) => el.dataset.prog!.endsWith(`|${f}`))?.value ?? '';
+    const sets = Math.round(Number(valOf('sets'))),
+      rest = Math.round(Number(valOf('rest')));
+    if (!progSetPrescription(progEdit, key, sets, valOf('reps'), rest)) {
+      toast('Sets 1 to 20, rest 0 to 600 seconds, and a rep range like 8-12');
+      renderSheet();
+      return;
+    }
+    save();
+    render(true); // the card behind the sheet shows the session, so keep it true
+  });
+}
+
 // ---------- actions ----------
 function startSession(day: string) {
+  const ses = programme().s[day];
+  if (!ses?.x.length) {
+    // An empty session from the person's own programme: take them to the editor to fill it.
+    progEdit = day;
+    openSheet('prog');
+    return;
+  }
   const d = today();
   const ex: Session['ex'] = {};
-  for (const [k, n] of PROG[day].x) {
+  for (const [k, n] of ses.x) {
     const last = lastSets(k);
     ex[k] = Array.from({ length: n }, (_, i) => ({ kg: last ? last[Math.min(i, last.length - 1)].kg ?? '' : '', r: '', ok: 0 }));
   }
   let id = `${d}-${day}`,
     i = 2;
   while (S.lifts[id]?.done) id = `${d}-${day}-${i++}`;
-  if (!S.lifts[id]) S.lifts[id] = { id, day, date: d, ex, t0: Date.now(), done: 0 };
+  // The workout is given the name and the exercises it starts with, so later programme edits never change it.
+  if (!S.lifts[id]) S.lifts[id] = { id, day, date: d, ex, name: ses.n, plan: ses.x.map((x): Prescription => [...x]), t0: Date.now(), done: 0 };
   S.active = id;
   save();
   go('train');

@@ -1,5 +1,6 @@
 import type { Food } from '../foods';
-import type { DayLog, Entry, Session, State } from '../state';
+import { cleanProgramme, type DayLog, type Entry, type Session, type State } from '../state';
+import { sameAsDefault } from '../data/workouts';
 
 // The app's save, split into small records for sync. Each record matches one row in
 // public.sync_records (see supabase/migrations). Kept on this phone only: recent foods and
@@ -32,6 +33,8 @@ export function toRecords(s: State): RecMap {
   // Reading steps from Health Connect is allowed phone by phone, so that switch is not synced.
   const { health: _thisPhone, ...prefs } = s.prefs;
   put('profile', 'prefs', { value: prefs });
+  // The person's own programme, once it differs from the built-in one. The default is in the code, not in sync.
+  if (s.prog && !sameAsDefault(s.prog)) put('profile', 'programme', { value: s.prog });
   for (const [day, log] of Object.entries(s.days)) {
     for (const e of log.e) put('entry', e.id, { ...e, day });
     if (log.steps != null || log.st != null || log.hide) put('day', day, { steps: log.steps ?? null, st: log.st ?? null, hide: log.hide ?? null });
@@ -55,6 +58,13 @@ export function applyRecord(s: State, kind: Kind, id: string, data: RecData | nu
       else if (data && id === 'prefs') {
         const { health: _otherPhone, ...prefs } = data.value as State['prefs'];
         s.prefs = { ...prefs, ...(s.prefs.health ? { health: true } : {}) };
+      } else if (id === 'programme') {
+        // Deleted on the other phone (or reset to the built-in programme there): go back to the default here too.
+        if (!data) delete s.prog;
+        else {
+          const p = cleanProgramme(data.value);
+          if (p) s.prog = p; // a record a broken backup produced is ignored
+        }
       }
       return;
     case 'entry': {
