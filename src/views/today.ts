@@ -6,6 +6,8 @@ import { DAYN, LOCALE, addDays, clamp, clock12, dayLabel, daysBetween, esc, fmt,
 import { prepFor } from '../data/plan';
 import { PROG } from '../data/workouts';
 import { openLog, openSwap } from './food';
+import { entryRow, pcf } from './foodlog';
+import { nutrientChips } from '../foodlog';
 import { openEntry } from './edit';
 import { microRows } from './micro';
 import { logged } from '../feedback';
@@ -73,11 +75,11 @@ function heroHtml(k: number, p: number, isToday: boolean) {
     : `<small>Calories eaten</small>
    <span class="big num" aria-hidden="true">${rollDigits('kc', fmt(k))}</span><span class="sr">${fmt(k)} kcal eaten</span>
    <small class="num">${k ? `${fmt(Math.abs(left))} ${over ? 'over' : 'under'} your ${fmt(T.kcal)} kcal target` : 'Nothing logged this day'}</small>`;
-  return `<section class="card hero" aria-label="Calories and protein">
+  return `<button class="card hero" data-act="foodlog"><span class="hgo" aria-hidden="true">${chev}</span><span class="sr">Open the food log. </span>
   <div class="hl">${head}
    <div class="lg"><span><i style="--c:var(--ink)"></i>Calories</span><span><i style="--c:var(--pro)"></i>Protein</span></div></div>
   <div class="rings${hit ? ' hit' : ''}"><svg viewBox="0 0 140 140" aria-hidden="true"><circle class="t1" cx="70" cy="70" r="58"/><circle class="a a1${over ? ' over' : ''}" cx="70" cy="70" r="58" ${twAttr('rk')} style="${tw('rk', 'stroke-dashoffset', ringOff(364.42, k, T.kcal), '364.42')}"/><circle class="t2" cx="70" cy="70" r="41"/><circle class="a a2" cx="70" cy="70" r="41" ${twAttr('rp')} style="${tw('rp', 'stroke-dashoffset', ringOff(257.61, p, T.protein), '257.61')}"/></svg>
-   <div class="c"><b class="num">${Math.round(p)} g</b><small>of ${T.protein} g</small></div></div></section>
+   <div class="c"><b class="num">${Math.round(p)} g</b><small>of ${T.protein} g</small></div></div></button>
   ${hit ? `<div class="hitnote" role="status">${tick()}Protein target reached${isToday ? ' for today' : ''}</div>` : ''}`;
 }
 
@@ -97,15 +99,26 @@ function macroRows(d: string) {
   return `${row('Protein', 'protein', T.protein, 'var(--pro)')}${row('Carbs', 'carbs', T.carbs, 'var(--carb)')}${row('Fat', 'fat', T.fat, 'var(--fat)')}`;
 }
 
+// Macros and Nutrients each open the numbers for the day with the food behind them underneath:
+// tap a food to change it, or add one for that day.
+let nutriMode: 'm' | 'n' = 'm';
+const nchips = (e: Pick<Entry, 'v'>) => `<span class="pcf num">${nutrientChips(e.v).map((c) => `<i class="${c.k}">${c.text}</i>`).join('')}</span>`;
 sheetView('nutrition', () => {
   const d = viewDay(),
+    isToday = d === today(),
+    n = nutriMode === 'n',
     m = microRows(dayTotals(d), dayGaps(d));
-  return {
-    title: 'Nutrition',
-    sub: esc(dayLabel(d)),
-    body: `<section class="card macros" aria-label="Macros" style="margin-top:4px;padding-bottom:6px">${macroRows(d)}</section>
-    ${m ? `<div class="sec"><h2>Vitamins and minerals</h2><small>${m.onTarget} of ${m.counted} at target</small></div><div class="card"><div class="micros">${m.rows}</div></div><p class="note" style="margin:10px 2px 0">${m.note}</p>` : ''}`,
-  };
+  const es = [...(peekDay(d)?.e ?? [])].sort((a, b) => a.t - b.t);
+  const top = n
+    ? `<section class="card nsum" aria-label="Fibre, saturated fat, sodium and vitamins" style="margin-top:4px"><span class="trings four">${ringsHtml(d, 'nr')}</span></section>`
+    : `<section class="card macros" aria-label="Macros" style="margin-top:4px;padding-bottom:6px">${macroRows(d)}</section>`;
+  const food = `<div class="sec"><h2>${isToday ? 'Food today' : 'Food that day'}</h2><button class="link seclink" data-act="nutriadd">Add food</button></div>${
+    es.length
+      ? `<div class="res nfood">${es.map((e) => entryRow(e, n ? nchips(e) : pcf(e))).join('')}</div>`
+      : `<p class="empty">Nothing logged ${isToday ? 'yet today' : 'on this day'}.</p>`
+  }`;
+  const micros = n && m ? `<div class="sec"><h2>Vitamins and minerals</h2><small>${m.onTarget} of ${m.counted} at target</small></div><div class="card"><div class="micros">${m.rows}</div></div><p class="note" style="margin:10px 2px 0">${m.note}</p>` : '';
+  return { title: n ? 'Nutrients' : 'Macros', sub: `${esc(dayLabel(d))}${es.length ? ' · tap a food to change it' : ''}`, body: `${top}${food}${micros}` };
 });
 
 // ---------- dashboard tiles ----------
@@ -123,25 +136,29 @@ const RING_COLOR = { fibre: 'var(--fib)', satfat: 'var(--amber)', sodium: 'var(-
 /** Macros and Nutrients, side by side; either opens the full Nutrition sheet. */
 function nutritionTiles(d: string) {
   const T = S.targets,
-    tot = dayTotals(d),
-    gaps = dayGaps(d);
+    tot = dayTotals(d);
   const bar = (label: string, key: NKey, max: number, c: string) => {
     const x = val(tot, key),
       id = `t-${key}`;
     return `<span class="tm"><span><em>${label}</em><span class="num"><b${x > max ? ' class="ov"' : ''}>${Math.round(x)}</b> / ${max} g</span></span><i class="track"><i ${twAttr(id)} style="--c:${x > max ? 'var(--over)' : c};${tw(id, 'width', clamp((x / (max || 1)) * 100, 0, 100).toFixed(1) + '%', '0%')}"></i></i></span>`;
   };
-  const rings = nutrientRings(tot, gaps)
+  const rings = ringsHtml(d, 'tr');
+  return `<div class="tiles">
+  <button class="card tile" data-act="nutri" data-k="m" aria-label="Macros. Open the food behind them">${tileHead(ICON.macros, 'light-dark(#EEF2FD,#1F2742)', 'var(--pro)', 'Macros', chev)}
+   ${bar('Protein', 'protein', T.protein, 'var(--pro)')}${bar('Carbs', 'carbs', T.carbs, 'var(--carb)')}${bar('Fat', 'fat', T.fat, 'var(--fat)')}</button>
+  <button class="card tile" data-act="nutri" data-k="n" aria-label="Nutrients. Open the food behind them">${tileHead(ICON.nutrients, 'light-dark(#E7F5F1,#12302A)', 'var(--okc)', 'Nutrients', chev)}
+   <span class="trings">${rings}</span></button></div>`;
+}
+
+/** Fibre, saturated fat, sodium and the vitamin count for a day as four small rings. */
+function ringsHtml(d: string, pre: string) {
+  return nutrientRings(dayTotals(d), dayGaps(d))
     .map((r) => {
-      const id = `tr-${r.key}`;
+      const id = `${pre}-${r.key}`;
       const label = `${r.label}${r.unit ? ' ' + r.unit : ''}`;
       return `<span class="tring"><span class="r"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="tr" cx="18" cy="18" r="15"/><circle class="fg" cx="18" cy="18" r="15" ${twAttr(id)} style="--c:${r.over ? 'var(--over)' : RING_COLOR[r.key]};${tw(id, 'stroke-dashoffset', (94.25 * (1 - r.frac)).toFixed(2), '94.25')}"/></svg><b class="num">${r.text}</b></span>${label}</span>`;
     })
     .join('');
-  return `<div class="tiles">
-  <button class="card tile" data-act="nutri" aria-label="Macros. Open nutrition details">${tileHead(ICON.macros, 'light-dark(#EEF2FD,#1F2742)', 'var(--pro)', 'Macros', chev)}
-   ${bar('Protein', 'protein', T.protein, 'var(--pro)')}${bar('Carbs', 'carbs', T.carbs, 'var(--carb)')}${bar('Fat', 'fat', T.fat, 'var(--fat)')}</button>
-  <button class="card tile" data-act="nutri" aria-label="Nutrients. Open nutrition details">${tileHead(ICON.nutrients, 'light-dark(#E7F5F1,#12302A)', 'var(--okc)', 'Nutrients', chev)}
-   <span class="trings">${rings}</span></button></div>`;
 }
 
 /** Weight and steps for the day being looked at. */
@@ -311,10 +328,12 @@ act({
     haptic('tap');
     openSheet('foodlog');
   },
-  nutri() {
+  nutri(k) {
     haptic('tap');
+    nutriMode = k === 'n' ? 'n' : 'm';
     openSheet('nutrition');
   },
+  nutriadd: () => openLog(slotNow(), viewDay()),
   wopen: () => openWeight(viewDay()),
   plswap: (k) => openSwap(k as Slot, viewDay()),
   plhide(k) {

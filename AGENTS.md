@@ -54,7 +54,8 @@ Vanilla TypeScript (strict) with Vite 8. No UI framework. Capacitor 8 wraps the 
 - Never commit secrets: `.env`, keystores (`*.jks`), API keys, `android/local.properties`. AI and billing keys belong in Supabase or GitHub secrets, never in the app.
 - Raise `versionCode` in `android/app/build.gradle` for every Play upload.
 - Dark mode in the Android app comes from `MainActivity`, which sets `<html data-theme>` from the phone's night mode, because Android WebView can report a light colour scheme in dark mode. Colour everything with `light-dark()` and the theme variables in `src/styles.css`, never with `prefers-color-scheme` alone.
-- Today can show any day (`viewDay()` in `src/views/today.ts`). Anything that logs food, steps or a weigh-in must use `logDay()` or `viewDay()`, not `today()`, so it lands on the day being looked at. Leaving the Today tab goes back to today.
+- Today can show any day (`viewDay()` in `src/views/today.ts`). Anything that logs food, steps or a weigh-in must use `logDay()` or `viewDay()`, not `today()`, so it lands on the day being looked at. Leaving the Today tab goes back to today. The log sheet also has its own day chips (`dayChips()` in `src/views/food.ts`): after logging, call `landOnDay()` so Today shows the day the food went to, and word messages with `whereLabel()`.
+- Direction since the 26 November 2026 audit (`docs/superpowers/specs/2026-11-26-convenience-audit-and-direction.md`): start from what the person did, keep everything they logged one tap from being changed, and treat the meal plan and the workout programme as suggestions. Before calling a flow done, do the real task at phone width and count the taps and typing it takes.
 - Logged food is edited through a `Draft` (`src/entryedit.ts`) and saved with `applyDraft()`; do not change an `Entry` in place from a view. Plan meals keep their items in `Entry.items`, and the meal's nutrients are always the sum of those items.
 - Android's text size setting enlarges fonts but not px or em boxes. `--ts` (`src/textscale.ts`) holds the scale. Text in fixed-size boxes must be able to wrap, or size itself with `--ts`.
 
@@ -79,6 +80,7 @@ Built:
 - Easy logging and fixing: a + on every search row, "Add and pick another", and an edit sheet for any logged food with its name, amount, plan meal items, nutrition, meal, date and time (`src/views/edit.ts`)
 - Any day on Today from the week strip, and a food log of every day (`src/views/foodlog.ts`)
 - Today as a dashboard: calorie and protein hero, then Macros, Nutrients, Weight and Steps tiles (`src/views/todaybits.ts`, `src/views/weight.ts`)
+- Every number on Today leads to the food behind it: the calorie card opens the food log, and the Macros and Nutrients tiles open a sheet with that day's food, one tap from editing (`sheetView('nutrition')` in `src/views/today.ts`)
 - Plan-based shopping list in rupees (`src/data/groceries.ts`)
 - Weekly check-in with one safe calorie suggestion (`src/checkin.ts`, `src/views/checkin.ts`; design `docs/superpowers/specs/2026-11-26-weekly-check-in-design.md`)
 - Workout session progress, personal bests and finish summary (`src/session.ts`)

@@ -18,12 +18,13 @@ const chev = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"
 export const pcf = (e: Pick<Entry, 'v'>) =>
   `<span class="pcf num"><i class="p">${Math.round(val(e.v, 'protein'))} P</i><i class="c">${Math.round(val(e.v, 'carbs'))} C</i><i class="f">${Math.round(val(e.v, 'fat'))} F</i></span>`;
 
-const entryRow = (e: Entry) =>
-  `<button class="ri fle" data-act="entry" data-k="${e.id}" aria-label="Edit ${esc(e.name)}"><b>${esc(e.name)}</b><small>${clock12(e.t)} · ${SLOT_NAME[e.slot]}</small><span class="num">${fmt(val(e.v, 'kcal'))}<small>kcal</small></span>${pcf(e)}</button>`;
+/** One logged food as a row that opens it for editing: name, time and meal, calories, and a line of chips. */
+export const entryRow = (e: Entry, chips = pcf(e)) =>
+  `<button class="ri fle" data-act="entry" data-k="${e.id}" aria-label="Edit ${esc(e.name)}"><b>${esc(e.name)}</b><small>${clock12(e.t)} · ${SLOT_NAME[e.slot]}</small><span class="num">${fmt(val(e.v, 'kcal'))}<small>kcal</small></span>${chips}</button>`;
 
 function dayHtml(d: LogDay, t: string) {
   return `<section class="fld"><button class="fldh" data-act="flday" data-k="${d.date}" aria-label="Open ${esc(dayLabel(d.date, t))} on Today"><b>${esc(dayLabel(d.date, t))}</b><span class="num">${fmt(d.kcal)} kcal · ${Math.round(d.protein)} g protein</span>${chev}</button>
-  <div class="res">${d.entries.map(entryRow).join('')}</div></section>`;
+  <div class="res">${d.entries.map((e) => entryRow(e)).join('')}</div></section>`;
 }
 
 /** Seven bars for the last week, tallest at the target or the biggest day, whichever is more. */
