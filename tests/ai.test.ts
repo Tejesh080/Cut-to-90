@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { setDB } from '../src/foods';
 import { val } from '../src/nutrients';
-import { AiError, gramStep, httpTransport, itemVec, matchFood, type AiItem } from '../src/ai';
-import { buildMessages, checkInput, extractJson, sanitizeReply, SYSTEM_PROMPT } from '../supabase/functions/ai-food/sanitize';
+import { AiError, gramStep, httpTransport, itemVec, matchFood, testerTransport, type AiItem } from '../src/ai';
+import { buildMessages, checkInput, extractJson, sanitizeReply, SYSTEM_PROMPT, testerOk } from '../supabase/functions/ai-food/sanitize';
 
 setDB(JSON.parse(readFileSync(new URL('../public/foods.json', import.meta.url), 'utf8')));
 const item = (o: Partial<AiItem>): AiItem => ({ name: 'Roti', search: 'roti', portion: '2 rotis', grams: 80, kcal: 240, protein: 7, carbs: 40, fat: 6, confidence: 'high', ...o });
@@ -120,5 +120,54 @@ describe('talking to the Edge Function', () => {
     expect(JSON.parse(String(seen!.body))).toEqual({ text: 'two rotis' });
     expect(r.items[0].name).toBe('Roti');
     expect(r.left).toBe(12);
+  });
+});
+
+describe('the tester code, used until sign-in exists', () => {
+  it('is accepted only when it matches the secret exactly', () => {
+    expect(testerOk('open-sesame-4821', 'open-sesame-4821')).toBe(true);
+    expect(testerOk('open-sesame-4822', 'open-sesame-4821')).toBe(false);
+    expect(testerOk('open-sesame-482', 'open-sesame-4821')).toBe(false);
+    expect(testerOk('', 'open-sesame-4821')).toBe(false);
+    expect(testerOk(null, 'open-sesame-4821')).toBe(false);
+  });
+
+  it('is never accepted when no secret is set, or the secret is too short to be safe', () => {
+    expect(testerOk('', '')).toBe(false);
+    expect(testerOk('abc', undefined)).toBe(false);
+    expect(testerOk('short', 'short')).toBe(false);
+  });
+
+  it('is sent with the public project key, never as a user token', async () => {
+    let seen: RequestInit | undefined;
+    const t = testerTransport('https://x/functions/v1/ai-food', 'anon-key', 'open-sesame-4821', (_u, init) => {
+      seen = init;
+      return Promise.resolve(new Response(JSON.stringify({ items: [{ name: 'Dal', grams: 200, kcal: 180, protein: 10, carbs: 24, fat: 4 }], left: 39 }), { status: 200 }));
+    });
+    const r = await t({ text: 'a bowl of dal' });
+    const h = seen!.headers as Record<string, string>;
+    expect(h['x-tester-code']).toBe('open-sesame-4821');
+    expect(h.Authorization).toBe('Bearer anon-key');
+    expect(h.apikey).toBe('anon-key');
+    expect(r.items[0].name).toBe('Dal');
+    expect(r.left).toBe(39);
+  });
+
+  it('passes on the server reason when the code is wrong or AI is not switched on', async () => {
+    const res = (status: number, body: unknown) => () => Promise.resolve(new Response(JSON.stringify(body), { status }));
+    const wrong = testerTransport('u', 'k', 'nope-nope-nope', res(401, { error: 'signin', message: 'That tester code is not right' }));
+    await expect(wrong({ text: 'dal' })).rejects.toMatchObject({ code: 'signin', message: 'That tester code is not right' });
+    const off = testerTransport('u', 'k', 'open-sesame-4821', res(503, { error: 'off', message: 'AI logging is not switched on yet' }));
+    await expect(off({ text: 'dal' })).rejects.toMatchObject({ code: 'off' });
+  });
+});
+
+describe('checking a tester code before saving it', () => {
+  const res = (status: number, body: unknown) => () => Promise.resolve(new Response(JSON.stringify(body), { status }));
+  it('reads the server answer to an empty request: refused as empty means the code is right', async () => {
+    const { checkTester } = await import('../src/tester');
+    expect(await checkTester('open-sesame-4821', res(400, { error: 'input', message: 'Send a description or a photo' }), 'u', 'k')).toBe('ok');
+    expect(await checkTester('nope-nope-nope', res(401, { error: 'signin', message: 'That tester code is not right' }), 'u', 'k')).toBe('wrong');
+    expect(await checkTester('x', () => Promise.reject(new TypeError('fetch failed')), 'u', 'k')).toBe('offline');
   });
 });

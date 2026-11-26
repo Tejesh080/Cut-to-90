@@ -14,6 +14,7 @@ import { prune } from './logic';
 import { loadDB } from './foods';
 import { syncReminders } from './views/remind';
 import { loadState, requestPersist } from './state';
+import { loadTester } from './tester';
 import { setCurrency, today } from './util';
 import './views/today';
 import './views/food';
@@ -86,6 +87,7 @@ if (LIVE && /claude|anthropic/i.test(location.hostname)) {
 applyTextScale();
 (async () => {
   setState(await loadState());
+  await loadTester();
   prune(today());
   setHaptics(S.prefs.haptics !== false);
   setCurrency(S.prefs.currency);
