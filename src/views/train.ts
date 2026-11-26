@@ -1,5 +1,7 @@
 import { S, act, closeSheet, forms, go, openSheet, render, save, sheetView, toast, view } from '../app';
-import { lastSets, nextDay, sessions } from '../logic';
+import { deleteSession, finishSession, lastSets, logActivity, nextDay, sessions } from '../logic';
+import { pickedDay } from '../foodlog';
+import { EDIT_DAYS_BACK } from '../entryedit';
 import { addExercise, alternatives, customKey, exOf, planOf, removeExercise, restLeft, sessionProgress, sessionSummary, swapExercise } from '../session';
 import { tw, twAttr } from '../motion';
 import type { Session } from '../state';
@@ -55,6 +57,7 @@ function vTrain() {
   <p class="note">Ringed days are gym days. ${doneN} of ${days.length} sessions done this week.</p>
   <div class="card nextup"><span class="upill">Up next</span><h2>${next.n}</h2><p class="note" style="margin:0">${next.t} · ${next.x.length} exercises · about an hour plus a 10 to 15 minute walk</p>
   ${list(nd)}<button class="btn wide" data-act="start" data-k="${nd}">Start ${next.n}</button></div>
+  <div class="card actcard"><span><b>Did something else?</b><small>A walk, a run, a sport or a home workout counts for your week too.</small></span><button class="ghost" data-act="actopen">Log it</button></div>
   <div class="sec"><h2>The rotation</h2><small>Miss a day and the next one waits</small></div>
   <div class="stack12">${ORDER.filter((k) => k !== nd)
     .map((k) => `<details class="card sesd"><summary><span><b>${PROG[k].n}</b><small>${PROG[k].t} · ${PROG[k].x.length} exercises</small></span></summary>${list(k)}<button class="ghost" data-act="start" data-k="${k}">Start ${PROG[k].n}</button></details>`)
@@ -85,7 +88,7 @@ function vSession(s: Session) {
   ${plan.map((x, i) => exCard(s, x, i, plan.length, x[0] === cur)).join('')}
   <button class="ghost wide exadd" data-act="exadd">${plusSvg}Add an exercise</button>
   <div class="ex"><div class="exh"><h3>Finisher: incline walk</h3><span class="tgt">10 to 15 min</span></div><p class="note">Treadmill at 10 to 12% incline, about 5 km/h. Easy enough to talk.</p></div>
-  <div class="row" style="margin:18px 0"><button class="btn" data-act="finish">Finish workout</button><button class="ghost" data-act="discard">${discardArm ? 'Tap again to discard' : 'Discard'}</button></div></section>`;
+  <div class="row" style="margin:18px 0"><button class="btn" data-act="finish">${s.t1 ? 'Save changes' : 'Finish workout'}</button><button class="ghost${s.t1 ? ' danger' : ''}" data-act="discard">${discardArm ? `Tap again to ${s.t1 ? 'delete' : 'discard'}` : s.t1 ? 'Delete workout' : 'Discard'}</button></div></section>`;
 }
 
 function player(k: string) {
@@ -217,6 +220,37 @@ sheetView('done', () => {
   };
 });
 
+// ---------- another activity: a walk, a run, a sport, a home workout ----------
+const ACTIVITIES = ['Walk', 'Run', 'Cycling', 'Cricket', 'Badminton', 'Football', 'Swim', 'Yoga', 'Home workout'];
+sheetView('activity', () => {
+  const t = today();
+  return {
+    title: 'Log an activity',
+    sub: 'It counts for your week',
+    body: `<form data-form="actsave" class="form"><div class="chips full" role="group" aria-label="Activity">${ACTIVITIES.map((a) => `<button type="button" class="chip" data-act="actpick" data-k="${a}">${a}</button>`).join('')}</div>
+    <label class="full">What did you do?<input name="name" maxlength="40" required autocomplete="off" placeholder="e.g. Walk"></label>
+    <label>Minutes<input name="min" type="text" inputmode="numeric" maxlength="3" required autocomplete="off" placeholder="45"></label>
+    <label>Day<input name="date" type="date" min="${addDays(t, -EDIT_DAYS_BACK)}" max="${t}" value="${t}" required></label>
+    <button class="btn wide full">Save</button></form>`,
+  };
+});
+
+forms({
+  actsave(f) {
+    const d = new FormData(f);
+    const date = pickedDay(String(d.get('date') || ''), today());
+    if (!date) return toast('Pick a day in the last year, up to today');
+    const min = Number(String(d.get('min') || '').trim());
+    const a = logActivity(date, String(d.get('name') || ''), min);
+    if (!a) return toast('Give it a name and the minutes, from 1 to 600');
+    save();
+    closeSheet();
+    render(true);
+    haptic('success');
+    toast(`${a.name} logged, ${a.min} min`);
+  },
+});
+
 // ---------- changing this workout: swap, remove or add an exercise ----------
 /** The exercise being changed, or null when one is being added. */
 let chg: string | null = null;
@@ -284,6 +318,14 @@ function startSession(day: string) {
 const cur = () => (S.active ? S.lifts[S.active] : null);
 
 act({
+  actopen: () => openSheet('activity'),
+  actpick(k, el) {
+    const f = el.closest('form');
+    const name = f?.querySelector<HTMLInputElement>('input[name=name]');
+    if (name) name.value = k;
+    f?.querySelectorAll('[data-act=actpick]').forEach((c) => c.setAttribute('aria-pressed', String((c as HTMLElement).dataset.k === k)));
+    f?.querySelector<HTMLInputElement>('input[name=min]')?.focus();
+  },
   exchg(k) {
     chg = k;
     openSheet('exchange');
@@ -358,13 +400,16 @@ act({
   finish() {
     const s = cur();
     if (!s) return;
-    s.done = 1;
-    s.t1 = Date.now();
-    S.active = null;
+    const again = !!s.t1; // a past workout that was opened to fix it
+    finishSession(s);
     rest = null;
     drawRest();
     save();
     haptic('success');
+    if (again) {
+      go('progress');
+      return toast('Workout updated');
+    }
     lastDone = s.id;
     render(true);
     openSheet('done');
@@ -377,7 +422,7 @@ act({
       return;
     }
     discardArm = false;
-    if (S.active) delete S.lifts[S.active];
+    if (S.active) deleteSession(S.active);
     S.active = null;
     rest = null;
     drawRest();

@@ -1,5 +1,6 @@
-import { S, act, forms, render, save, toast, view } from '../app';
-import { avg7, dayTotals, sessions, stalled, wEntries, weeklyRate } from '../logic';
+import { S, act, closeSheet, forms, go, openSheet, render, renderSheet, save, sheetView, toast, view } from '../app';
+import { avg7, dayTotals, deleteSession, reopenSession, sessionName, sessions, stalled, wEntries, weeklyRate } from '../logic';
+import { exOf, planOf } from '../session';
 import { trendSeries, trendSummary, type Metric, type TrendPt } from '../trend';
 import { haptic } from '../native';
 import { val } from '../nutrients';
@@ -177,7 +178,8 @@ function vProgress() {
   <div class="card" style="margin-top:12px"><h3>Recent workouts</h3>${done.length ? `<ul class="list">${done.slice(0, 10).map((s) => {
     const sets = Object.values(s.ex).flat().filter((x) => x.ok),
       vol = sum(sets, (x) => (+x.kg || 0) * (+x.r || 0));
-    return `<li class="row sb"><span><b>${PROG[s.day].n}</b><br><small>${nice(s.date, true)}</small></span><span style="text-align:right">${sets.length} set${sets.length === 1 ? '' : 's'}<br><small>${fmt(vol)} kg moved</small></span></li>`;
+    const right = PROG[s.day] ? `${sets.length} set${sets.length === 1 ? '' : 's'}<br><small>${fmt(vol)} kg moved</small>` : `${s.min ?? 0} min<br><small>Activity</small>`;
+    return `<li><button class="row sb pastw" data-act="pastw" data-k="${esc(s.id)}" aria-label="Open ${esc(sessionName(s))}, ${nice(s.date, true)}"><span><b>${esc(sessionName(s))}</b><br><small>${nice(s.date, true)}</small></span><span style="text-align:right">${right}</span></button></li>`;
   }).join('')}</ul>` : '<p class="empty">No finished workouts yet.</p>'}</div></section>`;
 }
 
@@ -257,5 +259,61 @@ forms({
     save();
     render(true);
     toast('Logged ' + nice(date));
+  },
+});
+
+// ---------- a past workout: what was done, open it again to fix, or delete it ----------
+let past: string | null = null;
+let pastArm = false;
+sheetView('pastw', () => {
+  const s = past ? S.lifts[past] : null;
+  if (!s) return { title: 'Workout', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
+  const gym = !!PROG[s.day];
+  const rows = gym
+    ? planOf(s)
+        .map(([k]) => {
+          const done = (s.ex[k] ?? []).filter((x) => x.ok);
+          return done.length ? `<li class="row sb"><span>${esc(exOf(k).n)}</span><span class="num">${done.map((x) => `${x.kg || 0} × ${x.r || 0}`).join(', ')}</span></li>` : '';
+        })
+        .join('')
+    : '';
+  return {
+    title: esc(sessionName(s)),
+    sub: `${nice(s.date, true)}${gym ? '' : ` · ${s.min ?? 0} min`}`,
+    body: `${gym ? `<div class="card"><ul class="list">${rows || '<li class="empty">No sets were ticked.</li>'}</ul></div>` : ''}
+    <div class="row" style="margin-top:14px">${gym ? `<button class="btn" data-act="pastfix">Open to fix</button>` : ''}<button class="ghost danger" data-act="pastdel">${pastArm ? 'Tap again to delete' : 'Delete'}</button></div>
+    ${gym && S.active && S.active !== s.id ? '<p class="note" style="margin-top:10px">Finish the workout in progress before opening this one.</p>' : ''}`,
+  };
+});
+
+act({
+  pastw(k) {
+    past = k;
+    pastArm = false;
+    openSheet('pastw');
+  },
+  pastfix() {
+    if (!past || !reopenSession(past)) return toast('Finish the workout in progress first');
+    save();
+    closeSheet();
+    go('train');
+    window.scrollTo(0, 0);
+  },
+  pastdel() {
+    if (!past) return;
+    if (!pastArm) {
+      pastArm = true;
+      renderSheet();
+      setTimeout(() => {
+        pastArm = false;
+      }, 4000);
+      return;
+    }
+    pastArm = false;
+    deleteSession(past);
+    save();
+    closeSheet();
+    render(true);
+    toast('Deleted');
   },
 });
