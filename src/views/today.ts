@@ -1,13 +1,13 @@
-import { S, act, go, openSheet, render, save, sheetView, tab, toast, view } from '../app';
+import { S, act, go, openSheet, render, renderSheet, save, sheetView, tab, toast, view } from '../app';
 import { copyEntries, dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, sessions, streak, totals, avg7, wEntries } from '../logic';
-import { dietOf, hasGap, val, type NKey } from '../nutrients';
+import { dietOf, hasGap, microTargets, val, type NKey } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Entry, type Slot } from '../state';
 import { DAYN, LOCALE, addDays, clamp, clock12, dayLabel, daysBetween, esc, fmt, nice, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
 import { prepFor } from '../data/plan';
 import { PROG } from '../data/workouts';
 import { openLog, openSwap } from './food';
 import { entryRow, pcf } from './foodlog';
-import { nutrientChips } from '../foodlog';
+import { nutrientChips, nutrientSeries } from '../foodlog';
 import { openEntry } from './edit';
 import { microRows } from './micro';
 import { logged } from '../feedback';
@@ -105,6 +105,53 @@ function macroRows(d: string) {
 // Macros and Nutrients each open the numbers for the day with the food behind them underneath:
 // tap a food to change it, or add one for that day.
 let nutriMode: 'm' | 'n' = 'm';
+// The chart at the top of each sheet: which nutrient, and over a week, a month or three months.
+let nRange: 7 | 30 | 90 = 7;
+const nKey: Record<'m' | 'n', NKey> = { m: 'protein', n: 'fibre' };
+const NKEYSETS: Record<'m' | 'n', [NKey, string, string][]> = {
+  m: [['kcal', 'Calories', 'kcal'], ['protein', 'Protein', 'g'], ['carbs', 'Carbs', 'g'], ['fat', 'Fat', 'g']],
+  n: [['fibre', 'Fibre', 'g'], ['sugar', 'Sugar', 'g'], ['satfat', 'Sat fat', 'g'], ['sodium', 'Sodium', 'mg']],
+};
+/** What to aim for with a nutrient, and whether it is a target to reach or a limit to stay under. */
+function aimFor(key: NKey): { v: number; limit: boolean } | null {
+  const T = S.targets;
+  if (key === 'kcal') return { v: T.kcal, limit: false };
+  if (key === 'protein') return { v: T.protein, limit: false };
+  if (key === 'carbs') return { v: T.carbs, limit: false };
+  if (key === 'fat') return { v: T.fat, limit: false };
+  const m = S.profile ? microTargets(S.profile, T.kcal).find((x) => x.key === key) : null;
+  return m && m.kind !== 'info' ? { v: m.v, limit: m.kind === 'max' } : null;
+}
+/** The chart card: average, bars for each day (or week), a line at the target, and the two switches. */
+function trendCard(mode: 'm' | 'n') {
+  const t = today(),
+    key = nKey[mode],
+    [, label, unit] = NKEYSETS[mode].find((k) => k[0] === key)!,
+    s = nutrientSeries(key, nRange, t),
+    aim = aimFor(key);
+  const top = Math.max(aim?.v ?? 0, ...s.pts.map((p) => p.v ?? 0)) * 1.08 || 1;
+  const weekly = nRange === 90;
+  const bars = s.pts
+    .map((p) => {
+      const h = p.v != null ? Math.max(3, (p.v / top) * 100) : 0;
+      const over = aim?.limit && p.v != null && p.v > aim.v;
+      const text = `${weekly ? 'Week of ' : ''}${dayLabel(p.d, t)}, ${p.v != null ? `${fmt(Math.round(p.v))} ${unit}` : 'nothing logged'}`;
+      const bar = `<span><i class="${over ? 'over' : ''}" style="height:${h.toFixed(1)}%"></i></span>`;
+      // A day opens on Today when tapped. A week is only a summary.
+      return weekly ? `<span class="ntb" role="img" aria-label="${esc(text)}">${bar}</span>` : `<button class="ntb" data-act="flday" data-k="${p.d}" aria-label="${esc(text)}. Open that day">${bar}</button>`;
+    })
+    .join('');
+  const seg = (act: string, items: [string, string][], on: string, name: string) =>
+    `<div class="seg" role="group" aria-label="${name}">${items.map(([k, l]) => `<button data-act="${act}" data-k="${k}" aria-pressed="${k === on}">${l}</button>`).join('')}</div>`;
+  const first = s.pts[0].d,
+    span = `${dayLabel(first, t)} to ${weekly ? 'today' : dayLabel(s.pts[s.pts.length - 1].d, t).toLowerCase()}`;
+  return `<section class="card ntrend" aria-label="${label} over time">
+  ${seg('nrange', [['7', '1 week'], ['30', '1 month'], ['90', '3 months']], String(nRange), 'Period')}
+  <div class="nth"><small>Daily average, ${label.toLowerCase()}</small><b class="num">${s.avg != null ? fmt(s.avg) : '0'}<small> ${unit}</small></b><small class="num">${aim ? `${aim.limit ? 'Limit' : 'Target'} ${fmt(aim.v)} ${unit} · ` : ''}${s.logged} of ${nRange} days logged</small></div>
+  <div class="ntbars${weekly ? ' wk13' : nRange === 30 ? ' d30' : ''}" style="--t:${aim ? ((aim.v / top) * 100).toFixed(1) : '0'}%${aim ? '' : ';--tl:none'}">${bars}</div>
+  <small class="ntspan">${esc(span)}</small>
+  ${seg('nkey', NKEYSETS[mode].map(([k, l]): [string, string] => [k, l]), key, 'Nutrient')}</section>`;
+}
 const nchips = (e: Pick<Entry, 'v'>) => `<span class="pcf num">${nutrientChips(e.v).map((c) => `<i class="${c.k}">${c.text}</i>`).join('')}</span>`;
 sheetView('nutrition', () => {
   const d = viewDay(),
@@ -121,7 +168,7 @@ sheetView('nutrition', () => {
       : `<p class="empty">Nothing logged ${isToday ? 'yet today' : 'on this day'}.</p>`
   }`;
   const micros = n && m ? `<div class="sec"><h2>Vitamins and minerals</h2><small>${m.onTarget} of ${m.counted} at target</small></div><div class="card"><div class="micros">${m.rows}</div></div><p class="note" style="margin:10px 2px 0">${m.note}</p>` : '';
-  return { title: n ? 'Nutrients' : 'Macros', sub: `${esc(dayLabel(d))}${es.length ? ' · tap a food to change it' : ''}`, body: `${top}${food}${micros}` };
+  return { title: n ? 'Nutrients' : 'Macros', sub: `${esc(dayLabel(d))}${es.length ? ' · tap a food to change it' : ''}`, body: `${top}${trendCard(nutriMode)}${food}${micros}` };
 });
 
 // ---------- dashboard tiles ----------
@@ -346,6 +393,14 @@ act({
     openSheet('nutrition');
   },
   nutriadd: () => openLog(slotNow(), viewDay()),
+  nrange(k) {
+    nRange = k === '30' ? 30 : k === '90' ? 90 : 7;
+    renderSheet();
+  },
+  nkey(k) {
+    if (NKEYSETS[nutriMode].some((x) => x[0] === k)) nKey[nutriMode] = k as NKey;
+    renderSheet();
+  },
   wopen: () => openWeight(viewDay()),
   plswap: (k) => openSwap(k as Slot, viewDay()),
   plhide(k) {

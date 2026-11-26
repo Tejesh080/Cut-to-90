@@ -765,3 +765,19 @@ form.protester{flex-direction:column;align-items:stretch}
 .actcard small{color:var(--mute);font-size:13px;line-height:1.4}
 .actcard .ghost{flex:none}
 button.pastw{width:100%;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;min-height:48px;cursor:pointer}
+
+/* The chart on the Macros and Nutrients sheets: period switch, average, bars with a line at the target, nutrient switch. */
+.ntrend{display:flex;flex-direction:column;gap:12px;padding:14px;margin-top:12px}
+.nth{display:flex;flex-direction:column;gap:2px}
+.nth small{color:var(--mute);font-size:13px}
+.nth b{font-size:calc(34px / var(--ts,1));font-weight:300;letter-spacing:-.04em;line-height:1.05}
+.nth b small{font-size:calc(14px / var(--ts,1));font-weight:500;letter-spacing:0}
+.ntbars{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;height:110px}
+.ntbars.d30{grid-template-columns:repeat(30,minmax(0,1fr));gap:2px}
+.ntbars.wk13{grid-template-columns:repeat(13,minmax(0,1fr));gap:4px}
+.ntbars::after{content:'';display:var(--tl,block);position:absolute;left:0;right:0;bottom:var(--t);border-top:1.5px dashed var(--mute);opacity:.55;pointer-events:none}
+.ntb{display:flex;align-items:stretch;justify-content:center;border:0;background:none;padding:0;min-width:0;height:100%}
+.ntb>span{display:flex;align-items:flex-end;width:100%;max-width:22px;border-radius:6px;background:var(--track);overflow:hidden}
+.ntb i{display:block;width:100%;border-radius:6px;background:var(--ink);transition:height 400ms var(--gentle)}
+.ntb i.over{background:var(--over)}
+.ntspan{color:var(--mute);font-size:12px;margin-top:-6px}

@@ -56,3 +56,54 @@ describe('the nutrient chips on a logged food', () => {
     expect(chips[0].text).toBe('0 g sugar');
   });
 });
+
+describe('a nutrient over time, for the chart on the detail pages', () => {
+  const day = (kcal: number, protein: number, fibre: number | null) => {
+    const v: NVec = NKEYS.map(() => 0);
+    v[I.kcal] = kcal;
+    v[I.protein] = protein;
+    v[I.fibre] = fibre;
+    return { e: [{ id: 'x' + kcal, slot: 'l' as const, name: 'x', fid: null, g: null, v, t: 0 }] };
+  };
+
+  it('gives one point a day for a week, empty days as gaps, and the average of the days with food', async () => {
+    const { nutrientSeries } = await import('../src/foodlog');
+    const days = { '2026-11-26': day(2000, 150, 20), '2026-11-24': day(1800, 110, 30), '2026-11-19': day(9999, 999, 99) };
+    const s = nutrientSeries('protein', 7, T, days);
+    expect(s.pts.map((p) => p.d)).toEqual(['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26']);
+    expect(s.pts.map((p) => p.v)).toEqual([null, null, null, null, 110, null, 150]);
+    expect(s.avg).toBe(130);
+    expect(s.logged).toBe(2);
+  });
+
+  it('gives thirty points for a month', async () => {
+    const { nutrientSeries } = await import('../src/foodlog');
+    const s = nutrientSeries('kcal', 30, T, { '2026-11-26': day(2000, 150, 20) });
+    expect(s.pts).toHaveLength(30);
+    expect(s.pts[0].d).toBe('2026-10-28');
+    expect(s.pts[29].v).toBe(2000);
+  });
+
+  it('groups three months into thirteen weeks, each the average of its days with food', async () => {
+    const { nutrientSeries } = await import('../src/foodlog');
+    const days = { '2026-11-26': day(2000, 150, 20), '2026-11-22': day(1000, 50, 10), '2026-11-19': day(3000, 90, 5) };
+    const s = nutrientSeries('kcal', 90, T, days);
+    expect(s.pts).toHaveLength(13);
+    expect(s.pts[12]).toEqual({ d: '2026-11-20', v: 1500 }); // the week ending today: 22 and 26 Nov
+    expect(s.pts[11]).toEqual({ d: '2026-11-13', v: 3000 });
+    expect(s.pts[0].v).toBeNull();
+    expect(s.avg).toBe(2000); // across all three days with food, not across weeks
+  });
+
+  it('leaves out a day whose foods have no data for the nutrient, instead of counting it as zero', async () => {
+    const { nutrientSeries } = await import('../src/foodlog');
+    const s = nutrientSeries('fibre', 7, T, { '2026-11-26': day(2000, 150, null), '2026-11-25': day(1800, 120, 24) });
+    expect(s.pts.slice(-2).map((p) => p.v)).toEqual([24, null]);
+    expect(s.avg).toBe(24);
+  });
+
+  it('has no average when nothing was logged', async () => {
+    const { nutrientSeries } = await import('../src/foodlog');
+    expect(nutrientSeries('protein', 7, T, {}).avg).toBeNull();
+  });
+});
