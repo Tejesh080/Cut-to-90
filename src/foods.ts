@@ -98,8 +98,43 @@ export const SYN: Record<string, string | string[]> = {
   machli: 'fish', macchi: 'fish', machhi: 'fish', gosht: 'mutton', keema: ['mince', 'ground'], paratha: 'parantha',
   parantha: 'paratha', khichdi: ['khichri', 'khitchdi'], khichri: ['khichdi', 'khitchdi'], poori: 'puri', puri: 'poori',
   chai: 'tea', chawal: 'rice', bhaat: 'rice', sabji: 'sabzi', subzi: 'sabzi', makhana: ['fox nut', 'lotus seed'],
-  'spring onion': 'green onion',
 };
+
+/**
+ * Everyday names made of several words, or words the plain word matcher gets wrong, rewritten to what the
+ * database calls the food before the search runs. Whole words only: "fries" is rewritten, "fried" is not.
+ */
+const PHRASES: [string, string][] = [
+  ['spring onion', 'green onion'],
+  ['flat white', 'latte'],
+  ['long black', 'coffee brewed'],
+  ['black coffee', 'coffee brewed'],
+  ['coffee black', 'coffee brewed'],
+  ['hot chips', 'french fries'],
+  ['french fries', 'french fries'],
+  ['fries', 'french fries'],
+  ['donuts', 'doughnut'],
+  ['donut', 'doughnut'],
+  ['icecream', 'ice cream'],
+  ['weetbix', 'weetabix'],
+  ['weet bix', 'weetabix'],
+  ['vegemite', 'yeast extract'],
+  ['schnitzel', 'breaded fillet'],
+  ['crumpet', 'english muffin'],
+  ['crumpets', 'english muffin'],
+];
+
+/** The search text with everyday phrases swapped for the database's words. */
+export function rewriteQuery(q: string): string {
+  let t = ` ${norm(q)} `;
+  const done: string[] = [];
+  // Each phrase is swapped for a marker first, so a replacement is never itself rewritten ("fries" inside "french fries").
+  PHRASES.forEach(([from], i) => {
+    t = t.split(` ${from} `).join(` @${i}@ `); // the cleaned search text can never contain "@"
+    done[i] = PHRASES[i][1];
+  });
+  return t.replace(/@(\d+)@/g, (_, i: string) => done[+i]).trim();
+}
 
 /** Extra search words for everyday foods, so Indian names find the plain food (not shown to the user). */
 export const ALIASES: Record<string, string> = {
@@ -220,11 +255,13 @@ const SRC_BONUS: Record<Food['src'], number> = { u: 40, o: 38, i: 8, n: 8, r: 6,
 
 /** Matching is by word prefix, so a rough singular stem lets "eggs", "potatoes" and "berries" match too. */
 export const stem = (w: string) =>
-  w.length <= 3 ? w : /ies$/.test(w) ? w.slice(0, -3) : /(oes|ches|shes)$/.test(w) ? w.slice(0, -2) : /[^s]s$/.test(w) ? w.slice(0, -1) : w;
+  // "berries" becomes "berr", but a short word like "fries" or "pies" only loses its s: cutting "ies" off those
+  // left "fr" and "p", which matched almost anything.
+  w.length <= 3 ? w : /ies$/.test(w) && w.length > 5 ? w.slice(0, -3) : /(oes|ches|shes)$/.test(w) ? w.slice(0, -2) : /[^s]s$/.test(w) ? w.slice(0, -1) : w;
 
 /** Each query word becomes its alternatives: the stemmed word plus its synonyms. A synonym may be a phrase. */
 export function tokens(q: string): string[][] {
-  return norm(q)
+  return rewriteQuery(q)
     .split(' ')
     .filter(Boolean)
     .map((w) => {
@@ -233,6 +270,8 @@ export function tokens(q: string): string[][] {
       return [...new Set(alts)];
     });
 }
+
+const PLACE = /, from (fast food|restaurant|school lunch|school|other sources)$/i;
 
 /** How well one word matches a food's text: 14 for a whole word, 10 for a word start, 2 inside a word, 0 for no match. */
 function wordScore(h: string, t: string) {
@@ -302,8 +341,11 @@ export function search(q: string, extra: Food[] = [], recentIds: (number | strin
   scored.sort((a, b) => b[0] - a[0]);
   const seen = new Set<string>();
   const out: Food[] = [];
+  // The same food eaten out is listed once for every kind of place. Show the best match only, unless the
+  // search names a place.
+  const named = /\b(fast food|restaurant|school|other sources)\b/.test(norm(q));
   for (const [, f] of scored) {
-    const key = f.name.toLowerCase();
+    const key = (named ? f.name : f.name.replace(PLACE, ', eaten out')).toLowerCase();
     if (seen.has(key)) continue; // SR, FNDDS and INDB sometimes share a name
     seen.add(key);
     out.push(f);

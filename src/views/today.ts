@@ -16,6 +16,7 @@ import { rollDigits, tw, twAttr } from '../motion';
 import { clampDay, greeting, latestWeight, nutrientRings, pendingPlan, ringOff, sparkPath, stripEnd, weekStrip } from './todaybits';
 import { stepGoal, stepWeek, stepsDone, stepsOf } from '../steps';
 import { openSteps } from './steps';
+import { openSaveMeal } from './savemeal';
 import { openWeight } from './weight';
 
 // ---------- drawing ----------
@@ -211,7 +212,7 @@ function mealRow(d: string, slot: Slot, i: number) {
     const text = es.length === 1 ? `<button class="mt2" data-act="entry" data-k="${first.id}" style="border:0;background:none;padding:0;text-align:left" aria-label="Edit ${esc(first.name)}">${textInner}</button>` : `<div class="mt2">${textInner}</div>`;
     const ents = es.length > 1 ? `<div class="ents">${es.map(entryBtn).join('')}</div>` : '';
     return `<li><div class="mr">${plate(slot, true)}${text}<span class="tick on" role="img" aria-label="${name} logged">${tick()}</span></div>${ents}
-    <div class="macts">${es.length === 1 ? `<button class="ghost sm" data-act="entry" data-k="${first.id}">Edit</button>` : ''}<button class="ghost sm" data-act="logslot" data-k="${slot}">${plus}Add food</button></div></li>`;
+    <div class="macts">${es.length === 1 ? `<button class="ghost sm" data-act="entry" data-k="${first.id}">Edit</button>` : ''}<button class="ghost sm" data-act="logslot" data-k="${slot}">${plus}Add food</button>${es.length > 1 ? `<button class="ghost sm" data-act="mealsave" data-k="${slot}">Save as meal</button>` : ''}</div></li>`;
   }
   if (S.prefs.plan && !L?.hide?.[slot]) {
     const m = planMeal(d, i);
@@ -355,6 +356,7 @@ act({
   },
   logslot: (k) => openLog((k as Slot) || slotNow(), viewDay()),
   entry: (k) => openEntry(k),
+  mealsave: (k) => openSaveMeal(viewDay(), k as Slot),
   sameyday(k) {
     const d = viewDay(),
       n = copyEntries(addDays(d, -1), d, k as Slot);

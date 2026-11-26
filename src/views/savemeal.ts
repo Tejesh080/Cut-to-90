@@ -1,0 +1,46 @@
+import { S, closeSheet, forms, openSheet, save, sheetView, toast } from '../app';
+import { peekDay, totals } from '../logic';
+import { val } from '../nutrients';
+import { mealFromEntries } from '../recipe';
+import { SLOT_NAME, type Slot } from '../state';
+import { esc, fmt, uid } from '../util';
+import { haptic } from '../native';
+
+// Save the foods logged in one meal as a single meal of your own, to log again in one tap.
+
+let date = '';
+let slot: Slot = 'l';
+const entries = () => (peekDay(date)?.e ?? []).filter((e) => e.slot === slot);
+
+export function openSaveMeal(d: string, s: Slot) {
+  date = d;
+  slot = s;
+  openSheet('savemeal');
+  setTimeout(() => document.querySelector<HTMLInputElement>('form[data-form=savemeal] input')?.focus(), 80);
+}
+
+sheetView('savemeal', () => {
+  const es = entries(),
+    t = totals(es);
+  return {
+    title: 'Save as a meal',
+    sub: 'Log it again in one tap',
+    body: `<div class="card"><ul class="list">${es.map((e) => `<li class="row sb"><span>${esc(e.name)}${e.g ? `<br><small class="num">${fmt(e.g)} g</small>` : ''}</span><span class="num">${fmt(val(e.v, 'kcal'))} kcal</span></li>`).join('')}</ul></div>
+    <p class="note num" style="margin:10px 2px 0">${fmt(val(t, 'kcal'))} kcal · ${Math.round(val(t, 'protein'))} g protein in all</p>
+    <form data-form="savemeal" class="form" style="margin-top:12px"><label class="full">Name this meal<input name="name" maxlength="60" required autocomplete="off" placeholder="e.g. Usual ${SLOT_NAME[slot].toLowerCase()}"></label><button class="btn wide full">Save meal</button></form>
+    <p class="note" style="margin-top:10px">It will be with your own foods when you log, and adds the whole meal as one item.</p>`,
+  };
+});
+
+forms({
+  savemeal(f) {
+    const name = String(new FormData(f).get('name') || '');
+    const meal = mealFromEntries('u-' + uid(), name, entries());
+    if (!meal) return toast('Give the meal a name');
+    S.myFoods.unshift(meal);
+    save();
+    closeSheet();
+    haptic('success');
+    toast(`Saved ${meal.name}. Find it under your own foods when you log.`);
+  },
+});
