@@ -35,10 +35,12 @@ async function shot(name, fast = false) {
   await device.screenshot({ path: f });
   note(`shot ${f}`);
 }
+const failedSteps = [];
 async function step(name, fn) {
   try {
     await fn();
   } catch (e) {
+    failedSteps.push(name);
     note(`STEP FAILED ${name}: ${String(e?.message ?? e).split('\n')[0]}`);
   }
 }
@@ -49,6 +51,16 @@ await sh('settings put secure show_ime_with_hard_keyboard 1');
 await sh('settings put global hide_error_dialogs 1');
 await sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS');
 await sh('cmd uimode night no');
+// A just-booted emulator keeps starting system apps for a minute or two. Launching the app then starves it and
+// Android reports it as not responding, so wait for broadcasts to settle and the load to drop first.
+await sh('timeout 240 am wait-for-broadcast-idle');
+for (let i = 0; i < 60; i++) {
+  const load = parseFloat((await sh('cat /proc/loadavg')).split(' ')[0]);
+  if (!(load >= 4)) break;
+  if (i % 10 === 0) note(`waiting for the emulator to settle, load ${load}`);
+  await sleep(5000);
+}
+note(`load before start: ${(await sh('cat /proc/loadavg')).trim()}`);
 await sh('logcat -c');
 
 // Records errors, rejected promises and every toast the app shows, from the first line of the page.
@@ -66,13 +78,29 @@ async function seen(label) {
 
 let page = null;
 let lastPid = null;
-// After a restart the old WebView can stay in Playwright's list for a moment, so wait for one from the new process.
-async function freshWebView() {
+// Playwright can keep a closed WebView in its list for a moment, so remember which ones have closed.
+const closedViews = new WeakSet();
+function liveViews() {
+  const views = device.webViews().filter((w) => w.pkg() === PKG);
+  for (const w of views) {
+    if (!w.__watched) {
+      w.__watched = true;
+      w.once('close', () => closedViews.add(w));
+    }
+  }
+  return views.filter((w) => !closedViews.has(w));
+}
+// After a restart, wait for a WebView from the new process; after a hiccup, any open one will do.
+async function freshWebView(newProcess) {
   for (let i = 0; i < 60; i++) {
-    const wv = device.webViews().find((w) => w.pkg() === PKG && w.pid() !== lastPid);
+    const wv = liveViews().find((w) => !newProcess || w.pid() !== lastPid);
     if (wv) {
       try {
         const p = await wv.page();
+        if (p.isClosed()) {
+          closedViews.add(wv);
+          continue;
+        }
         lastPid = wv.pid();
         return p;
       } catch (e) {
@@ -83,6 +111,16 @@ async function freshWebView() {
   }
   throw new Error('The app did not start a new WebView within 30 seconds');
 }
+// After a dropped connection, the same WebView may already show a new page; otherwise find another WebView.
+async function reattach() {
+  for (let i = 0; i < 20; i++) {
+    const other = page && page.context().pages().find((p) => !p.isClosed());
+    if (other) return other;
+    if (liveViews().length) break;
+    await sleep(500);
+  }
+  return freshWebView(false);
+}
 async function launch(label) {
   await sh(`am force-stop ${PKG}`);
   await sleep(800);
@@ -90,29 +128,42 @@ async function launch(label) {
   await sleep(450);
   await shot(`${label}-splash`, true);
   await sleep(5000);
-  page = await freshWebView();
-  page.on('console', (m) => {
-    if (m.type() === 'error' || m.type() === 'warning') note(`console.${m.type()}: ${m.text()}`);
-  });
-  page.on('pageerror', (e) => note(`pageerror: ${e.message}`));
-  await page.waitForSelector('#view > *:not(.boot)', { timeout: 20000 });
-  await shot(`${label}-first-screen`);
-  // Reload once with the watcher in place so start-up errors are caught too.
-  await page.addInitScript(WATCH);
-  await page.reload();
-  await page.waitForSelector('#view > *:not(.boot)', { timeout: 20000 });
+  // The emulator's WebView sometimes drops its debugging connection during start-up. Try again rather than stop.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      page = attempt === 1 ? await freshWebView(true) : await reattach();
+      page.on('console', (m) => {
+        if (m.type() === 'error' || m.type() === 'warning') note(`console.${m.type()}: ${m.text()}`);
+      });
+      page.on('pageerror', (e) => note(`pageerror: ${e.message}`));
+      await page.waitForSelector('#view > *:not(.boot)', { timeout: 20000 });
+      if (attempt === 1) await shot(`${label}-first-screen`);
+      // Reload once with the watcher in place so start-up errors are caught too.
+      await page.addInitScript(WATCH);
+      await page.reload();
+      await page.waitForSelector('#view > *:not(.boot)', { timeout: 20000 });
+      break;
+    } catch (e) {
+      if (attempt >= 3) throw e;
+      note(`launch ${label}, attempt ${attempt}: ${e.message.split('\n')[0]}. Trying again.`);
+      await sleep(2000);
+    }
+  }
   await sleep(1500);
   await seen(`${label} start`);
 }
 
-// Where the WebView sits on screen, in device pixels, from the accessibility tree.
+// Where the WebView sits on screen, in device pixels, from the accessibility tree. On a busy emulator the
+// dump can fail, so keep the last box found: taps only need its top-left corner, which does not move.
+let lastBox = null;
 async function webviewBox() {
-  for (let i = 0; i < 4; i++) {
-    const xml = await sh('timeout 25 uiautomator dump /sdcard/u.xml >/dev/null 2>&1; cat /sdcard/u.xml');
+  for (let i = 0; i < (lastBox ? 2 : 6); i++) {
+    const xml = await sh('rm -f /sdcard/u.xml; timeout 25 uiautomator dump /sdcard/u.xml >/dev/null 2>&1; cat /sdcard/u.xml');
     const m = xml.match(/class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-    if (m) return { x: +m[1], y: +m[2], w: +m[3] - +m[1], h: +m[4] - +m[2] };
-    await sleep(1000);
+    if (m) return (lastBox = { x: +m[1], y: +m[2], w: +m[3] - +m[1], h: +m[4] - +m[2] });
+    await sleep(2000);
   }
+  if (lastBox) return lastBox;
   throw new Error('WebView not found in the accessibility tree');
 }
 /** A real finger tap on an element, so Android opens the keyboard the way it does for a person. */
@@ -452,3 +503,8 @@ writeFileSync(
 );
 writeFileSync(`${OUT}/run.txt`, lines.join('\n') + '\n');
 await device.close();
+// Steps keep going after a failure so one run shows everything, but the run as a whole must not pass.
+if (failedSteps.length) {
+  console.log(`${failedSteps.length} step(s) failed: ${failedSteps.join(', ')}`);
+  process.exit(1);
+}
