@@ -56,7 +56,7 @@ async function run(c: Case): Promise<Result> {
   try {
     const a = await ask(c);
     const got = shown(a.text);
-    if (!got) return { c, pass: false, hard: !!c.hard, got: null, why: [`answer could not be read: ${a.text.replace(/\s+/g, ' ').slice(0, 300).replace(/\|/g, '/')}`], s: a.s };
+    if (!got) return { c, pass: false, hard: !!c.hard, got: null, why: [`answer could not be read: ${a.text.replace(/\s+/g, ' ').replace(/\|/g, '/').replace(/^(.{120}).{40,}(.{360})$/, '$1 ... $2')}`], s: a.s };
     const r = score(got, c.want);
     return { c, pass: r.pass, hard: !!c.hard, got, why: r.why, s: a.s };
   } catch (e) {
