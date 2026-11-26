@@ -2,13 +2,16 @@
 // Checks the caller is signed in and has Pro, takes one use from today's allowance, then asks DeepSeek.
 // Only the description or photo is sent to DeepSeek: never the user's name, email, id or body data.
 // Secrets (set in Supabase, never in the app): DEEPSEEK_API_KEY. Optional: AI_DAILY_CAP (default 30).
+// Until sign-in and billing exist, a tester can be let in with a code: set the AI_TESTER_CODE secret (12 characters
+// or more) and enter the same code in the app. Testers share one daily allowance, AI_TESTER_DAILY_CAP (default 40).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { MODEL, buildMessages, checkInput, extractJson, sanitizeReply } from './sanitize.ts';
+import { MODEL, buildMessages, checkInput, extractJson, sanitizeReply, testerOk } from './sanitize.ts';
 
 const CAP = Number(Deno.env.get('AI_DAILY_CAP') ?? 30);
+const TESTER_CAP = Number(Deno.env.get('AI_TESTER_DAILY_CAP') ?? 40);
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-tester-code',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -19,9 +22,18 @@ Deno.serve(async (req) => {
 
   const url = Deno.env.get('SUPABASE_URL')!;
   const auth = req.headers.get('Authorization') ?? '';
-  const userClient = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
-  const { data: who } = await userClient.auth.getUser();
-  if (!who?.user) return reply(401, { error: 'signin', message: 'Sign in to use AI logging' });
+  // A tester code stands in for a signed-in Pro user. A code that is sent but wrong is refused outright.
+  const code = req.headers.get('x-tester-code');
+  const tester = testerOk(code, Deno.env.get('AI_TESTER_CODE'));
+  if (code && !tester) return reply(401, { error: 'signin', message: 'That tester code is not right' });
+  let userId: string | null = null;
+  if (!tester) {
+    const userClient = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
+    const { data: who } = await userClient.auth.getUser();
+    if (!who?.user) return reply(401, { error: 'signin', message: 'Sign in to use AI logging' });
+    userId = who.user.id;
+  }
+  const cap = tester ? TESTER_CAP : CAP;
 
   let body: unknown;
   try {
@@ -34,13 +46,13 @@ Deno.serve(async (req) => {
   const { text = '', image } = body as { text?: string; image?: string };
 
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const { data: used, error } = await admin.rpc('ai_take', { p_user: who.user.id, p_cap: CAP });
+  const { data: used, error } = tester ? await admin.rpc('ai_take_tester', { p_cap: cap }) : await admin.rpc('ai_take', { p_user: userId, p_cap: cap });
   if (error) return reply(500, { error: 'server', message: 'Something went wrong. Try again.' });
   if (used === -1) return reply(402, { error: 'pro', message: 'AI logging is part of Cut to 90 Pro' });
-  if (used === -2) return reply(429, { error: 'limit', message: `You've used today's ${CAP} AI logs. They reset at midnight.`, left: 0 });
+  if (used === -2) return reply(429, { error: 'limit', message: `You've used today's ${cap} AI logs. They reset at midnight.`, left: 0 });
 
   const key = Deno.env.get('DEEPSEEK_API_KEY');
-  const refund = () => admin.rpc('ai_refund', { p_user: who.user.id });
+  const refund = () => (tester ? admin.rpc('ai_refund_tester') : admin.rpc('ai_refund', { p_user: userId }));
   if (!key) {
     await refund();
     return reply(503, { error: 'off', message: 'AI logging is not switched on yet' });
@@ -59,7 +71,7 @@ Deno.serve(async (req) => {
     const out = await res.json();
     const clean = sanitizeReply(extractJson(String(out?.choices?.[0]?.message?.content ?? '')));
     if (!clean) throw new Error('unreadable answer');
-    return reply(200, { ...clean, left: Math.max(0, CAP - Number(used)) });
+    return reply(200, { ...clean, left: Math.max(0, cap - Number(used)) });
   } catch (e) {
     await refund();
     console.error('ai-food', String(e).slice(0, 200));

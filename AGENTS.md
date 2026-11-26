@@ -74,6 +74,8 @@ Before the first launch (free app, India):
 2. Google Play release preparation from `docs/RELEASE_CHECKLIST.md`: app name and id, signing, store listing, declarations, real-phone tests, then a 14-day closed test with at least 12 testers.
 3. Store assets that need the final name: icon, splash and the feature graphic. Phone screenshots are done (`docs/STORE_LISTING.md`).
 
+AI logging can be turned on for one phone with a tester code before sign-in exists (`src/tester.ts`, `src/config.ts`, the Pro sheet, and `testerOk()` in the Edge Function; secrets `AI_TESTER_CODE` and `DEEPSEEK_API_KEY` are set in Supabase by the owner, never in the repo or in chat).
+
 Built and waiting on sign-in and billing: AI food logging (`src/ai.ts`, `src/views/ai.ts`, Edge Function `ai-food`; design `docs/superpowers/specs/2026-11-26-ai-food-logging-design.md`).
 
 Built:

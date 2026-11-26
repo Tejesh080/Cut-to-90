@@ -1,4 +1,5 @@
-import { act, openSheet, sheetView } from '../app';
+import { act, forms, openSheet, renderSheet, sheetView, toast } from '../app';
+import { checkTester, setTester, testerOn } from '../tester';
 import { aiReady } from '../ai';
 import { haptic } from '../native';
 import { openAi } from './ai';
@@ -28,16 +29,52 @@ sheetView('pro', () => ({
   <p class="note" style="margin:14px 2px 10px">Say what you ate the way you'd tell a friend, or snap your plate. Pro matches it to Indian foods and portions from the food database, for you to check.</p>
   <ul class="properks">${PRO_PERKS.map((p) => `<li>${tick}${p}</li>`).join('')}</ul>
   <div class="proprice"><b class="num">${PRO_PRICE}</b><small>a month</small></div>
-  ${aiReady() ? `<button class="btn wide" data-act="protry">${spark}Try AI logging</button>` : '<button class="btn wide" disabled>Coming soon</button>'}
-  <p class="note" style="text-align:center;margin-top:10px">Pro will be billed through Google Play, and you can cancel any time. Food search, meal plans, workouts, progress and the shopping list stay free.</p>`,
+  ${aiReady() ? `<button class="btn wide aigo" data-act="protry">${spark}Try AI logging</button>` : '<button class="btn wide" disabled>Coming soon</button>'}
+  <p class="note" style="text-align:center;margin-top:10px">Pro will be billed through Google Play, and you can cancel any time. Food search, meal plans, workouts, progress and the shopping list stay free.</p>
+  ${testerHtml()}`,
 }));
+
+// Testers can turn AI logging on with a code while sign-in and billing are still being built.
+let testerOpen = false;
+let testerBusy = false;
+function testerHtml() {
+  if (testerOn()) return `<div class="card protester"><span><b>AI logging is on for this phone</b><small>Turned on with a tester code.</small></span><button class="link" data-act="protesteroff">Remove</button></div>`;
+  if (!testerOpen) return `<div class="row" style="justify-content:center"><button class="link" data-act="protester">Have a tester code?</button></div>`;
+  return `<form data-form="tester" class="form card protester"><label class="full">Tester code<input name="code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80" required></label><button class="btn wide"${testerBusy ? ' disabled' : ''}>${testerBusy ? 'Checking...' : 'Turn on AI logging'}</button></form>`;
+}
 
 export const openPro = () => {
   haptic('tap');
   openSheet('pro');
 };
 
+forms({
+  async tester(f) {
+    const code = String(new FormData(f).get('code') || '').trim();
+    if (code.length < 12) return toast('That code is too short. Check it and try again.');
+    testerBusy = true;
+    renderSheet();
+    const r = await checkTester(code);
+    testerBusy = false;
+    if (r === 'ok') {
+      await setTester(code);
+      testerOpen = false;
+      toast('AI logging is on for this phone');
+    } else toast(r === 'wrong' ? 'That tester code is not right' : 'No connection. Try again when you are online.');
+    renderSheet();
+  },
+});
+
 act({
+  protester() {
+    testerOpen = true;
+    renderSheet();
+  },
+  async protesteroff() {
+    await setTester('');
+    toast('Tester code removed');
+    renderSheet();
+  },
   pro: () => openPro(),
   protry: () => openAi('describe', slotNow()),
 });

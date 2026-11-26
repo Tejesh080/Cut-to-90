@@ -124,3 +124,14 @@ export function buildMessages(text: string, image?: string) {
     { role: 'user', content },
   ];
 }
+
+/**
+ * Whether a tester code sent by the app matches the AI_TESTER_CODE secret. Off unless the secret is set and at
+ * least 12 characters long. Compares every character so the time taken does not give the secret away.
+ */
+export function testerOk(given: string | null | undefined, secret: string | null | undefined): boolean {
+  if (!secret || secret.length < 12 || !given || given.length !== secret.length) return false;
+  let diff = 0;
+  for (let i = 0; i < secret.length; i++) diff |= given.charCodeAt(i) ^ secret.charCodeAt(i);
+  return diff === 0;
+}
