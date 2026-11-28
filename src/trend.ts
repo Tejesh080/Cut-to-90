@@ -1,4 +1,4 @@
-import { addDays, daysBetween, sum } from './util';
+import { addDays, daysBetween, fmt, sum } from './util';
 
 export type WEntry = [string, number];
 export const wEntries = (w: Record<string, number>): WEntry[] =>
@@ -40,7 +40,15 @@ export function stalled(es: WEntry[]): { from: number; to: number } | null {
 
 
 // ---------- Trends chart ----------
-export type Metric = 'w' | 'k' | 'p';
+/** Weight, calories, protein, steps or water (h for hydration). */
+export type Metric = 'w' | 'k' | 'p' | 's' | 'h';
+/** What the chart needs from a day besides weight. Steps are null when no count was typed or read. */
+export interface DayVals {
+  kcal: number;
+  protein: number;
+  steps?: number | null;
+  water?: number;
+}
 /** One day on the Trends chart: the day's value (weigh-in, kcal or protein; null when nothing was logged) and, for weight, the 7-day average. */
 export interface TrendPt {
   d: string;
@@ -50,20 +58,23 @@ export interface TrendPt {
 
 /**
  * The last `n` days ending `end`, oldest first. For weight, `a` is the 7-day average wherever there is a weigh-in in
- * the 7 days up to that day. For calories and protein, days with nothing eaten are null rather than zero.
+ * the 7 days up to that day. For calories and protein, days with nothing eaten are null rather than zero; for steps
+ * and water, days with none are null too.
  */
-export function trendSeries(m: Metric, n: number, end: string, weights: Record<string, number>, eaten: (d: string) => { kcal: number; protein: number }): TrendPt[] {
+export function trendSeries(m: Metric, n: number, end: string, weights: Record<string, number>, eaten: (d: string) => DayVals): TrendPt[] {
   const es = m === 'w' ? wEntries(weights) : [];
   return Array.from({ length: n }, (_, i) => {
     const d = addDays(end, i - n + 1);
     if (m === 'w') return { d, v: Number.isFinite(weights[d]) ? weights[d] : null, a: avg7(es, d) };
     const t = eaten(d);
+    if (m === 's') return { d, v: t.steps != null && t.steps > 0 ? t.steps : null, a: null };
+    if (m === 'h') return { d, v: t.water != null && t.water > 0 ? t.water : null, a: null };
     const v = m === 'k' ? t.kcal : t.protein;
     return { d, v: t.kcal > 0 ? v : null, a: null };
   });
 }
 
-/** Headline for a series: weight gives the latest average and the change over the range; food gives the average of logged days. */
+/** Headline for a series: weight gives the latest average and the change over the range; the rest give the average of logged days. */
 export function trendSummary(m: Metric, pts: TrendPt[]): { now: number | null; change: number | null; days: number } {
   if (m === 'w') {
     const av = pts.filter((p) => p.a != null).map((p) => p.a!);
@@ -71,4 +82,11 @@ export function trendSummary(m: Metric, pts: TrendPt[]): { now: number | null; c
   }
   const vals = pts.filter((p) => p.v != null).map((p) => p.v!);
   return { now: vals.length ? sum(vals, (x) => x) / vals.length : null, change: null, days: vals.length };
+}
+
+/** An axis label that fits the narrow left margin: 0.5 steps keep a decimal, 10,000 and up become 10k. */
+export function axisNum(v: number, step: number, hi: number) {
+  if (step < 1) return v.toFixed(1);
+  if (hi < 10000) return fmt(v);
+  return v === 0 ? '0' : `${Number((v / 1000).toFixed(1))}k`;
 }

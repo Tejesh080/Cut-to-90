@@ -747,7 +747,9 @@ h1.wzt{font-size:clamp(28px,8vw,34px)}
 .tline{fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
 .tarea{fill:var(--ink);opacity:.06}
 .tdot{fill:var(--mute);opacity:.55}
-.tbar{fill:var(--ink)}.tbar.over{fill:var(--over)}.tbar.pro{fill:var(--pro)}
+.tbar{fill:var(--ink)}.tbar.over{fill:var(--over)}.tbar.pro{fill:var(--pro)}.tbar.st{fill:var(--fib)}.tbar.wt{fill:var(--water)}
+/* Five measures on Trends: two rows of buttons when the text is large, so no name is cut. */
+.tseg{flex-wrap:wrap}.tseg button{flex:1 1 auto}
 .tmiss{fill:var(--track)}
 .ttarget{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:4 4}
 .tguide{stroke:var(--ink);stroke-width:1;opacity:.35}
