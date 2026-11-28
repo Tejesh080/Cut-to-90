@@ -1,0 +1,55 @@
+# Where the build stands and what comes next
+
+Read this first in a new session, then `AGENTS.md`. Updated 29 November 2026, after PR #104.
+
+## Done
+
+Steps 1 to 5 of the owner's order are merged into `main`:
+
+1. Security hardening (#91): Content-Security-Policy, privacy policy, `SECURITY.md`.
+2. Launch blockers: **deferred by the owner** until everything else is finished (Google sign-in, app name and app id, Play release).
+3. India must-haves: barcode scan (already worked), water tracker (#92).
+4. Retention: steps and water on Trends (#93), goal date on Today (#94), days logged this week instead of a streak (#95), home screen widget (#96).
+5. Training depth: rest alert with the phone locked (#97), plate maths (#98), warm-up sets (#99), reps left in the tank (#100), supersets (#101), sets per muscle this week (#102), import from Strong, Hevy and MyFitnessPal (#103), next-time advice that uses reps left (#104).
+
+Each feature is described under "Built" in `AGENTS.md`.
+
+## Next, in this order
+
+Do one item per pull request.
+
+1. **Real-phone checks the emulator can't do.** The owner installs the latest debug APK (artifact `cut-to-90-debug-apk` from the "Build installable test app" run on `main`). Check: the home screen widget updates after logging food and water, and switches to an empty day after midnight; the rest alert shows with the phone locked; importing a real Strong, Hevy or MyFitnessPal export works. Fix whatever he reports.
+2. **Animation and transition polish.** Use the Porcelain Glass theme (`docs/superpowers/specs/2026-11-26-porcelain-glass-theme-design.md`) and `src/motion.ts`. Cover tab changes, sheets opening and closing, ticking a set, logging food, the rings and bars filling, and the toasts. Respect reduced motion. Keep everything under 300 ms and never block a tap.
+3. **Images.** Exercise visuals for exercises without a demo photo (`public/demos/`), and simple empty-state illustrations (no food yet, no workouts yet, no weigh-ins yet). Draw them as original SVG in the app's style, with no stock or copyrighted art.
+4. **Accessibility audit.** Labels on every button, contrast in light and dark mode, screen reader order, and focus after a sheet closes. There are helper scripts from earlier sessions (`axe.mjs`); recreate them if they are missing.
+5. **Speed on a cheap phone.** Check startup time, the food database load and long lists. Lazy-load anything that isn't needed on the first screen.
+6. **Backups from older versions.** Make sure backups and sync records from earlier app versions still load (`migrate()` in `src/state.ts`), with a test for each `State` field added since November.
+7. **Full design check.** Go screen by screen at 360 and 393 px, in light and dark mode, and at 130% and 150% text. Fix anything that overflows, wraps badly or looks inconsistent.
+
+After all of that, the owner will decide the app name and the sign-in method. Then build sign-in and sync, change the app id, and prepare the Play release (`docs/RELEASE_CHECKLIST.md`).
+
+## Owner items (not for an agent)
+
+- The release signing key and the four GitHub secrets (`docs/ANDROID.md`).
+- `SENTRY_AUTH_TOKEN` in Vercel and GitHub, for readable crash reports.
+- Written permission to use the Indian Nutrient Databank data before a public launch.
+- A real meal photo with known amounts for the AI test set (`evals/cases.ts`).
+
+## Standing rules from the owner
+
+- English only. No Hindi or other languages.
+- Never use em dashes, in the app's copy or in messages to the owner.
+- Never paste or commit API keys, passwords, `.env`, keystores or `android/local.properties`. AI keys live only in Supabase Edge Function secrets, and the AI test key only in GitHub Actions secrets.
+- Never set `server.hostname` or `server.url` in `capacitor.config.ts`. Don't change `appId` without the owner.
+- Never add another health permission without the owner.
+- Learn from GPL or AGPL apps (openGym, OpenNutriTracker); never copy their code.
+- Tell the owner before any big decision. He is usually on his phone, so keep messages short and put the answer first.
+
+## How to work
+
+- Branch from `main` (`feature/<name>`), write the test first, then run `npx tsc --noEmit`, `npm run lint`, `npx vitest run` and `npm run build`.
+- For any screen change, walk the real flow at phone width with Playwright (360 or 393 px; light and dark; 150% text) and look at the screenshots before opening the PR.
+- Open the PR. Merge (squash) only when `test-and-build` and `Build installable test app` are green, plus `ai-test-set` when it runs (it runs for AI file changes).
+- Run the Android device check (Actions, "Android device check", on `main`) once after a batch of screen changes, not for every PR. An emulator that dies part-way ("THE EMULATOR WENT AWAY", or "System UI isn't responding" in the screenshots) is the test machine, not the app: re-run the job once, then move on.
+- Send the owner the debug APK from the latest `main` build when a batch is done.
+- Commit messages end with a `Co-Authored-By` line for the model that wrote them.

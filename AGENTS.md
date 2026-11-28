@@ -3,6 +3,7 @@
 Fat-loss tracker for Indian users: food logging with full micronutrients, a strength program with technique videos, weight trend, and a weekly grocery list. Launching as a free Android app on the Indian Google Play Store, with an optional ₹30 a month tier later.
 
 Read before larger changes:
+- `docs/NEXT.md` (where the build stands, what comes next and in what order; start here in a new session)
 - `docs/superpowers/specs/2026-11-24-india-launch-design.md` (goals, non-goals, constraints, phases)
 - `docs/superpowers/plans/2026-11-24-india-launch-weeks-1-2.md` (weeks 1 to 2, done)
 - `docs/superpowers/specs/2026-11-25-sign-in-and-sync-design.md` (Google sign-in and cloud sync)
