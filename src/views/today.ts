@@ -17,6 +17,7 @@ import { stepGoal, stepWeek, stepsDone, stepsOf, stepsShown } from '../steps';
 import { openMealMove } from './mealmove';
 import { openSteps } from './steps';
 import { setWaterDay } from './water';
+import { goalDate } from '../trend';
 import { GLASS, mlText, waterGoal, waterOf } from '../water';
 import { openSaveMeal } from './savemeal';
 import { openWeight } from './weight';
@@ -225,9 +226,10 @@ function habitTiles(d: string, t: string) {
   const spark = sparkPath(es.slice(-14).map((e) => e[1]), 100, 28);
   const when = !last ? '' : last.date === d ? (d === t ? 'This morning' : 'That morning') : `Last weighed ${dayLabel(last.date, t).replace(/^Yesterday$/, 'yesterday')}`;
   const toGo = avg != null ? Math.max(0, avg - pr.goalKg) : null;
+  const gd = goalDate(es, pr.goalKg);
   const weight = `<div class="card tile">${tileHead(ICON.weight, 'light-dark(#F3ECFB,#2A2140)', 'light-dark(#7A4BC2,#B79BEA)', 'Weight', `<button class="tplus" data-act="wopen" aria-label="Log weight">${plusSvg}</button>`)}
    <b class="tbig num">${last ? last.kg.toFixed(1) : pr.startKg.toFixed(1)}<small> kg</small></b>
-   <small>${last ? `${when}. ${toGo ? `${toGo.toFixed(1)} kg to ${pr.goalKg}` : `At your ${pr.goalKg} kg goal`}` : `Start weight. Goal ${pr.goalKg} kg`}</small>
+   <small>${last ? `${when}. ${toGo ? `${toGo.toFixed(1)} kg to ${pr.goalKg}` : `At your ${pr.goalKg} kg goal`}` : `Start weight. Goal ${pr.goalKg} kg`}</small>${gd.kind === 'date' ? `<small class="tgoal">On pace for ${nice(gd.date, gd.date.slice(0, 4) !== t.slice(0, 4))}</small>` : ''}
    ${spark ? `<svg class="tspark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><path d="${spark}"/></svg>` : ''}
    <div class="prog" role="img" aria-label="${Math.round(pct)}% of the way to your goal"><i ${twAttr('goal')} style="${tw('goal', 'width', pct.toFixed(1) + '%', '0%')}"></i></div></div>`;
   const goal = stepGoal(S.prefs),
