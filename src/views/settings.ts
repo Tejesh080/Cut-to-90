@@ -2,6 +2,7 @@ import { remindCard } from './remind';
 import { S, act, flushSave, forms, go, render, reportError, save, setState, toast, view } from '../app';
 import { ACTIVITY, DIETS, PACES, calcTargets, checkCustomTargets, kcalFloor, type Diet, type Profile, type Sex } from '../nutrients';
 import { defaultState, isValidBackup, migrate } from '../state';
+import { applyImport, readImport } from '../importcsv';
 import { haptic, isNative, saveText, setHaptics } from '../native';
 import { setCrashReports } from '../crash';
 import { foodLogCsv } from '../export';
@@ -135,6 +136,8 @@ function vSettings() {
   <div class="row"><button class="ghost" data-act="export">${isNative() ? 'Save backup' : 'Download backup'}</button><label class="ghost" style="cursor:pointer;flex-direction:row;color:var(--ink);font-size:14px;font-weight:600">Restore backup<input id="importf" type="file" accept="application/json,.json" hidden></label></div>
   <div class="row" style="margin-top:10px"><button class="ghost" data-act="exportcsv">Food log as a spreadsheet</button></div>
   <p class="note" style="margin-top:6px">Every logged food with its date, meal, grams, calories and macros, as a CSV file for Excel, Google Sheets or your dietitian.</p>
+  <div class="row" style="margin-top:10px"><label class="ghost" style="cursor:pointer;flex-direction:row;color:var(--ink);font-size:14px;font-weight:600">Import from another app<input id="importcsv" type="file" accept=".csv,text/csv,text/comma-separated-values,text/plain" hidden></label></div>
+  <p class="note" style="margin-top:6px">Workouts from a Strong or Hevy export, or meals by day from a MyFitnessPal nutrition export. Importing the same file twice adds nothing new.</p>
   <div class="row" style="margin-top:10px"><button class="ghost danger" data-act="wipe">${wipeArm ? 'Tap again to delete everything' : 'Delete all my data'}</button></div></div>
   <div class="card" style="margin-top:16px"><h3>About</h3>
   <p>Cut to 90 ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024). Paneer: Indian Food Composition Tables 2017 (ICMR-NIN). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020.</p>
@@ -257,6 +260,22 @@ document.addEventListener('change', async (e) => {
     setCurrency(S.prefs.currency);
     save();
     toast(S.prefs.currency === 'INR' ? 'Prices now in rupees' : 'Prices now in dollars');
+    return;
+  }
+  if (t.id === 'importcsv' && t.files?.[0]) {
+    const file = t.files[0];
+    t.value = '';
+    try {
+      const r = file.size < 20_000_000 ? readImport(await file.text()) : null;
+      if (!r) return toast('That file is not a Strong, Hevy or MyFitnessPal export');
+      const { added, skipped } = applyImport(S, r);
+      await flushSave();
+      render(true);
+      const what = r.kind === 'MyFitnessPal' ? 'meal' : 'workout';
+      toast(added ? `Imported ${added} ${what}${added === 1 ? '' : 's'} from ${r.kind}${skipped ? `, ${skipped} already here` : ''}` : `Nothing new: ${skipped} ${what}${skipped === 1 ? ' was' : 's were'} already here`);
+    } catch {
+      toast('Could not read that file');
+    }
     return;
   }
   if (t.id !== 'importf' || !t.files?.[0]) return;
