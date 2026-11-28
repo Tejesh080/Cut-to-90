@@ -1,5 +1,5 @@
 import { S, act, go, openSheet, render, renderSheet, save, sheetView, tab, toast, view } from '../app';
-import { copyEntries, dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, programme, sessionName, streak, totals, trainedDays, avg7, wEntries } from '../logic';
+import { copyEntries, dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, programme, sessionName, totals, weekLogged, trainedDays, avg7, wEntries } from '../logic';
 import { dietOf, hasGap, microTargets, val, type NKey } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Entry, type Slot } from '../state';
 import { DAYN, LOCALE, addDays, clamp, clock12, dayLabel, daysBetween, esc, fmt, nice, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
@@ -356,10 +356,11 @@ function headToday() {
     const title = ago === 1 ? 'Yesterday' : ago <= 30 ? `${ago} days ago` : nice(d, true);
     return { sub, title, extra: `<button class="pill glass back" data-act="daytoday">${backSvg}Today</button>` };
   }
-  const n = S.profile ? streak(d) : 0;
+  // Days logged in the last 7, not a streak: one missed day costs one day, so nobody starts again from zero.
+  const n = S.profile ? weekLogged(d) : 0;
   const pill =
     n >= 2
-      ? `<span class="pill glass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 .8-3.3 2-4.5 0 2 1 3 2 3 0-3 0-5.5 1-8.5Z"/></svg><span class="num">${n}</span><span class="sr">day logging streak</span></span>`
+      ? `<button class="pill glass wkpill" data-act="wkinfo" data-k="${n}" aria-label="${n} of the last 7 days logged"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="num" aria-hidden="true">${n}/7</span></button>`
       : '';
   return { sub, title: greeting(), extra: pill };
 }
@@ -393,6 +394,10 @@ act({
     haptic('tap');
     showDay(k);
     render(true);
+  },
+  wkinfo(k) {
+    haptic('tap');
+    toast(+k === 7 ? 'Logged every day this week' : `Logged ${k} of the last 7 days. A missed day only costs that day.`);
   },
   daytoday() {
     haptic('tap');

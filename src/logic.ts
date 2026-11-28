@@ -151,14 +151,14 @@ export const planMeal = (date: string, slotIdx: number, s: Pick<State, 'profile'
   return scaledPlanDay(planDayFor(date), s)[slotIdx];
 };
 
-/** Days in a row with something logged, counting back from today (or from yesterday if today is still empty). */
-export function streak(todayIso: string, days: Record<string, DayLog> = S.days): number {
-  let d = days[todayIso]?.e.length ? todayIso : addDays(todayIso, -1);
+/**
+ * Days with food logged in the last 7. While today is still empty the week ends yesterday, so the count does not drop
+ * every morning. A missed day costs that one day, never the whole run.
+ */
+export function weekLogged(todayIso: string, days: Record<string, DayLog> = S.days): number {
+  const end = days[todayIso]?.e.length ? todayIso : addDays(todayIso, -1);
   let n = 0;
-  while (days[d]?.e.length && n < 3650) {
-    n++;
-    d = addDays(d, -1);
-  }
+  for (let i = 0; i < 7; i++) if (days[addDays(end, -i)]?.e.length) n++;
   return n;
 }
 

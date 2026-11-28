@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setState } from '../src/app';
 import { defaultState, type Entry } from '../src/state';
-import { streak } from '../src/logic';
+import { weekLogged } from '../src/logic';
 import { greeting, pendingPlan, ringOff, weekStrip } from '../src/views/todaybits';
 import { resetTweens, rollDigits, settle, tw } from '../src/motion';
 
@@ -23,16 +23,23 @@ describe('Today header', () => {
     expect(greeting(17)).toBe('Good evening');
     expect(greeting(23)).toBe('Good evening');
   });
-  it('counts a logging streak back from today, or from yesterday while today is empty', () => {
+  it('counts days logged in the last 7, so one missed day costs one, not everything', () => {
     const s = defaultState();
     s.days['2026-11-24'] = { e: [entry('b', 500, 30)] };
     s.days['2026-11-25'] = { e: [entry('b', 500, 30)] };
-    expect(streak('2026-11-26', s.days)).toBe(2);
+    // today is still empty: the week ends yesterday, so the morning does not drop the count
+    expect(weekLogged('2026-11-26', s.days)).toBe(2);
     s.days['2026-11-26'] = { e: [entry('l', 500, 30)] };
-    expect(streak('2026-11-26', s.days)).toBe(3);
+    expect(weekLogged('2026-11-26', s.days)).toBe(3);
+    // a gap in the middle only takes that day away
     s.days['2026-11-25'] = { e: [] };
-    expect(streak('2026-11-26', s.days)).toBe(1);
-    expect(streak('2026-11-26', {})).toBe(0);
+    expect(weekLogged('2026-11-26', s.days)).toBe(2);
+    // a day 7 days back is outside the week
+    s.days['2026-11-19'] = { e: [entry('b', 500, 30)] };
+    expect(weekLogged('2026-11-26', s.days)).toBe(2);
+    s.days['2026-11-20'] = { e: [entry('b', 500, 30)] };
+    expect(weekLogged('2026-11-26', s.days)).toBe(3);
+    expect(weekLogged('2026-11-26', {})).toBe(0);
   });
 });
 
