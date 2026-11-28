@@ -1,5 +1,5 @@
 import type { Food } from '../foods';
-import { cleanProgramme, type DayLog, type Entry, type Session, type State } from '../state';
+import { cleanEntry, cleanProgramme, cleanSession, type DayLog, type State } from '../state';
 import { sameAsDefault } from '../data/workouts';
 
 // The app's save, split into small records for sync. Each record matches one row in
@@ -73,9 +73,12 @@ export function applyRecord(s: State, kind: Kind, id: string, data: RecData | nu
         if (i >= 0) log.e.splice(i, 1);
       }
       if (data) {
-        const { day, ...e } = data as RecData & { day: string };
+        const { day, ...raw } = data as RecData & { day: string };
+        // A record from a phone on an older version is made whole, as a backup would be.
+        const e = cleanEntry(raw, day);
+        if (!e || typeof day !== 'string') return;
         const log = dayLog(s, day);
-        log.e.push(e as unknown as Entry);
+        log.e.push(e);
         log.e.sort((a, b) => a.t - b.t);
       }
       return;
@@ -97,7 +100,10 @@ export function applyRecord(s: State, kind: Kind, id: string, data: RecData | nu
       else delete s.weights[id];
       return;
     case 'session':
-      if (data) s.lifts[id] = data as unknown as Session;
+      if (data) {
+        const c = cleanSession(id, data);
+        if (c) s.lifts[id] = c;
+      }
       else if (s.active !== id) delete s.lifts[id];
       return;
     case 'food': {
