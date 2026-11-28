@@ -6,7 +6,8 @@ import '@fontsource/host-grotesk/700.css';
 import './styles.css';
 import { ACT, FORMS, S, closeSheet, flushSave, go, render, reportError, route, setAfterSave, setState, sheet, tab } from './app';
 import { pushWidget } from './widget';
-import { initNative, isNative, setHaptics } from './native';
+import { cancelRestAlert, initNative, isNative, scheduleRestAlert, setHaptics } from './native';
+import { restAlert } from './session';
 import { startCrashReports } from './crash';
 import { applyTextScale } from './textscale';
 
@@ -22,7 +23,7 @@ import './views/food';
 import './views/foodlog';
 import { syncSteps } from './views/steps';
 import './views/meals';
-import './views/train';
+import { restNow } from './views/train';
 import './views/progress';
 import './views/shop';
 import './views/settings';
@@ -107,9 +108,12 @@ applyTextScale();
     closeSheet,
     goToday: () => go('today'),
     onPause: () => {
+      void scheduleRestAlert(restAlert(restNow(), Date.now()));
       void flushSave();
       void syncReminders();
     },
+    // Back in the app, its own timer shows the rest again.
+    onResume: () => void cancelRestAlert(),
     onReminder: (k) => go(k === 'weigh' ? 'progress' : k === 'gym' ? 'train' : 'today'),
   });
   void syncReminders();

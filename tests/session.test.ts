@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Session, SetRow } from '../src/state';
 import type { Prescription } from '../src/data/workouts';
-import { restLeft, sessionProgress, sessionPrs, sessionSummary } from '../src/session';
+import { restLeft, sessionProgress, sessionPrs, restAlert, sessionSummary } from '../src/session';
 
 const PLAN: Prescription[] = [
   ['bench', 2, '5-8', 150],
@@ -186,5 +186,16 @@ describe('changing a workout while doing it', () => {
     const before = sessionProgress(s, planOf(s)).total;
     removeExercise(s, 'curl');
     expect(sessionProgress(s, planOf(s)).total).toBe(before - 2);
+  });
+});
+
+describe('rest alert while the app is in the background', () => {
+  it('plans an alert at the end of a rest that is still running', () => {
+    expect(restAlert({ end: 100_000, total: 90, name: 'Bench press' }, 40_000)).toEqual({ at: 100_000, title: 'Rest over', body: 'Next set of Bench press' });
+  });
+  it('plans nothing when there is no rest, it is over, or it was already shown', () => {
+    expect(restAlert(null, 0)).toBeNull();
+    expect(restAlert({ end: 100_000, total: 90, name: 'Squat' }, 100_000)).toBeNull();
+    expect(restAlert({ end: 100_000, total: 90, name: 'Squat', done: true }, 50_000)).toBeNull();
   });
 });

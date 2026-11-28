@@ -469,6 +469,16 @@ await step('session', async () => {
   }
 });
 
+await step('rest timer and the notification permission', async () => {
+  // Ticking a set starts a rest. The first rest asks for notifications, so the phone can say when it ends while locked.
+  await page.click('[data-act=tickset] >> nth=0');
+  await sleep(1500);
+  await shot('light-rest-permission', true);
+  await back();
+  await sleep(800);
+  await shot('light-rest-timer');
+});
+
 await step('technique video', async () => {
   // Videos play through the live website's relay page inside the app, so this needs the site deployed.
   await page.click('[data-act=form] >> nth=0');

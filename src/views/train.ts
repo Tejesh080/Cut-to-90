@@ -29,7 +29,7 @@ import { tw, twAttr } from '../motion';
 import type { Session } from '../state';
 import { $, DAYN, DAYS, LOCALE, addDays, esc, fmt, nice, num, pad, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
 import { EX, sameAsDefault, topOfRange, type Prescription } from '../data/workouts';
-import { haptic, isNative } from '../native';
+import { askRestAlerts, haptic, isNative } from '../native';
 import { stepGoal } from '../steps';
 import { videoSrc } from '../video';
 
@@ -194,11 +194,14 @@ let rest: { end: number; total: number; name: string; done?: boolean } | null = 
 let restT: number | undefined;
 function startRest(sec: number, name: string) {
   rest = { end: Date.now() + sec * 1000, total: sec, name };
+  askRestAlerts();
   clearInterval(restT);
   restT = window.setInterval(drawRest, 250);
   $('#restbar')!.innerHTML = '';
   drawRest();
 }
+/** The rest that is still running, for the alert shown while the app is in the background. */
+export const restNow = () => rest;
 function drawRest() {
   const el = $('#restbar')!;
   document.body.classList.toggle('resting', !!rest);
