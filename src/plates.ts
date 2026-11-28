@@ -32,3 +32,29 @@ export function plateText(total: number, bar = BAR): string {
   const each = p.side.length ? `Each side: ${p.side.map(kg).join(' + ')} on a ${bar} kg bar` : 'Just the bar';
   return p.left ? `${each}, plus ${kg(p.left)} kg the plates can't make` : each;
 }
+
+const RAMP: [number, number][] = [
+  [0.4, 5],
+  [0.6, 3],
+  [0.8, 2],
+];
+
+/**
+ * Warm-up sets before a working weight, as [kg, reps]: the empty bar for 10, then about 40%, 60% and 80% in
+ * 2.5 kg steps. Steps that round to the bar or to the step before are left out. None under bar + 20 kg.
+ */
+export function warmups(work: number, bar = BAR): [number, number][] {
+  if (!(work >= bar + 20)) return [];
+  const out: [number, number][] = [[bar, 10]];
+  for (const [f, r] of RAMP) {
+    const w = Math.round((work * f) / 2.5) * 2.5;
+    if (w > out[out.length - 1][0] && w < work) out.push([w, r]);
+  }
+  return out;
+}
+
+/** "Warm up: 20 × 10, 40 × 5, 60 × 3, 80 × 2", or nothing when no warm-up is needed. */
+export function warmupText(work: number, bar = BAR): string {
+  const w = warmups(work, bar);
+  return w.length ? `Warm up: ${w.map(([kg, r]) => `${kg} × ${r}`).join(', ')}` : '';
+}
