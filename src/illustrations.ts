@@ -1,0 +1,506 @@
+// Original line drawings in the app's style, drawn here as SVG so they work offline, follow light and dark mode
+// (colours come from classes in styles.css) and cost no download. Two uses:
+// - exercises without a demo photo (your own, or imported ones): a figure doing that kind of movement
+// - empty states: no food, no workouts and no weigh-ins yet
+// Every figure is drawn from joint points by fig(), so all poses share one line weight and one look.
+
+import { EX } from "./data/workouts";
+
+type P = [number, number];
+interface Body {
+  head: P;
+  neck: P;
+  hip: P;
+  /** shoulder to elbow to hand, one per visible arm */
+  arms: [P, P][];
+  /** hip to knee to foot, one per visible leg */
+  legs: [P, P][];
+}
+
+const pt = ([x, y]: P) => `${x} ${y}`;
+const line = (a: P, ...rest: P[]) =>
+  `M${pt(a)}${rest.map((p) => "L" + pt(p)).join("")}`;
+
+/** The figure: back limbs first and lighter, so the near arm and leg read in front. */
+function fig(b: Body) {
+  const limb = (from: P, [mid, end]: [P, P], far: boolean) =>
+    `<path class="${far ? "bf" : "b"}" d="${line(from, mid, end)}"/>`;
+  const far = (xs: [P, P][], from: P) =>
+    xs
+      .slice(1)
+      .map((x) => limb(from, x, true))
+      .join("");
+  const near = (xs: [P, P][], from: P) =>
+    xs[0] ? limb(from, xs[0], false) : "";
+  return `${far(b.legs, b.hip)}${far(b.arms, b.neck)}<path class="b t" d="${line(b.neck, b.hip)}"/>${near(b.legs, b.hip)}<circle class="hd" cx="${b.head[0]}" cy="${b.head[1]}" r="7"/>${near(b.arms, b.neck)}`;
+}
+
+// Equipment
+const floor = (y = 84) => `<path class="g" d="M8 ${y}H112"/>`;
+const plate = ([x, y]: P, r = 9) =>
+  `<circle class="q" cx="${x}" cy="${y}" r="${r}"/><circle class="qd" cx="${x}" cy="${y}" r="2"/>`;
+/** A dumbbell seen end on, centred on a hand. */
+const bell = ([x, y]: P) =>
+  `<rect class="q" x="${x - 4}" y="${y - 6}" width="8" height="12" rx="3"/>`;
+const bench = (x1: number, x2: number, y: number) =>
+  `<path class="q" d="M${x1} ${y}H${x2}M${x1 + 6} ${y}V84M${x2 - 6} ${y}V84"/>`;
+
+const two = (near: [P, P], far: [P, P]): [P, P][] => [near, far];
+/** Standing legs, the far one a little behind. */
+const standLegs = (hipY = 46): [P, P][] =>
+  two(
+    [
+      [61, hipY + 19],
+      [61, 84],
+    ],
+    [
+      [57, hipY + 19],
+      [56, 84],
+    ],
+  );
+
+const POSE_DRAW = {
+  squat: () =>
+    floor() +
+    plate([47, 38], 9) +
+    fig({
+      head: [66, 28],
+      neck: [57, 37],
+      hip: [42, 60],
+      arms: [
+        [
+          [46, 47],
+          [52, 37],
+        ],
+      ],
+      legs: [
+        [
+          [64, 62],
+          [60, 84],
+        ],
+      ],
+    }),
+  hinge: () =>
+    floor() +
+    fig({
+      head: [75, 35],
+      neck: [66, 40],
+      hip: [40, 46],
+      arms: [
+        [
+          [66, 54],
+          [66, 66],
+        ],
+      ],
+      legs: [
+        [
+          [46, 65],
+          [44, 84],
+        ],
+      ],
+    }) +
+    plate([66, 72], 12),
+  row: () =>
+    floor() +
+    fig({
+      head: [75, 35],
+      neck: [66, 40],
+      hip: [40, 46],
+      arms: [
+        [
+          [55, 52],
+          [63, 58],
+        ],
+      ],
+      legs: [
+        [
+          [46, 65],
+          [44, 84],
+        ],
+      ],
+    }) +
+    plate([63, 62], 10),
+  thrust: () =>
+    floor() +
+    bench(6, 34, 62) +
+    fig({
+      head: [25, 54],
+      neck: [33, 59],
+      hip: [58, 55],
+      arms: [
+        [
+          [45, 60],
+          [56, 50],
+        ],
+      ],
+      legs: [
+        [
+          [76, 58],
+          [78, 84],
+        ],
+      ],
+    }) +
+    plate([57, 45], 9),
+  lunge: () =>
+    floor() +
+    fig({
+      head: [58, 14],
+      neck: [58, 23],
+      hip: [57, 47],
+      arms: [
+        [
+          [58, 36],
+          [58, 50],
+        ],
+      ],
+      legs: two(
+        [
+          [74, 60],
+          [74, 84],
+        ],
+        [
+          [46, 70],
+          [30, 82],
+        ],
+      ),
+    }) +
+    bell([58, 53]),
+  bench: () =>
+    floor() +
+    bench(14, 78, 62) +
+    fig({
+      head: [21, 52],
+      neck: [30, 57],
+      hip: [57, 57],
+      arms: [
+        [
+          [34, 43],
+          [34, 29],
+        ],
+      ],
+      legs: [
+        [
+          [75, 58],
+          [79, 84],
+        ],
+      ],
+    }) +
+    plate([34, 26], 9),
+  pushup: () =>
+    floor() +
+    fig({
+      head: [92, 49],
+      neck: [84, 54],
+      hip: [58, 63],
+      arms: [
+        [
+          [84, 69],
+          [84, 84],
+        ],
+      ],
+      legs: [
+        [
+          [37, 72],
+          [16, 82],
+        ],
+      ],
+    }),
+  plank: () =>
+    floor() +
+    fig({
+      head: [92, 62],
+      neck: [84, 67],
+      hip: [57, 71],
+      arms: [
+        [
+          [84, 82],
+          [100, 82],
+        ],
+      ],
+      legs: [
+        [
+          [36, 77],
+          [16, 82],
+        ],
+      ],
+    }),
+  ohp: () =>
+    floor() +
+    fig({
+      head: [60, 18],
+      neck: [60, 27],
+      hip: [60, 52],
+      arms: [
+        [
+          [71, 22],
+          [70, 8],
+        ],
+      ],
+      legs: two(
+        [
+          [61, 68],
+          [61, 84],
+        ],
+        [
+          [57, 68],
+          [56, 84],
+        ],
+      ),
+    }) +
+    bell([70, 7]),
+  vpull: () =>
+    `<path class="q" d="M36 8H92"/>` +
+    fig({
+      head: [60, 23],
+      neck: [60, 31],
+      hip: [60, 55],
+      arms: [
+        [
+          [71, 22],
+          [66, 9],
+        ],
+      ],
+      legs: two(
+        [
+          [63, 71],
+          [57, 82],
+        ],
+        [
+          [59, 71],
+          [52, 80],
+        ],
+      ),
+    }),
+  curl: () =>
+    floor() +
+    fig({
+      head: [60, 12],
+      neck: [60, 21],
+      hip: [60, 46],
+      arms: [
+        [
+          [60, 36],
+          [72, 28],
+        ],
+      ],
+      legs: standLegs(),
+    }) +
+    bell([73, 27]),
+  triceps: () =>
+    floor() +
+    `<path class="q" d="M86 10L67 50"/><circle class="q" cx="86" cy="8" r="3.5"/>` +
+    fig({
+      head: [61, 12],
+      neck: [60, 21],
+      hip: [59, 46],
+      arms: [
+        [
+          [62, 36],
+          [67, 50],
+        ],
+      ],
+      legs: standLegs(),
+    }),
+  raise: () =>
+    floor() +
+    fig({
+      head: [60, 12],
+      neck: [60, 21],
+      hip: [60, 46],
+      arms: [
+        [
+          [73, 23],
+          [86, 24],
+        ],
+      ],
+      legs: standLegs(),
+    }) +
+    bell([88, 24]),
+  core: () =>
+    floor() +
+    fig({
+      head: [34, 64],
+      neck: [41, 70],
+      hip: [63, 80],
+      arms: [
+        [
+          [46, 61],
+          [38, 58],
+        ],
+      ],
+      legs: [
+        [
+          [75, 62],
+          [90, 82],
+        ],
+      ],
+    }),
+  calf: () =>
+    floor() +
+    `<rect class="q" x="46" y="76" width="32" height="8" rx="2"/>` +
+    fig({
+      head: [60, 9],
+      neck: [60, 18],
+      hip: [60, 43],
+      arms: [
+        [
+          [60, 32],
+          [60, 46],
+        ],
+      ],
+      legs: two(
+        [
+          [61, 60],
+          [63, 75],
+        ],
+        [
+          [57, 60],
+          [59, 75],
+        ],
+      ),
+    }) +
+    bell([60, 49]),
+  cardio: () =>
+    floor() +
+    fig({
+      head: [65, 12],
+      neck: [62, 21],
+      hip: [56, 45],
+      arms: two(
+        [
+          [66, 34],
+          [76, 29],
+        ],
+        [
+          [52, 31],
+          [46, 41],
+        ],
+      ),
+      legs: two(
+        [
+          [72, 53],
+          [67, 71],
+        ],
+        [
+          [50, 64],
+          [37, 80],
+        ],
+      ),
+    }),
+  stand: () =>
+    floor() +
+    fig({
+      head: [60, 12],
+      neck: [60, 21],
+      hip: [60, 46],
+      arms: [
+        [
+          [60, 35],
+          [60, 49],
+        ],
+      ],
+      legs: standLegs(),
+    }) +
+    bell([60, 52]),
+} satisfies Record<string, () => string>;
+
+export type Pose = keyof typeof POSE_DRAW;
+export const POSES = Object.keys(POSE_DRAW) as Pose[];
+
+/** First match wins, so the more specific movements come first ("split squat" before "squat"). */
+const BY_NAME: [RegExp, Pose][] = [
+  [/push[\s-]?ups?|press[\s-]?ups?/, "pushup"],
+  [/plank/, "plank"],
+  [
+    /crunch|sit[\s-]?ups?|leg raise|knee raise|russian twist|hollow|dead ?bug|v[\s-]?ups?|\babs?\b|\bcore\b|ab wheel|rollout/,
+    "core",
+  ],
+  [/calf|calves/, "calf"],
+  [/lunge|split squat|step[\s-]?ups?|bulgarian/, "lunge"],
+  [
+    /treadmill|\brun|jog|walk|bike|cycl|spin|elliptical|stair|rowing machine|\berg\b|skip|jump rope|swim|hiit|cardio|sprint/,
+    "cardio",
+  ],
+  [/hip thrust|glute bridge|\bbridge/, "thrust"],
+  [
+    /deadlift|\brdl\b|good ?morning|swing|hinge|hyperextension|back extension|leg curl|hamstring curl|nordic/,
+    "hinge",
+  ],
+  [/squat|leg press|hack|leg extension|goblet|sissy/, "squat"],
+  [
+    /tricep|pushdown|push-down|skull|kickback|extension|close grip bench/,
+    "triceps",
+  ],
+  [/pull[\s-]?ups?|chin[\s-]?ups?|pull[\s-]?down|\blat\b|lats\b/, "vpull"],
+  [/\brow|face pull|rear delt|reverse fl(y|ye)|pull[\s-]?apart/, "row"],
+  [
+    /overhead|shoulder press|military|arnold|push press|\bohp\b|landmine press/,
+    "ohp",
+  ],
+  [
+    /bench|chest|fl(y|ye)s?\b|\bdips?\b|pec|incline|decline|cross ?over/,
+    "bench",
+  ],
+  [/raise|shrug|upright row/, "raise"],
+  [/curl|bicep/, "curl"],
+  [/carry|farmer|suitcase/, "stand"],
+];
+const BY_MUSCLE: [RegExp, Pose][] = [
+  [/chest|pec/, "bench"],
+  [/hamstring|lower back/, "hinge"],
+  [/lat|back/, "row"],
+  [/shoulder|delt/, "ohp"],
+  [/quad|glute|leg|adductor/, "squat"],
+  [/tricep/, "triceps"],
+  [/bicep|forearm/, "curl"],
+  [/core|\babs?\b|oblique/, "core"],
+  [/calf|calves/, "calf"],
+];
+
+/** The kind of movement an exercise is, from its name and then its muscles; a standing figure when unknown. */
+export function movementOf(name: string, muscles: string): Pose {
+  const n = name.toLowerCase(),
+    m = muscles.toLowerCase();
+  return (
+    BY_NAME.find(([re]) => re.test(n))?.[1] ??
+    BY_MUSCLE.find(([re]) => re.test(m))?.[1] ??
+    "stand"
+  );
+}
+
+/** A pose as a whole SVG. Decorative: the exercise's name is right beside it. */
+export const poseArt = (p: Pose) =>
+  `<svg class="art" viewBox="0 0 120 90" aria-hidden="true" focusable="false" data-pose="${p}">${POSE_DRAW[p]()}</svg>`;
+
+/** The drawing for an exercise without a demo photo; empty for the built-in ones, which have photos. */
+export function exVisual(key: string, name: string, muscles: string) {
+  if (key in EX) return "";
+  return `<div class="exart">${poseArt(movementOf(name, muscles))}</div>`;
+}
+
+// ---------- empty states ----------
+const EMPTY_DRAW = {
+  // A plate with a spoon and fork beside it, nothing on it yet.
+  food: () =>
+    `<ellipse class="tr" cx="60" cy="50" rx="34" ry="30"/><ellipse class="ln" cx="60" cy="50" rx="34" ry="30"/><ellipse class="ln" cx="60" cy="50" rx="21" ry="18"/>` +
+    `<path class="ln" d="M14 24V42M10 24V34Q10 40 14 40Q18 40 18 34V24M14 42V78"/><path class="ln" d="M106 78V44"/><ellipse class="ln" cx="106" cy="33" rx="5" ry="10"/>`,
+  // A dumbbell resting on the floor, waiting.
+  workout: () =>
+    `<path class="g" d="M8 76H112"/><rect class="tr" x="22" y="34" width="14" height="42" rx="4"/><rect class="ln" x="22" y="34" width="14" height="42" rx="4"/>` +
+    `<rect class="tr" x="84" y="34" width="14" height="42" rx="4"/><rect class="ln" x="84" y="34" width="14" height="42" rx="4"/>` +
+    `<rect class="ln" x="13" y="42" width="9" height="26" rx="3"/><rect class="ln" x="98" y="42" width="9" height="26" rx="3"/><path class="ln" d="M36 55H84"/>`,
+  // A bathroom scale with its dial at zero.
+  weight: () =>
+    `<rect class="tr" x="22" y="14" width="76" height="66" rx="18"/><rect class="ln" x="22" y="14" width="76" height="66" rx="18"/>` +
+    `<path class="ln" d="M42 38A18 18 0 0 1 78 38"/><path class="ln" d="M60 38L52 28"/><path class="ln" d="M38 66H52M68 66H82"/>`,
+} satisfies Record<string, () => string>;
+
+export type EmptyKind = keyof typeof EMPTY_DRAW;
+export const EMPTY_KINDS = Object.keys(EMPTY_DRAW) as EmptyKind[];
+
+export const emptyArt = (k: EmptyKind) =>
+  `<svg class="art" viewBox="0 0 120 90" aria-hidden="true" focusable="false">${EMPTY_DRAW[k]()}</svg>`;
+
+/** An empty state: the drawing, then the message (already escaped HTML). */
+export const emptyState = (k: EmptyKind, html: string) =>
+  `<div class="emptyart">${emptyArt(k)}<p class="empty">${html}</p></div>`;
