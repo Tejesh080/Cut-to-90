@@ -75,7 +75,7 @@ button{cursor:pointer}
 
 /* ---------- floating tab bar and + button ---------- */
 .tabs{position:fixed;left:14px;right:90px;bottom:calc(14px + var(--safe-b));z-index:30;height:62px;border-radius:31px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 4px}
-.tabs .ind{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/5);border-radius:27px;background:light-dark(rgba(17,18,20,.07),rgba(255,255,255,.1));transform:translateX(calc(var(--ti,0)*100%));transition:transform 368ms var(--snappy)}
+.tabs .ind{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/5);border-radius:27px;background:light-dark(rgba(17,18,20,.07),rgba(255,255,255,.1));transform:translateX(calc(var(--ti,0)*100%));transition:transform 260ms var(--snappy)}
 .tabs a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;color:var(--mute);text-decoration:none;font-size:10.5px;font-weight:500;letter-spacing:.01em;white-space:nowrap}
 .tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .tabs a[aria-current=page]{color:var(--ink);font-weight:600}
@@ -125,7 +125,7 @@ section.wrap{padding-top:10px}
 .wk .r svg{position:absolute;inset:0;transform:rotate(-90deg)}
 .wk .tr{fill:none;stroke:var(--track);stroke-width:3.2}
 .wk .tr.miss{stroke:light-dark(rgba(17,18,20,.28),rgba(255,255,255,.28));stroke-dasharray:3 3.3}
-.wk .fg{fill:none;stroke:var(--ink);stroke-width:3.2;stroke-linecap:round;stroke-dasharray:94.25;transition:stroke-dashoffset 606ms var(--gentle)}
+.wk .fg{fill:none;stroke:var(--ink);stroke-width:3.2;stroke-linecap:round;stroke-dasharray:94.25;transition:stroke-dashoffset 300ms var(--gentle)}
 .wk .fg.over{stroke:var(--over)}
 
 /* ---------- Today: calorie card ---------- */
@@ -144,7 +144,7 @@ button.hero:active{transform:scale(.99)}
    em lengths: Android's text size setting scales glyphs but not em, which made digits spill out of em-sized windows. */
 .dcol{position:relative;display:inline-block;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12%,#000 88%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 12%,#000 88%,transparent 100%)}
 .dcol::before{content:attr(data-d);visibility:hidden}
-.dstack{position:absolute;inset:0 0 auto;display:flex;flex-direction:column;transition:transform 480ms var(--roll)}
+.dstack{position:absolute;inset:0 0 auto;display:flex;flex-direction:column;transition:transform 280ms var(--roll)}
 .dstack span{display:block;text-align:center}
 .dsep{display:inline-block}
 .lg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:12px;color:var(--mute)}
@@ -152,16 +152,16 @@ button.hero:active{transform:scale(.99)}
 .lg i{width:12px;height:3px;border-radius:2px;background:var(--c)}
 /* --ts is the phone's text scale (src/textscale.ts): the ring grows with its label; the hero number above stays its normal size. */
 .rings{position:relative;width:calc(clamp(108px,31vw,124px) * var(--ts,1));aspect-ratio:1;flex:none}
-.rings svg{display:block;width:100%;height:100%;transform:rotate(-90deg);transition:filter 600ms var(--out)}
+.rings svg{display:block;width:100%;height:100%;transform:rotate(-90deg);transition:filter 300ms var(--out)}
 .rings .t1{fill:none;stroke:var(--track);stroke-width:10}.rings .t2{fill:none;stroke:var(--protrack);stroke-width:10}
-.rings .a{fill:none;stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset 900ms var(--gentle),stroke 300ms}
+.rings .a{fill:none;stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset 300ms var(--gentle),stroke 300ms}
 .rings .a1{stroke:var(--ink);stroke-dasharray:364.42}.rings .a1.over{stroke:var(--over)}
 .rings .a2{stroke:var(--pro);stroke-dasharray:257.61}
 .rings .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .rings .c b{font-size:17px;font-weight:600;letter-spacing:-.02em}
 .rings .c small{font-size:10.5px}
 .rings.hit svg{filter:drop-shadow(0 0 10px color-mix(in srgb,var(--pro) 45%,transparent))}
-.hitnote{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:18px;background:var(--ink);color:var(--onink);font-size:13px;font-weight:500;margin-top:10px;animation:pop 728ms var(--bouncy) both}
+.hitnote{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:18px;background:var(--ink);color:var(--onink);font-size:13px;font-weight:500;margin-top:10px;animation:pop 300ms var(--bouncy) both}
 .hitnote svg{width:16px;height:16px;fill:none;stroke:light-dark(#9CB3FF,#2F5BEA);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- macro card ---------- */
@@ -175,7 +175,7 @@ button.hero:active{transform:scale(.99)}
 .mrow .of b{color:var(--ink)}
 .mrow.over small:first-of-type{color:var(--over)}
 .track{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
-.track i{display:block;height:100%;border-radius:3px;background:var(--c);transition:width 606ms var(--gentle)}
+.track i{display:block;height:100%;border-radius:3px;background:var(--c);transition:width 300ms var(--gentle)}
 .mrow.over .track i{background:var(--over)}
 .mbars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}
 .mbar small{display:flex;justify-content:space-between;font-size:12px;font-weight:500}
@@ -185,7 +185,7 @@ button.hero:active{transform:scale(.99)}
 /* details used as an expanding section */
 details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none}
 details summary::-webkit-details-marker{display:none}
-details>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:translateY(-2px) rotate(45deg);transition:transform 368ms var(--snappy);flex:none;margin:0 4px}
+details>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:translateY(-2px) rotate(45deg);transition:transform 260ms var(--snappy);flex:none;margin:0 4px}
 details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
 details.card>summary{margin:-4px 0}
 .macros details{border-top:1px solid var(--line);margin:0 -16px;padding:0 16px}
@@ -205,7 +205,7 @@ details.card>summary{margin:-4px 0}
 .mlist>li{padding:12px 0;border-top:1px solid var(--line)}
 .mlist>li:first-child{border-top:0}
 .mr{display:flex;align-items:center;gap:12px}
-.plate{width:44px;height:44px;flex:none;transition:filter 420ms var(--out),opacity 420ms var(--out),transform 728ms var(--bouncy)}
+.plate{width:44px;height:44px;flex:none;transition:filter 260ms var(--out),opacity 260ms var(--out),transform 300ms var(--bouncy)}
 .plate.off{filter:grayscale(.9);opacity:.5;transform:scale(.92)}
 .mt2{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .mt2 .ms{font-size:12px;color:var(--mute);display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}
@@ -217,7 +217,7 @@ details.card>summary{margin:-4px 0}
 .mtb{border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .exownf{margin-top:12px}
 .exownf:first-child{margin-top:0}
-.tick{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid light-dark(rgba(17,18,20,.18),rgba(255,255,255,.22));background:var(--card);display:grid;place-items:center;padding:0;color:light-dark(rgba(17,18,20,.35),rgba(255,255,255,.4));transition:background-color 220ms,border-color 220ms,transform 728ms var(--bouncy)}
+.tick{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid light-dark(rgba(17,18,20,.18),rgba(255,255,255,.22));background:var(--card);display:grid;place-items:center;padding:0;color:light-dark(rgba(17,18,20,.35),rgba(255,255,255,.4));transition:background-color 220ms,border-color 220ms,transform 300ms var(--bouncy)}
 .tick svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .tick.on{background:var(--ink);border-color:var(--ink);color:var(--onink)}
 .tick:active{transform:scale(.9)}
@@ -273,7 +273,7 @@ details.card>summary{margin:-4px 0}
 .list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
 .check{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center}
 .check.done span{color:var(--mute);text-decoration:line-through}
-.chk{width:44px;height:44px;border-radius:50%;border:1.5px solid light-dark(rgba(17,18,20,.18),rgba(255,255,255,.22));background:var(--card);display:grid;place-items:center;padding:0;transition:background-color 220ms,border-color 220ms,transform 728ms var(--bouncy)}
+.chk{width:44px;height:44px;border-radius:50%;border:1.5px solid light-dark(rgba(17,18,20,.18),rgba(255,255,255,.22));background:var(--card);display:grid;place-items:center;padding:0;transition:background-color 220ms,border-color 220ms,transform 300ms var(--bouncy)}
 .chk svg{width:20px;height:20px;fill:none;stroke:light-dark(rgba(17,18,20,.3),rgba(255,255,255,.35));stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .have>.chk,.done>.chk{background:var(--ink);border-color:var(--ink)}
 .have>.chk svg,.done>.chk svg{stroke:var(--onink)}
@@ -322,7 +322,7 @@ button.tile:active{transform:scale(.98)}
 .tring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
 .tring circle{fill:none;stroke-width:3.4}
 .tring .tr{stroke:var(--track)}
-.tring .fg{stroke:var(--c);stroke-linecap:round;stroke-dasharray:94.25;transition:stroke-dashoffset 606ms var(--gentle),stroke 300ms}
+.tring .fg{stroke:var(--c);stroke-linecap:round;stroke-dasharray:94.25;transition:stroke-dashoffset 300ms var(--gentle),stroke 300ms}
 .tring b{position:relative;font-size:calc(12px / var(--ts,1));font-weight:600;letter-spacing:-.02em;color:var(--ink)}
 .tbig{font-size:calc(34px / var(--ts,1));font-weight:300;letter-spacing:-.04em;line-height:1.05}
 .tbig small{font-size:calc(13px / var(--ts,1));font-weight:500;letter-spacing:0}
@@ -398,7 +398,7 @@ button.tile:active{transform:scale(.98)}
 .flbars button{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;padding:0;font-size:10px;font-weight:500;color:var(--mute);min-width:0}
 .flbars button b{color:var(--ink);font-weight:700}
 .flbars span{flex:1;width:12px;border-radius:6px;background:var(--track);display:flex;align-items:flex-end;overflow:hidden}
-.flbars i{display:block;width:100%;min-height:0;border-radius:6px;background:var(--ink);transition:height 606ms var(--gentle)}
+.flbars i{display:block;width:100%;min-height:0;border-radius:6px;background:var(--ink);transition:height 300ms var(--gentle)}
 .flbars i.over{background:var(--over)}
 
 /* ---------- food search: quick add and the "added so far" card ---------- */
@@ -451,7 +451,7 @@ input[type=date]{padding:10px 6px;font-size:14px}
 .seg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px light-dark(rgba(17,18,20,.08),rgba(0,0,0,.4)),0 4px 10px -6px light-dark(rgba(17,18,20,.3),rgba(0,0,0,.6))}
 .switch{display:flex;align-items:center;gap:12px;border:0;background:none;padding:0;min-height:44px;text-align:left}
 .switch i{width:50px;height:30px;border-radius:15px;background:light-dark(rgba(17,18,20,.14),rgba(255,255,255,.18));position:relative;flex:none;transition:background-color 220ms}
-.switch i::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform 368ms var(--snappy);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.switch i::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform 260ms var(--snappy);box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .switch[aria-pressed=true] i{background:var(--ink)}.switch[aria-pressed=true] i::after{transform:translateX(20px);background:var(--onink)}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
@@ -476,7 +476,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .seth{font-size:12px;color:var(--mute);font-weight:500}
 .player{position:relative;aspect-ratio:16/9;margin-top:12px;border-radius:16px;overflow:hidden;background:#0b0d10;cursor:pointer;border:0;padding:0;width:100%;display:block}
 .player i{position:absolute;inset:0;background-size:200% 100%;background-repeat:no-repeat;background-position:0 50%}
-.player i.f1{background-position:100% 50%;opacity:0;transition:opacity .35s}
+.player i.f1{background-position:100% 50%;opacity:0;transition:opacity 300ms}
 .player.alt i.f1{opacity:1}
 .player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .ph{position:absolute;left:10px;bottom:10px;background:rgba(10,12,16,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-size:12px;font-weight:500;padding:4px 10px;border-radius:10px}
@@ -558,15 +558,17 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .prs li{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:10px 12px;border-radius:12px;background:var(--panel)}
 .prs li b{white-space:nowrap}
 .donenote{margin:12px 2px 14px}
-.toast{position:fixed;left:50%;bottom:calc(92px + var(--safe-b));transform:translateX(-50%);z-index:80;background:var(--ink);color:var(--onink);padding:11px 18px;border-radius:22px;font-weight:500;font-size:14px;max-width:min(90vw,440px);text-align:center;box-shadow:0 14px 32px -12px rgba(0,0,0,.5);animation:toastIn 420ms var(--bouncy) both}
+.toast{pointer-events:none;position:fixed;left:50%;bottom:calc(92px + var(--safe-b));transform:translateX(-50%);z-index:80;background:var(--ink);color:var(--onink);padding:11px 18px;border-radius:22px;font-weight:500;font-size:14px;max-width:min(90vw,440px);text-align:center;box-shadow:0 14px 32px -12px rgba(0,0,0,.5);animation:toastIn 260ms var(--bouncy) both}
 body.resting .toast{bottom:calc(160px + var(--safe-b))}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,14px) scale(.96)}}
+.toast.out{animation:toastOut 180ms var(--out) both}
+@keyframes toastOut{to{opacity:0;transform:translate(-50%,8px) scale(.98)}}
 
 /* ---------- charts ---------- */
 .fig{position:relative;min-height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .axis{font-size:11px;fill:var(--mute)}.grid{stroke:var(--line)}
 .prog{height:8px;border-radius:4px;background:var(--track);overflow:hidden;margin:8px 0 4px}
-.prog i{display:block;height:100%;background:var(--ink);border-radius:4px;transition:width 606ms var(--gentle)}
+.prog i{display:block;height:100%;background:var(--ink);border-radius:4px;transition:width 300ms var(--gentle)}
 .lift{display:grid;grid-template-columns:minmax(0,1fr) auto 80px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .lift svg{width:80px;height:28px}
 .scroll{overflow-x:auto}
@@ -581,9 +583,9 @@ footer{padding:30px 0 10px;font-size:13px;color:var(--mute)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:12px}.stack td:empty{display:none}.stack td.n{text-align:start}}
 
 /* ---------- bottom sheet ---------- */
-.sheet-bg{position:fixed;inset:0;z-index:60;background:rgba(17,18,20,.4);display:flex;align-items:flex-end;justify-content:center;animation:fadeIn 320ms var(--out) both}
-.sheet-p{position:relative;background:light-dark(#FBFAF8,#16171A);width:100%;max-width:640px;max-height:calc(100vh - 48px - var(--safe-t));max-height:calc(100dvh - 48px - var(--safe-t));border-radius:28px 28px 0 0;display:flex;flex-direction:column;box-shadow:inset 0 1px 0 var(--glass-hi),0 -18px 40px -16px rgba(17,18,20,.35);animation:sheetUp 440ms var(--drawer) both}
-.sheet-bg.out{animation:fadeOut 240ms var(--out) both}
+.sheet-bg{position:fixed;inset:0;z-index:60;background:rgba(17,18,20,.4);display:flex;align-items:flex-end;justify-content:center;animation:fadeIn 240ms var(--out) both}
+.sheet-p{position:relative;background:light-dark(#FBFAF8,#16171A);width:100%;max-width:640px;max-height:calc(100vh - 48px - var(--safe-t));max-height:calc(100dvh - 48px - var(--safe-t));border-radius:28px 28px 0 0;display:flex;flex-direction:column;box-shadow:inset 0 1px 0 var(--glass-hi),0 -18px 40px -16px rgba(17,18,20,.35);animation:sheetUp 300ms var(--drawer) both}
+.sheet-bg.out{pointer-events:none;animation:fadeOut 240ms var(--out) both}
 .sheet-bg.out .sheet-p{animation:sheetDown 260ms var(--drawer) both}
 @media(min-width:700px){.sheet-bg{align-items:center}.sheet-p{border-radius:28px;max-height:86vh}}
 @keyframes sheetUp{from{transform:translateY(105%)}}
@@ -615,11 +617,11 @@ video.scan{width:100%;border-radius:18px;background:#000;aspect-ratio:4/3;object
 
 /* ---------- Quick add ---------- */
 .qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:10px;padding-top:4px}
-.qt{position:relative;min-height:96px;padding:14px;border-radius:20px;background:var(--card);border:1px solid var(--line);box-shadow:0 1px 2px light-dark(rgba(17,18,20,.04),rgba(0,0,0,.3));display:flex;flex-direction:column;justify-content:space-between;gap:10px;text-align:left;color:var(--ink);animation:tileIn 520ms var(--bouncy) backwards;transition:transform 160ms var(--out)}
+.qt{position:relative;min-height:96px;padding:14px;border-radius:20px;background:var(--card);border:1px solid var(--line);box-shadow:0 1px 2px light-dark(rgba(17,18,20,.04),rgba(0,0,0,.3));display:flex;flex-direction:column;justify-content:space-between;gap:10px;text-align:left;color:var(--ink);animation:tileIn 240ms var(--bouncy) backwards;transition:transform 160ms var(--out)}
 .qt:active{transform:scale(.96)}
 .qgrid:has(.qt:last-child:nth-child(odd)){grid-auto-rows:auto}
 .qt:last-child:nth-child(odd){grid-column:1/-1;min-height:68px;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px}
-.qt:nth-child(2){animation-delay:30ms}.qt:nth-child(3){animation-delay:60ms}.qt:nth-child(4){animation-delay:90ms}.qt:nth-child(5){animation-delay:120ms}.qt:nth-child(6){animation-delay:150ms}
+.qt:nth-child(2){animation-delay:12ms}.qt:nth-child(3){animation-delay:24ms}.qt:nth-child(4){animation-delay:36ms}.qt:nth-child(5){animation-delay:48ms}.qt:nth-child(6){animation-delay:60ms}
 @keyframes tileIn{from{opacity:0;transform:translateY(12px) scale(.97)}}
 .qt .qi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--qb);color:var(--qc)}
 .qt .qi svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -731,7 +733,7 @@ video.scan{width:100%;border-radius:18px;background:#000;aspect-ratio:4/3;object
 
 /* ---------- welcome steps ---------- */
 .wz .ws{display:none}
-.wz[data-step="1"] .s1,.wz[data-step="2"] .s2,.wz[data-step="3"] .s3{display:block;animation:rise 520ms var(--out) both}
+.wz[data-step="1"] .s1,.wz[data-step="2"] .s2,.wz[data-step="3"] .s3{display:block;animation:rise 240ms var(--out) both}
 .wzh{padding:6px 0 4px}
 .wzh .steps{margin:0}
 .wzh .steps i{transition:background-color 300ms var(--out)}
@@ -781,10 +783,14 @@ h1.wzt{font-size:clamp(28px,8vw,34px)}
 .meal .mt .plate{margin-top:2px}
 
 /* ---------- motion ---------- */
+.chk.just,li.just .tick{animation:tickPop 300ms var(--bouncy)}
+@keyframes tickPop{40%{transform:scale(1.16)}}
+.fadded.just,.entry.just,li.just>.mr{animation:landed 300ms var(--out)}
+@keyframes landed{from{opacity:.4;transform:translateY(6px) scale(.98)}}
 @keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-body.enter #view>*>*{animation:rise 600ms var(--out) both}
-body.enter #view>*>*:nth-child(2){animation-delay:40ms}body.enter #view>*>*:nth-child(3){animation-delay:80ms}body.enter #view>*>*:nth-child(4){animation-delay:120ms}body.enter #view>*>*:nth-child(5){animation-delay:160ms}body.enter #view>*>*:nth-child(n+6){animation-delay:200ms}
+body.enter #view>*>*{animation:rise 240ms var(--out) both}
+body.enter #view>*>*:nth-child(2){animation-delay:15ms}body.enter #view>*>*:nth-child(3){animation-delay:30ms}body.enter #view>*>*:nth-child(4){animation-delay:45ms}body.enter #view>*>*:nth-child(n+5){animation-delay:60ms}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* Indian veg / egg / non-veg mark, as on food packaging */
@@ -841,7 +847,7 @@ button.pastw{width:100%;border:0;background:none;padding:0;font:inherit;color:in
 .ntbars::after{content:'';display:var(--tl,block);position:absolute;left:0;right:0;bottom:var(--t);border-top:1.5px dashed var(--mute);opacity:.55;pointer-events:none}
 .ntb{display:flex;align-items:stretch;justify-content:center;border:0;background:none;padding:0;min-width:0;height:100%}
 .ntb>span{display:flex;align-items:flex-end;width:100%;max-width:22px;border-radius:6px;background:var(--track);overflow:hidden}
-.ntb i{display:block;width:100%;border-radius:6px;background:var(--ink);transition:height 400ms var(--gentle)}
+.ntb i{display:block;width:100%;border-radius:6px;background:var(--ink);transition:height 260ms var(--gentle)}
 .ntb i.over{background:var(--over)}
 .ntspan{color:var(--mute);font-size:12px;margin-top:-6px}
 /* Four words in one row: a little less padding and a smaller cap on large text keeps "Calories" inside its button. */

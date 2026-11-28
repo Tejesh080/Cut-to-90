@@ -1,7 +1,8 @@
 import { S, toast } from './app';
-import { dayTotals } from './logic';
+import { dayTotals, peekDay } from './logic';
 import { val } from './nutrients';
 import { haptic } from './native';
+import { flashLater } from './motion';
 
 const HIT = 'Protein target hit for today. Nice work.';
 
@@ -11,7 +12,17 @@ const HIT = 'Protein target hit for today. Nice work.';
  */
 export function logged(date: string, fn: () => void, msg: string) {
   const before = val(dayTotals(date), 'protein');
+  const had = new Set((peekDay(date)?.e ?? []).map((e) => e.id));
   fn();
+  const added = (peekDay(date)?.e ?? []).filter((e) => !had.has(e.id)).map((e) => e.id);
+  // Show where the food landed: the running total in the log sheet, or the meal on Today.
+  flashLater(() => [
+    document.querySelector('.fadded'),
+    ...added.map((id) => {
+      const el = document.querySelector(`#view [data-act="entry"][data-k="${CSS.escape(id)}"]`);
+      return el?.classList.contains('entry') ? el : el?.closest('li');
+    }),
+  ]);
   const after = val(dayTotals(date), 'protein');
   const t = S.targets.protein;
   if (before < t && after >= t) {

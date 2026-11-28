@@ -26,7 +26,7 @@ import {
 import { forDayLabel, pickedDay } from '../foodlog';
 import { EDIT_DAYS_BACK } from '../entryedit';
 import { addExercise, alternatives, customKey, exOf, nextStep, planOf, pairedNext, pairedPrev, removeExercise, restLeft, rirOf, sessionProgress, sessionSummary, swapExercise } from '../session';
-import { tw, twAttr } from '../motion';
+import { flash, reduced, scrollBehavior, tw, twAttr } from '../motion';
 import type { Session, SetRow } from '../state';
 import { $, DAYN, DAYS, LOCALE, addDays, esc, fmt, nice, num, pad, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
 import { EX, sameAsDefault, topOfRange, type Prescription } from '../data/workouts';
@@ -419,7 +419,7 @@ function useExercise(k: string) {
   render(true);
   haptic('press');
   toast(was ? `Swapped for ${exOf(k).n}` : `Added ${exOf(k).n}`);
-  setTimeout(() => document.getElementById(exDomId(k))?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120);
+  setTimeout(() => document.getElementById(exDomId(k))?.scrollIntoView({ block: 'center', behavior: scrollBehavior() }), 120);
 }
 
 forms({
@@ -671,6 +671,10 @@ function startSession(day: string) {
   window.scrollTo({ top: 0 });
 }
 const cur = () => (S.active ? S.lifts[S.active] : null);
+/** A small pop on the set just ticked; the row is new after render, so it is found again by its key. */
+const popTick = (k: string) => {
+  if (!reduced()) flash(document.querySelector(`#view .chk[data-act="tickset"][data-k="${CSS.escape(k)}"]`));
+};
 
 act({
   actopen: () => openActivity(),
@@ -746,13 +750,15 @@ act({
         // A superset goes straight on to the paired exercise, with no rest in between.
         save();
         render(true);
-        document.getElementById(exDomId(nx))?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        popTick(k);
+        document.getElementById(exDomId(nx))?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
         return;
       }
       startRest(rx[3], exOf(pv ?? ex).n);
     }
     save();
     render(true);
+    if (x.ok) popTick(k);
   },
   setrir(k) {
     const j = k.lastIndexOf('|'),
