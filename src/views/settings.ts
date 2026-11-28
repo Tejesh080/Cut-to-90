@@ -2,10 +2,8 @@ import { remindCard } from './remind';
 import { S, act, flushSave, forms, go, render, reportError, save, setState, toast, view } from '../app';
 import { ACTIVITY, DIETS, PACES, calcTargets, checkCustomTargets, kcalFloor, type Diet, type Profile, type Sex } from '../nutrients';
 import { defaultState, isValidBackup, migrate } from '../state';
-import { applyImport, readImport } from '../importcsv';
 import { haptic, isNative, saveText, setHaptics } from '../native';
 import { setCrashReports } from '../crash';
-import { foodLogCsv } from '../export';
 import { $, DAYS, esc, fmt, num, setCurrency, today } from '../util';
 
 declare const __APP_VERSION__: string;
@@ -230,7 +228,7 @@ act({
     if (!n) return toast('Nothing logged yet');
     try {
       // The byte-order mark makes Excel read the file as UTF-8.
-      const r = await saveText(`cut-to-90-food-log-${today()}.csv`, '\ufeff' + foodLogCsv(S.days), 'text/csv');
+      const r = await saveText(`cut-to-90-food-log-${today()}.csv`, '\ufeff' + (await import('../export')).foodLogCsv(S.days), 'text/csv');
       if (r === 'downloaded') toast('Food log downloaded');
     } catch (e) {
       reportError(e);
@@ -266,6 +264,8 @@ document.addEventListener('change', async (e) => {
     const file = t.files[0];
     t.value = '';
     try {
+      // Loaded on first use: most people never import.
+      const { applyImport, readImport } = await import('../importcsv');
       const r = file.size < 20_000_000 ? readImport(await file.text()) : null;
       if (!r) return toast('That file is not a Strong, Hevy or MyFitnessPal export');
       const { added, skipped } = applyImport(S, r);

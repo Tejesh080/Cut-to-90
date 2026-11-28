@@ -102,7 +102,6 @@ applyTextScale();
   // The home screen widget shows today's numbers: refresh it on start and after every save.
   setAfterSave((st) => pushWidget(st, today()));
   pushWidget(S, today());
-  startCrashReports(S.prefs.crash !== false, typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev', isNative() ? 'android' : 'web');
   void initNative({
     state: () => ({ sheetOpen: !!sheet, tab }),
     closeSheet,
@@ -117,9 +116,15 @@ applyTextScale();
     onReminder: (k) => go(k === 'weigh' ? 'progress' : k === 'gym' ? 'train' : 'today'),
   });
   void syncReminders();
-  // Warm the food database in the background so search is instant later.
-  const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
+  // Work the first screen does not need waits until the phone is idle: the crash reporter (errors before then are
+  // kept and sent once it starts) and the food database, so search is instant later. The database is read in
+  // slices (buildDB), so a tap is never held up for long on a cheap phone.
+  const idle = (f: () => void) => ((window as any).requestIdleCallback ? (window as any).requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 1500));
+  idle(() => startCrashReports(S.prefs.crash !== false, typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev', isNative() ? 'android' : 'web'));
   idle(() => loadDB().catch(() => {}));
+  // Code loaded on first use (the AI sheet, importing, the food log export): fetch it now, in idle time, so it is
+  // there offline and opens without a wait.
+  idle(() => Promise.all([import('./views/ai'), import('./importcsv'), import('./export')]).catch(() => {}));
   // The Android app ships its files inside the app, so it needs no service worker.
   if (import.meta.env.PROD && !isNative() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
