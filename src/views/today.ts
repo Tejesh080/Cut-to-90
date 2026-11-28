@@ -1,3 +1,4 @@
+import { emptyState } from '../illustrations';
 import { S, act, go, openSheet, render, renderSheet, save, sheetView, tab, toast, view } from '../app';
 import { copyEntries, dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, programme, sessionName, totals, weekLogged, trainedDays, avg7, wEntries } from '../logic';
 import { dietOf, hasGap, microTargets, val, type NKey } from '../nutrients';
@@ -168,7 +169,7 @@ sheetView('nutrition', () => {
   const food = `<div class="sec"><h2>${isToday ? 'Food today' : 'Food that day'}</h2><button class="link seclink" data-act="nutriadd">Add food</button></div>${
     es.length
       ? `<div class="res nfood">${es.map((e) => entryRow(e, n ? nchips(e) : pcf(e))).join('')}</div>`
-      : `<p class="empty">Nothing logged ${isToday ? 'yet today' : 'on this day'}.</p>`
+      : emptyState('food', `Nothing logged ${isToday ? 'yet today' : 'on this day'}.`)
   }`;
   const micros = n && m ? `<div class="sec"><h2>Vitamins and minerals</h2><small>${m.onTarget} of ${m.counted} at target</small></div><div class="card"><div class="micros">${m.rows}</div></div><p class="note" style="margin:10px 2px 0">${m.note}</p>` : '';
   return { title: n ? 'Nutrients' : 'Macros', sub: `${esc(dayLabel(d))}${es.length ? ' · tap a food to change it' : ''}`, body: `${top}${trendCard(nutriMode)}${food}${micros}` };

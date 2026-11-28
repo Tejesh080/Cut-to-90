@@ -1,3 +1,4 @@
+import { emptyState } from '../illustrations';
 import { S, act, closeSheet, forms, go, openSheet, render, renderSheet, save, sheetView, toast, view } from '../app';
 import { avg7, dayTotals, deleteSession, isGymSession, reopenSession, sessionName, sessions, stalled, updateActivity, wEntries, weeklyRate } from '../logic';
 import { EDIT_DAYS_BACK } from '../entryedit';
@@ -33,7 +34,7 @@ function weightCard(warnings = true) {
   }
   return `<div class="card" style="margin-top:12px"><h3>Weigh-ins</h3>
   <form data-form="weigh" style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:8px;margin:8px 0;align-items:end"><label>Date<input name="date" type="date" value="${today()}" max="${today()}"></label><label>Weight (kg)<input name="kg" type="number" inputmode="decimal" step="any" min="30" max="300" placeholder="${p.startKg}"></label><button class="btn blue">Log</button></form>
-  ${stats}${warn}
+  ${es.length ? '' : emptyState('weight', 'No weigh-ins yet. Log one above to start your trend.')}${stats}${warn}
   <p class="note">Weigh in each morning on the same scale and judge progress by the 7-day average, not single days.</p>
   ${es.length ? `<details><summary>All weigh-ins (${es.length})</summary><ul class="list">${es.slice().reverse().slice(0, 90).map((e) => `<li class="row sb"><span>${nice(e[0], true)}</span><span><b>${e[1].toFixed(1)} kg</b> <button class="ghost sm" data-act="wdel" data-k="${e[0]}" aria-label="Delete ${e[0]}">Delete</button></span></li>`).join('')}</ul></details>` : ''}</div>`;
 }
@@ -185,7 +186,7 @@ function vProgress() {
       vol = sum(sets, (x) => (+x.kg || 0) * (+x.r || 0));
     const right = isGymSession(s) ? `${sets.length} set${sets.length === 1 ? '' : 's'}<br><small>${fmt(vol)} kg moved</small>` : `${s.min ?? 0} min<br><small>Activity</small>`;
     return `<li><button class="row sb pastw" data-act="pastw" data-k="${esc(s.id)}" aria-label="Open ${esc(sessionName(s))}, ${nice(s.date, true)}"><span><b>${esc(sessionName(s))}</b><br><small>${nice(s.date, true)}</small></span><span style="text-align:right">${right}</span></button></li>`;
-  }).join('')}</ul>${done.length > pastShown ? `<button class="ghost wide" data-act="pastmore" style="margin-top:10px">Show older (${done.length - pastShown} more)</button>` : ''}` : '<p class="empty">No finished workouts yet.</p>'}</div></section>`;
+  }).join('')}</ul>${done.length > pastShown ? `<button class="ghost wide" data-act="pastmore" style="margin-top:10px">Show older (${done.length - pastShown} more)</button>` : ''}` : emptyState('workout', 'No finished workouts yet. Finished workouts and anything else you log, like a walk or a game, show up here.')}</div></section>`;
 }
 
 // ---------- chart events ----------

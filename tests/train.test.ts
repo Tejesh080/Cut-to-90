@@ -26,6 +26,19 @@ describe('the workout screen', () => {
     for (const id of ids) expect(id).toMatch(/^[A-Za-z][\w-]*$/);
   });
 
+  it('draws your own exercise, which has no demo photo, and leaves the built-in ones to their photos', async () => {
+    const { vSession } = await import('../src/views/train');
+    const s = session({ 'u:Goblet squat': empty(2), bench: empty(1) }, [
+      ['u:Goblet squat', 2, '8-12', 90],
+      ['bench', 1, '5-8', 150],
+    ]);
+    S.lifts.s1 = s;
+    S.active = 's1';
+    const html = vSession(s);
+    expect(html.match(/class="exart"/g)).toHaveLength(1);
+    expect(html).toContain('data-pose="squat"');
+  });
+
   it('gives every exercise an element id without spaces, one per exercise, so it can be scrolled to', async () => {
     const { exDomId } = await import('../src/views/train');
     expect(exDomId('bench')).toBe('ex-bench');

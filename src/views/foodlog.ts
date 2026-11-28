@@ -1,3 +1,4 @@
+import { emptyState } from '../illustrations';
 import { S, act, closeSheet, go, renderSheet, sheetView } from '../app';
 import { logDays, weekSummary, type LogDay } from '../foodlog';
 import { val } from '../nutrients';
@@ -45,7 +46,7 @@ function barsHtml(t: string, all: LogDay[]) {
 sheetView('foodlog', () => {
   const t = today();
   const all = logDays();
-  if (!all.length) return { title: 'Food log', body: '<p class="empty">Nothing logged yet. Every food you log shows up here, day by day, and you can change any of it later.</p>' };
+  if (!all.length) return { title: 'Food log', body: emptyState('food', 'Nothing logged yet. Every food you log shows up here, day by day, and you can change any of it later.') };
   const w = weekSummary(t);
   const head = `<div class="card flsum"><div><small>Last 7 days, daily average</small><b class="num">${fmt(w.kcal)}<small> kcal</small></b><small class="num">${w.protein} g protein · ${w.days} of 7 days logged</small></div>${barsHtml(t, all)}</div>`;
   const more = all.length > shown ? `<button class="ghost wide" data-act="flmore" style="margin-top:14px">Show older days</button>` : '';
