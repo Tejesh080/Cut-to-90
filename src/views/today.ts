@@ -16,6 +16,8 @@ import { clampDay, greeting, latestWeight, nutrientRings, pendingPlan, ringOff, 
 import { stepGoal, stepWeek, stepsDone, stepsOf, stepsShown } from '../steps';
 import { openMealMove } from './mealmove';
 import { openSteps } from './steps';
+import { setWaterDay } from './water';
+import { GLASS, mlText, waterGoal, waterOf } from '../water';
 import { openSaveMeal } from './savemeal';
 import { openWeight } from './weight';
 
@@ -180,6 +182,7 @@ const ICON = {
   nutrients: '<path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14Z"/><path d="m5 19 8-8"/>',
   weight: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 10a3 3 0 0 1 6 0M12 10l1.5-1.5"/>',
   steps: '<circle cx="13" cy="4.5" r="1.8"/><path d="m10 21 2-6-3-3 1.5-4.5L14 9l3 2M8.5 12l-2 3"/>',
+  water: '<path d="M12 3.5c3.4 4 5.8 7.2 5.8 10.2a5.8 5.8 0 0 1-11.6 0c0-3 2.4-6.2 5.8-10.2Z"/>',
 };
 const RING_COLOR = { fibre: 'var(--fib)', satfat: 'var(--amber)', sodium: 'var(--mute)', vitamins: 'var(--okc)' };
 
@@ -211,7 +214,7 @@ function ringsHtml(d: string, pre: string) {
     .join('');
 }
 
-/** Weight and steps for the day being looked at. */
+/** Weight, steps and water for the day being looked at. */
 function habitTiles(d: string, t: string) {
   const pr = S.profile!,
     L = peekDay(d);
@@ -241,7 +244,16 @@ function habitTiles(d: string, t: string) {
    <span class="prog st" aria-hidden="true"><i ${twAttr('stp')} style="${tw('stp', 'width', (frac * 100).toFixed(1) + '%', '0%')}"></i></span>
    <span class="tdots" aria-hidden="true">${week.map((x) => `<i class="${x.done ? 'on' : ''}"></i>`).join('')}</span>
    <small>${n} of the last 7 days</small></button>`;
-  return `<div class="tiles">${weight}${steps}</div>`;
+  // Water: a glass in one tap, without opening anything; the sheet has any amount, the week and the goal.
+  setWaterDay(d);
+  const wg = waterGoal(S.prefs),
+    wml = waterOf(L),
+    wdone = wml >= wg;
+  const water = `<div class="card tile wtile"><button class="wth" data-act="h2oopen" aria-label="Water. ${mlText(wml)} of ${mlText(wg)}. Open for another amount, the week and your goal">${tileHead(ICON.water, 'light-dark(#E6F0FB,#14263A)', 'var(--water)', 'Water', chev)}</button>
+   <span class="wnow"><b class="tbig num">${mlText(wml)}</b><small class="num${wdone ? ' stdone' : ''}">${wdone ? 'Goal reached' : `of ${mlText(wg)}`}</small></span>
+   <span class="prog wt" aria-hidden="true"><i ${twAttr('wtr')} style="${tw('wtr', 'width', (clamp(wml / wg, 0, 1) * 100).toFixed(1) + '%', '0%')}"></i></span>
+   <span class="wbtns"><button class="ghost" data-act="h2osub"${wml ? '' : ' disabled'} aria-label="Take away a glass, ${GLASS} ml">−</button><button class="btn" data-act="h2oadd" data-k="${GLASS}">+ Glass<small>${GLASS} ml</small></button><button class="ghost" data-act="h2oadd" data-k="500">+ Bottle<small>500 ml</small></button></span></div>`;
+  return `<div class="tiles">${weight}${steps}${water}</div>`;
 }
 
 function mealRow(d: string, slot: Slot, i: number) {
