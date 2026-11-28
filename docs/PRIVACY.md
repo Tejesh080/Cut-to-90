@@ -1,6 +1,6 @@
 # Cut to 90 privacy policy
 
-Last updated: 24 November 2026
+Last updated: 28 November 2026
 
 Cut to 90 is a fitness and nutrition tracker. It is built so that your information stays on your device.
 
@@ -12,6 +12,18 @@ Your profile (sex, age, height, weights), daily targets, food log, custom foods,
 
 The hosted app counts page views with Vercel Web Analytics so the developer can see how many people use each screen. It uses no cookies, collects no personal identifiers, and sends only the screen name (for example "today" or "train"), the page address, the referring site, and the browser, operating system, device type and country derived from the request. None of your food, weight or workout data is ever sent.
 
+## Crash reports
+
+If the app crashes, it sends a crash report to Sentry (sentry.io, servers in the United States) so the developer can find and fix the bug. A report contains the error message with long numbers removed, the code location, the app version, the screen you were on (for example "#today"), and your browser or Android WebView version. It never contains your food log, weights, profile, typed text, name or email, and the app does not set a user identifier. You can switch crash reports off in Settings, Send crash reports. Reports are kept by Sentry for up to 90 days.
+
+## AI food logging
+
+AI food logging is optional and only runs when you use it. When you describe a meal or take a photo for it, the text you typed or the photo is sent over an encrypted connection to the app's server (Supabase), which passes it to DeepSeek (deepseek.com, servers in China) to work out the foods and their nutrition. Your name, email, weight, profile and food log are never sent. The server does not keep your text or photo; it keeps only a count of how many AI logs were used today, to apply the daily limit. DeepSeek's own privacy policy applies to the text or photo it receives.
+
+For a packaged food, DeepSeek may also search the web for that product's nutrition panel, using the food's name and the words you typed. The websites it reads see a request from DeepSeek, not from your phone. The check screen names the website the numbers came from.
+
+Nothing is saved to your log until you check it and tap Save.
+
 ## Requests the app makes to other services
 
 - **Hosting.** The app is hosted on Vercel, which serves the app files and the food database. Like any web host, Vercel receives standard request information such as your IP address to deliver the files.
@@ -20,7 +32,7 @@ The hosted app counts page views with Vercel Web Analytics so the developer can 
 
 ## Camera
 
-The camera is used only while you scan a barcode, and only after you allow it. Images are processed on your device to read the barcode and are never saved or sent anywhere.
+The camera is used only while you scan a barcode or take a photo for AI food logging, and only after you allow it. Barcode images are read on your device and never saved or sent anywhere. A photo for AI food logging is sent as described under AI food logging and is not saved by the app.
 
 ## Steps
 
