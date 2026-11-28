@@ -76,6 +76,9 @@ export function restAlert(r: { end: number; total: number; name: string; done?: 
   return { at: r.end, title: 'Rest over', body: `Next set of ${r.name}` };
 }
 
+/** Reps left in the tank for a set, 0 to 3, or null when not given (old sets, or a bad value from a backup). */
+export const rirOf = (x: SetRow): number | null => (typeof x.rir === 'number' && Number.isInteger(x.rir) && x.rir >= 0 && x.rir <= 3 ? x.rir : null);
+
 // ---------- the person's own programme ----------
 /**
  * The one place the programme is read: the person's edited copy once they have changed anything, otherwise a
