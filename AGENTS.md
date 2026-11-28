@@ -108,6 +108,7 @@ Built:
 - Workout session progress, personal bests and finish summary (`src/session.ts`)
 - Home recipes, editable, with partly known nutrients flagged in `Food.x` (`src/recipe.ts`, `src/views/recipe.ts`)
 - Optional reminders as local notifications, re-planned on start and pause (`src/reminders.ts`, `src/views/remind.ts`)
+- Import from other apps in Settings: Strong and Hevy workout exports become finished workouts (`day: 'import'`, with their own plan, so they count as gym workouts but never move the rotation), and a MyFitnessPal nutrition export becomes one quick-add entry per meal and day (`readImport()`, `applyImport()`, `exerciseKey()` in `src/importcsv.ts`). Ids come from the date and name, so the same file imported twice adds nothing. Pounds become kilograms; Strong rest timer rows and Hevy warm-ups are skipped.
 - Backups and a food log CSV saved through the Android share sheet (`saveText()` in `src/native.ts`, `src/export.ts`). The Android WebView cannot download blobs, so never use `<a download>` for files in the app.
 
 After the first launch: the ₹30 a month tier with Google Play Billing (switches AI logging on), and Australia.
