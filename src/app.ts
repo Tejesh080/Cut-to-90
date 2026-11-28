@@ -19,12 +19,18 @@ export const forms = (a: Record<string, (f: HTMLFormElement) => void>) => Object
 
 // ---------- persistence ----------
 let saveTimer: number | undefined;
+let afterSave: ((s: State) => void) | undefined;
+/** Runs after every successful save, for things outside the page that show the data (the home screen widget). */
+export const setAfterSave = (f: (s: State) => void) => {
+  afterSave = f;
+};
 let saveWarned = false;
 async function persist() {
   // The phone can hide the app before the saved data has been read. There is nothing to save yet, and writing
   // then would fail on an empty state.
   if (!S) return true;
   const ok = await writeState(S);
+  if (ok) afterSave?.(S);
   if (!ok && !saveWarned) {
     saveWarned = true;
     toast('Could not save on this device. Download a backup from Settings.');
