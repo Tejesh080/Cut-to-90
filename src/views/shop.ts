@@ -35,7 +35,7 @@ function row(it: ShopItem) {
   const h = !!S.shop.have[it.id];
   return `<div class="si ${h ? 'have' : ''}"><button class="chk" data-act="have" data-k="${esc(it.id)}" aria-pressed="${h}" aria-label="Got ${esc(it.name)}">${tickSvg}</button>
   <div class="st"><b>${esc(it.name)}</b><small>${esc(it.qty)}${it.product ? ' from ' + esc(it.product) : ''}${it.checked ? ` · priced ${nice(it.checked)}` : ''}</small></div>
-  <button class="pr" data-act="sedit" data-k="${esc(it.id)}" aria-label="Edit ${esc(it.name)}"><b>${wk(weeklyCost(it))}</b><small>${it.pack != null ? money(it.pack) + (it.unit || ' pack') : 'a week'}</small></button>
+  <button class="pr" data-act="sedit" data-k="${esc(it.id)}" ><span class="sr">Edit ${esc(it.name)}, </span><b>${wk(weeklyCost(it))}</b><small>${it.pack != null ? money(it.pack) + (it.unit || ' pack') : 'a week'}</small></button>
   ${editing === it.id ? editor(it) : ''}</div>`;
 }
 

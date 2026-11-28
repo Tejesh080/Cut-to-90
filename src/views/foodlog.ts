@@ -21,10 +21,10 @@ export const pcf = (e: Pick<Entry, 'v'>) =>
 
 /** One logged food as a row that opens it for editing: name, time and meal, calories, and a line of chips. */
 export const entryRow = (e: Entry, chips = pcf(e)) =>
-  `<button class="ri fle" data-act="entry" data-k="${e.id}" aria-label="Edit ${esc(e.name)}"><b>${esc(e.name)}</b><small>${clock12(e.t)} · ${SLOT_NAME[e.slot]}</small><span class="num">${fmt(val(e.v, 'kcal'))}<small>kcal</small></span>${chips}</button>`;
+  `<button class="ri fle" data-act="entry" data-k="${e.id}"><span class="sr">Edit: </span><b>${esc(e.name)}</b><small>${clock12(e.t)} · ${SLOT_NAME[e.slot]}</small><span class="num">${fmt(val(e.v, 'kcal'))}<small>kcal</small></span>${chips}</button>`;
 
 function dayHtml(d: LogDay, t: string) {
-  return `<section class="fld"><button class="fldh" data-act="flday" data-k="${d.date}" aria-label="Open ${esc(dayLabel(d.date, t))} on Today"><b>${esc(dayLabel(d.date, t))}</b><span class="num">${fmt(d.kcal)} kcal · ${Math.round(d.protein)} g protein</span>${chev}</button>
+  return `<section class="fld"><button class="fldh" data-act="flday" data-k="${d.date}" ><b>${esc(dayLabel(d.date, t))}</b><span class="num">${fmt(d.kcal)} kcal · ${Math.round(d.protein)} g protein</span><span class="sr">. Open this day on Today</span>${chev}</button>
   <div class="res">${d.entries.map((e) => entryRow(e)).join('')}</div></section>`;
 }
 
