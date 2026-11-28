@@ -44,7 +44,7 @@ sheetView('quick', () => ({
   sub: esc(forDayLabel(logDay(), today())) || 'Log food, weight or a workout',
   body: `<div class="qgrid">${QUICK.map(
     (t) =>
-      `<button class="qt" data-act="${t.act}" aria-label="${t.name}${t.pro ? ', Pro feature' : ''}"><span class="qi" style="--qb:${t.bg};--qc:${t.fg}">${t.icon}</span>${t.pro ? '<span class="pro" aria-hidden="true">PRO</span>' : ''}<span><b>${t.name}</b><small>${t.sub}</small></span></button>`,
+      `<button class="qt" data-act="${t.act}"><span class="qi" style="--qb:${t.bg};--qc:${t.fg}">${t.icon}</span>${t.pro ? '<span class="pro" data-t="PRO" aria-hidden="true"></span>' : ''}<span><b>${t.name}</b>${t.pro ? '<span class="sr">, Pro feature.</span>' : ''}<small>${t.sub}</small></span></button>`,
   ).join('')}</div>`,
 }));
 

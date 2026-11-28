@@ -13,7 +13,7 @@ import { microRows } from './micro';
 import { logged } from '../feedback';
 import { haptic } from '../native';
 import { rollDigits, tw, twAttr } from '../motion';
-import { clampDay, greeting, latestWeight, nutrientRings, pendingPlan, ringOff, sparkPath, stripEnd, weekStrip } from './todaybits';
+import { clampDay, dayButtonLabel, greeting, latestWeight, nutrientRings, pendingPlan, ringOff, sparkPath, stripEnd, weekStrip } from './todaybits';
 import { stepGoal, stepWeek, stepsDone, stepsOf, stepsShown } from '../steps';
 import { openMealMove } from './mealmove';
 import { openSteps } from './steps';
@@ -60,10 +60,10 @@ function weekHtml(d: string) {
   const btns = days
     .map((w, i) => {
       const missed = !w.isToday && w.kcal === 0;
-      const label = `${w.isToday ? 'Today' : nice(w.date)}, ${missed ? 'nothing logged' : fmt(w.kcal) + ' kcal'}`;
+      const label = dayButtonLabel(w);
       const id = `wk${i}`;
       const cls = `${w.date === d ? 'now' : ''}${w.isToday ? ' tdy' : ''}`;
-      return `<button class="${cls}" data-act="wkday" data-k="${w.date}" aria-pressed="${w.date === d}" aria-label="${label}">${w.letter}<span class="r"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="tr${missed ? ' miss' : ''}" cx="18" cy="18" r="15"/><circle class="fg${w.kcal > T * 1.05 ? ' over' : ''}" cx="18" cy="18" r="15" ${twAttr(id)} style="${tw(id, 'stroke-dashoffset', ringOff(94.25, w.kcal, T), '94.25')}"/></svg>${w.day}</span></button>`;
+      return `<button class="${cls}" data-act="wkday" data-k="${w.date}" aria-pressed="${w.date === d}" aria-label="${label}"><span class="wl" data-l="${w.letter}"></span><span class="r"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="tr${missed ? ' miss' : ''}" cx="18" cy="18" r="15"/><circle class="fg${w.kcal > T * 1.05 ? ' over' : ''}" cx="18" cy="18" r="15" ${twAttr(id)} style="${tw(id, 'stroke-dashoffset', ringOff(94.25, w.kcal, T), '94.25')}"/></svg>${w.day}</span></button>`;
     })
     .join('');
   return `<div class="wk" role="group" aria-label="Pick a day">${btns}</div>`;
@@ -199,9 +199,9 @@ function nutritionTiles(d: string) {
   };
   const rings = ringsHtml(d, 'tr');
   return `<div class="tiles">
-  <button class="card tile" data-act="nutri" data-k="m" aria-label="Macros. Open the food behind them">${tileHead(ICON.macros, 'light-dark(#EEF2FD,#1F2742)', 'var(--pro)', 'Macros', chev)}
+  <button class="card tile" data-act="nutri" data-k="m"><span class="sr">Open the food behind your </span>${tileHead(ICON.macros, 'light-dark(#EEF2FD,#1F2742)', 'var(--pro)', 'Macros', chev)}
    ${bar('Protein', 'protein', T.protein, 'var(--pro)')}${bar('Carbs', 'carbs', T.carbs, 'var(--carb)')}${bar('Fat', 'fat', T.fat, 'var(--fat)')}</button>
-  <button class="card tile" data-act="nutri" data-k="n" aria-label="Nutrients. Open the food behind them">${tileHead(ICON.nutrients, 'light-dark(#E7F5F1,#12302A)', 'var(--okc)', 'Nutrients', chev)}
+  <button class="card tile" data-act="nutri" data-k="n"><span class="sr">Open the food behind your </span>${tileHead(ICON.nutrients, 'light-dark(#E7F5F1,#12302A)', 'var(--okc)', 'Nutrients', chev)}
    <span class="trings">${rings}</span></button></div>`;
 }
 
@@ -241,7 +241,7 @@ function habitTiles(d: string, t: string) {
   // A day ticked before counts existed has no number: it shows as the goal reached.
   const big = fmt(stepsShown(L, goal));
   const frac = count != null ? clamp(count / goal, 0, 1) : done ? 1 : 0;
-  const steps = `<button class="card tile" data-act="stopen" aria-label="Steps. ${count != null ? `${fmt(count)} of ${fmt(goal)}` : done ? 'Goal reached' : 'None logged'}. Open to add or change">${tileHead(ICON.steps, 'light-dark(#E9F5EC,#16301F)', 'var(--fib)', 'Steps', chev)}
+  const steps = `<button class="card tile" data-act="stopen"><span class="sr">Add or change </span>${tileHead(ICON.steps, 'light-dark(#E9F5EC,#16301F)', 'var(--fib)', 'Steps', chev)}
    <b class="tbig num">${big}</b>
    <small class="num${done ? ' stdone' : ''}">${done ? 'Goal reached' : `of ${fmt(goal)}`}</small>
    <span class="prog st" aria-hidden="true"><i ${twAttr('stp')} style="${tw('stp', 'width', (frac * 100).toFixed(1) + '%', '0%')}"></i></span>
@@ -273,10 +273,10 @@ function mealRow(d: string, slot: Slot, i: number) {
     const first = es[0];
     const title = es.length === 1 ? esc(first.name) : `${esc(first.name)} and ${es.length - 1} more`;
     const textInner = `${status(es.length === 1 ? `Logged ${clock12(first.t)}` : 'Logged', true)}<span class="nm">${title}</span><span class="kk num">${fmt(val(tot, 'kcal'))} kcal · ${Math.round(val(tot, 'protein'))} g protein</span>`;
-    const text = es.length === 1 ? `<button class="mt2" data-act="entry" data-k="${first.id}" style="border:0;background:none;padding:0;text-align:left" aria-label="Edit ${esc(first.name)}">${textInner}</button>` : `<div class="mt2">${textInner}</div>`;
+    const text = es.length === 1 ? `<button class="mt2" data-act="entry" data-k="${first.id}" style="border:0;background:none;padding:0;text-align:left"><span class="sr">Edit: </span>${textInner}</button>` : `<div class="mt2">${textInner}</div>`;
     const ents = es.length > 1 ? `<div class="ents">${es.map(entryBtn).join('')}</div>` : '';
     return `<li><div class="mr">${plate(slot, true)}${text}<span class="tick on" role="img" aria-label="${name} logged">${tick()}</span></div>${ents}
-    <div class="macts">${es.length === 1 ? `<button class="ghost sm" data-act="entry" data-k="${first.id}">Edit</button>` : ''}<button class="ghost sm" data-act="logslot" data-k="${slot}">${plus}Add food</button>${es.length > 1 ? `<button class="ghost sm" data-act="mealmove" data-k="${slot}" aria-label="Change the time, day or meal of this ${name.toLowerCase()}">Time and day</button><button class="ghost sm" data-act="mealsave" data-k="${slot}">Save as meal</button>` : ''}</div></li>`;
+    <div class="macts">${es.length === 1 ? `<button class="ghost sm" data-act="entry" data-k="${first.id}">Edit</button>` : ''}<button class="ghost sm" data-act="logslot" data-k="${slot}">${plus}Add food</button>${es.length > 1 ? `<button class="ghost sm" data-act="mealmove" data-k="${slot}" aria-label="Time and day of this ${name.toLowerCase()}, or move it to another meal">Time and day</button><button class="ghost sm" data-act="mealsave" data-k="${slot}">Save as meal</button>` : ''}</div></li>`;
   }
   if (S.prefs.plan && !L?.hide?.[slot]) {
     const m = planMeal(d, i);
@@ -284,7 +284,7 @@ function mealRow(d: string, slot: Slot, i: number) {
     return `<li><div class="mr">${plate(slot, false)}${logText}
     <button class="tick" data-act="logslot" data-k="${slot}" aria-label="Log ${name.toLowerCase()}">${plus}</button></div>
     <div class="sug"><span class="sugt"><small>From your plan</small><b>${esc(m.name)}</b><small class="num">${fmt(val(m.v, 'kcal'))} kcal · ${Math.round(val(m.v, 'protein'))} g protein</small></span>
-    <span class="suga"><button class="ghost sm" data-act="plate" data-k="${slot}" aria-label="Log the plan ${name.toLowerCase()}, ${esc(m.name)}">Log it</button><button class="ghost sm" data-act="plswap" data-k="${slot}">Swap</button><button class="ghost sm" data-act="plhide" data-k="${slot}" aria-label="Hide the plan ${name.toLowerCase()} for this day">Hide</button></span></div>${copy ? `<div class="macts">${copy}</div>` : ''}</li>`;
+    <span class="suga"><button class="ghost sm" data-act="plate" data-k="${slot}" aria-label="Log it: the plan ${name.toLowerCase()}, ${esc(m.name)}">Log it</button><button class="ghost sm" data-act="plswap" data-k="${slot}">Swap</button><button class="ghost sm" data-act="plhide" data-k="${slot}" aria-label="Hide the plan ${name.toLowerCase()} for this day">Hide</button></span></div>${copy ? `<div class="macts">${copy}</div>` : ''}</li>`;
   }
   return `<li><div class="mr">${plate(slot, false)}${logText}
   <button class="tick" data-act="logslot" data-k="${slot}" aria-label="Log ${name.toLowerCase()}">${plus}</button></div>${copy ? `<div class="macts">${copy}</div>` : ''}</li>`;

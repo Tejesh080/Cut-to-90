@@ -169,6 +169,12 @@ let lastFocus: HTMLElement | null = null;
 let outTimer: number | undefined;
 const xSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
+/** Everything on screen outside the sheet. While a sheet is open it is inert: no taps, no focus, and screen readers skip it. */
+export const BEHIND_SHEET = ['header', '#view', '.tabs', '.fab', '#restbar'];
+export function setBehindInert(on: boolean, doc: Document = document) {
+  doc.querySelectorAll<HTMLElement>(BEHIND_SHEET.join(',')).forEach((el) => (el.inert = on));
+}
+
 export function openSheet(k: string) {
   const fresh = !sheet;
   if (fresh) lastFocus = document.activeElement as HTMLElement;
@@ -182,6 +188,7 @@ export function renderSheet(fresh = false) {
   if (!sheet) {
     el.innerHTML = '';
     document.body.classList.remove('locked');
+    setBehindInert(false);
     return;
   }
   const s = sheets[sheet]();
@@ -195,6 +202,12 @@ export function renderSheet(fresh = false) {
     if (b) b.scrollTop = scroll;
   }
   document.body.classList.add('locked');
+  setBehindInert(true);
+  // Take focus into the sheet, so a screen reader starts there; sheets that focus a box of their own do so after.
+  // A re-render that replaced the focused control puts focus back on the sheet rather than losing it.
+  const p = el.querySelector<HTMLElement>('.sheet-p')!;
+  p.tabIndex = -1;
+  if (!el.contains(document.activeElement)) p.focus({ preventScroll: true });
   settle(el);
 }
 /** Run when any sheet closes, however it was closed (the camera must stop, for example). */
@@ -204,6 +217,8 @@ export function closeSheet() {
   sheet = null;
   sheetClosers.forEach((f) => f());
   document.body.classList.remove('locked');
+  // Before focus goes back: an inert button cannot take it.
+  setBehindInert(false);
   const el = $('#sheet')!;
   const bg = el.firstElementChild as HTMLElement | null;
   if (bg && !reduced()) {

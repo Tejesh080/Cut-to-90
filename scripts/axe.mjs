@@ -1,0 +1,133 @@
+// Accessibility audit: drives every tab and the main sheets with Playwright, in light and dark mode, and runs
+// axe-core (WCAG 2.1 A and AA) on each. Also checks that focus goes back to the button that opened a sheet.
+//
+//   npm run build && npx vite preview --port 4173 &
+//   npm i --no-save axe-core          # not a dependency of the app
+//   node scripts/axe.mjs [http://localhost:4173]
+//
+// Playwright is the one installed on the machine (NODE_PATH=$(npm root -g) if it is not found).
+// Exits 1 when anything is found, and prints each rule with the elements that break it.
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const axeSrc = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+const BASE = process.argv[2] || 'http://localhost:4173';
+
+// A new profile, so the welcome screen is skipped. Everything else starts empty and is filled in through the app.
+const seed = {
+  v: 2,
+  profile: { sex: 'f', age: 32, heightCm: 162, startKg: 74, goalKg: 64, activity: 1.55, pace: 0.5, diet: 'veg' },
+};
+
+/** Each step opens one screen or sheet; `close` says how to leave it again. */
+const STEPS = [
+  { name: 'today', go: '#today' },
+  { name: 'quick add sheet', go: '#today', open: '.fab', close: true },
+  { name: 'food sheet', go: '#today', open: '[data-act="logslot"][data-k="b"]', close: true },
+  { name: 'food sheet with results', go: '#today', open: '[data-act="logslot"][data-k="b"]', then: async (p) => { await p.fill('#fq', 'dal'); await p.waitForTimeout(800); }, close: true },
+  { name: 'today with food', go: '#today', prep: async (p) => { await p.click('[data-act="logslot"][data-k="l"]'); await p.waitForTimeout(400); await p.fill('#fq', 'egg'); await p.waitForTimeout(800); await p.click('.radd >> nth=0'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(400); } },
+  { name: 'macros sheet', go: '#today', open: '[data-act="nutri"][data-k="m"]', close: true },
+  { name: 'nutrients sheet', go: '#today', open: '[data-act="nutri"][data-k="n"]', close: true },
+  { name: 'food log sheet', go: '#today', open: '.hero[data-act="foodlog"]', close: true },
+  { name: 'edit food sheet', go: '#today', open: '[data-act="entry"] >> nth=0', close: true },
+  { name: 'water sheet', go: '#today', open: '[data-act="h2oopen"]', close: true },
+  { name: 'weight sheet', go: '#today', open: '[data-act="wopen"]', close: true },
+  { name: 'steps sheet', go: '#today', open: '[data-act="stopen"]', close: true },
+  { name: 'meals', go: '#meals' },
+  { name: 'train', go: '#train' },
+  { name: 'workout', go: '#train', prep: async (p) => { await p.click('[data-act="start"]'); await p.waitForTimeout(400); } },
+  { name: 'workout, set ticked', go: '#train', prep: async (p) => { await p.click('.chk[data-act="tickset"] >> nth=0'); await p.waitForTimeout(300); } },
+  { name: 'change exercise sheet', go: '#train', open: '[data-act="exchg"] >> nth=0', close: true },
+  { name: 'programme editor', go: '#train', prep: async (p) => { await p.evaluate(() => (location.hash = '#progress')); await p.waitForTimeout(300); await p.evaluate(() => (location.hash = '#train')); await p.waitForTimeout(400); }, open: '[data-act="prog"]', close: true, optional: true },
+  { name: 'progress', go: '#progress' },
+  { name: 'shop', go: '#shop' },
+  { name: 'settings', go: '#settings' },
+  { name: 'pro sheet', go: '#settings', open: '[data-act="pro"]', close: true },
+];
+
+const browser = await chromium.launch();
+let total = 0;
+const focusProblems = [];
+for (const dark of [false, true]) {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, bypassCSP: true, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light' });
+  await ctx.addInitScript(
+    ([s, dark]) => {
+      if (!localStorage.getItem('cutto90.state')) localStorage.setItem('cutto90.state', s);
+      addEventListener('DOMContentLoaded', () => (document.documentElement.dataset.theme = dark ? 'dark' : 'light'));
+    },
+    [JSON.stringify(seed), dark],
+  );
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => console.log(`  page error: ${e.message}`));
+  await p.goto(BASE + '/#today');
+  await p.waitForTimeout(900);
+  for (const s of STEPS) {
+    if (!(await p.evaluate((h) => location.hash === h, s.go))) {
+      await p.evaluate((h) => (location.hash = h), s.go);
+      await p.waitForTimeout(500);
+    }
+    try {
+      if (s.prep) await s.prep(p);
+      if (s.open) {
+        const el = p.locator(s.open).first();
+        if (s.optional && !(await el.count())) continue;
+        await el.click({ timeout: 3000 });
+        await p.waitForTimeout(450);
+      }
+      if (s.then) await s.then(p);
+    } catch (e) {
+      console.log(`  ${s.name}: could not open (${e.message.split('\n')[0]})`);
+      continue;
+    }
+    await p.addScriptTag({ content: axeSrc });
+    const res = await p.evaluate(async () => {
+      // eslint-disable-next-line no-undef
+      const r = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } });
+      return r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 40).map((n) => `${n.target.join(' ')}  ${n.failureSummary.split('\n').slice(1, 2).join('').trim()}`) }));
+    });
+    const tag = `${dark ? 'dark' : 'light'} / ${s.name}`;
+    if (res.length) {
+      console.log(`\n${tag}`);
+      for (const v of res) {
+        total++;
+        console.log(`  [${v.impact}] ${v.id}: ${v.help}`);
+        v.nodes.forEach((n) => console.log(`      ${n}`));
+      }
+    }
+    if (s.open && s.close) {
+      // A sheet takes focus when it opens, and Tab stays inside it: the screen behind is inert.
+      const inside = await p.evaluate(() => !!document.activeElement?.closest?.('#sheet'));
+      let tabOut = false;
+      for (let i = 0; i < 25 && !tabOut; i++) {
+        await p.keyboard.press('Tab');
+        tabOut = await p.evaluate(() => { const a = document.activeElement; return !!a && a !== document.body && !a.closest('#sheet'); });
+      }
+      if (!inside) focusProblems.push(`${dark ? 'dark' : 'light'} / ${s.name}: focus did not move into the sheet`);
+      if (tabOut) focusProblems.push(`${dark ? 'dark' : 'light'} / ${s.name}: Tab left the sheet for the screen behind`);
+    }
+    if (s.close) {
+      // Close with Escape, as a keyboard or switch user would, and check focus went back to the opener.
+      const opener = await p.evaluate(() => {
+        const a = document.activeElement;
+        return a && a !== document.body ? a.outerHTML.slice(0, 80) : null;
+      });
+      await p.keyboard.press('Escape');
+      await p.waitForTimeout(400);
+      const back = await p.evaluate(() => {
+        const a = document.activeElement;
+        return { body: !a || a === document.body, inSheet: !!a?.closest?.('#sheet'), html: a?.outerHTML?.slice(0, 80) };
+      });
+      if (back.body || back.inSheet) focusProblems.push(`${tag}: focus after closing went to ${back.body ? 'the page body' : back.html} (sheet focus was ${opener})`);
+    }
+  }
+  await ctx.close();
+}
+await browser.close();
+if (focusProblems.length) {
+  console.log('\nFocus after a sheet closes');
+  focusProblems.forEach((f) => console.log('  ' + f));
+}
+console.log(`\n${total} rule failures, ${focusProblems.length} focus problems`);
+process.exit(total || focusProblems.length ? 1 : 0);

@@ -2,7 +2,7 @@ import { S } from '../app';
 import { dayTotals, peekDay, planDayFor } from '../logic';
 import { hasGap, microAmount, microTargets, val, type NKey, type NVec } from '../nutrients';
 import { SLOTS, type Slot } from '../state';
-import { DAYS, addDays, clamp, fmt, parseDate } from '../util';
+import { DAYS, addDays, clamp, fmt, nice, parseDate } from '../util';
 
 // Today's building blocks that need no page, kept apart from the view so tests can run them.
 
@@ -20,6 +20,14 @@ export interface WeekDay {
   kcal: number;
   protein: number;
   isToday: boolean;
+}
+/**
+ * What a screen reader says for a day in the week strip. It starts with the date number shown on the button (the
+ * weekday letter is hidden from it), so a voice user can say "tap 24".
+ */
+export function dayButtonLabel(w: WeekDay): string {
+  const missed = !w.isToday && w.kcal === 0;
+  return `${nice(w.date)}${w.isToday ? ', today' : ''}, ${missed ? 'nothing logged' : fmt(w.kcal) + ' kcal'}`;
 }
 /** Seven days ending on `end` (today unless another day is being looked at), oldest first, with what was eaten on each. */
 export function weekStrip(todayIso: string, end = todayIso): WeekDay[] {
