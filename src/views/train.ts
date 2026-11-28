@@ -15,6 +15,7 @@ import {
   progRemoveSession,
   progRename,
   progSetPrescription,
+  progSuperset,
   progSwapExercise,
   programme,
   resetProgramme,
@@ -24,7 +25,7 @@ import {
 } from '../logic';
 import { forDayLabel, pickedDay } from '../foodlog';
 import { EDIT_DAYS_BACK } from '../entryedit';
-import { addExercise, alternatives, customKey, exOf, planOf, removeExercise, restLeft, rirOf, sessionProgress, sessionSummary, swapExercise } from '../session';
+import { addExercise, alternatives, customKey, exOf, planOf, pairedNext, pairedPrev, removeExercise, restLeft, rirOf, sessionProgress, sessionSummary, swapExercise } from '../session';
 import { tw, twAttr } from '../motion';
 import type { Session, SetRow } from '../state';
 import { $, DAYN, DAYS, LOCALE, addDays, esc, fmt, nice, num, pad, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
@@ -151,6 +152,16 @@ function player(k: string) {
   return `<button class="player ${photo ? 'photo' : ''}" data-act="vplay" data-k="${esc(k)}" aria-label="${photo ? 'Stop demo' : 'Play ' + esc(e.n) + ' video'}"><i class="f0" style="background-image:url(demos/${esc(k)}.jpg)"></i><i class="f1" style="background-image:url(demos/${esc(k)}.jpg)"></i><span class="ph">${label}</span>${photo ? '' : '<span class="pb"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg></span>'}</button>`;
 }
 
+/** "Superset: straight on to Rope pushdown" or "Superset with Bench press" for an exercise in a pair. */
+function ssLine(s: Session, k: string) {
+  const plan = planOf(s),
+    nx = pairedNext(plan, k),
+    pv = pairedPrev(plan, k);
+  if (nx) return `<p class="ssl">Superset: after each set, straight on to ${esc(exOf(nx).n)}</p>`;
+  if (pv) return `<p class="ssl">Superset with ${esc(exOf(pv).n)}: rest after this one</p>`;
+  return '';
+}
+
 /** The plates line for a barbell lift: for the next set not yet done, or the last set with a weight. */
 function plateLine(k: string, sets: SetRow[]) {
   if (!isBarbell(k, exOf(k).n)) return '';
@@ -194,7 +205,7 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
   const open = openEx.has(k),
     fin = sets.length > 0 && sets.every((x) => x.ok);
   return `<div class="ex${isCur ? ' cur' : ''}${fin ? ' fin' : ''}" id="${exDomId(k)}"><span class="exn">${isCur ? 'Now · ' : ''}${i + 1} of ${count}</span><div class="exh"><h3>${esc(e.n)}</h3>${fin ? `<span class="tgt ok">${tickSvg}Done</span>` : `<span class="tgt">${setsReps(n, range)}</span>`}</div>
-  <small>${e.m} · rest ${rest >= 120 ? rest / 60 + ' min' : rest + ' s'}</small>
+  <small>${e.m} · rest ${rest >= 120 ? rest / 60 + ' min' : rest + ' s'}</small>${ssLine(s, k)}
   <p class="hint">${hint}</p>${!sec && isBarbell(k, e.n) ? `<p class="plates num" aria-live="polite">${plateLine(k, sets)}</p><p class="plates warm num">${warmLine(k, sets)}</p>` : ''}
   <div class="sets"><div class="set seth"><span></span><span>${sec ? 'Added kg' : 'kg'}</span><span>${sec ? 'Seconds' : 'Reps'}</span><span></span></div>
   ${sets.map((x, i) => `<div class="set ${x.ok ? 'done' : ''}"><span>${i + 1}</span><input aria-label="Set ${i + 1} weight" type="number" inputmode="decimal" step="0.5" min="0" value="${x.kg ?? ''}" data-set="${ek}|${i}|kg" placeholder="kg"><input aria-label="Set ${i + 1} reps" type="number" inputmode="numeric" min="0" value="${x.r ?? ''}" data-set="${ek}|${i}|r" placeholder="${tp ?? ''}"><button class="chk" data-act="tickset" data-k="${ek}|${i}" aria-pressed="${!!x.ok}" aria-label="Set ${i + 1} done">${tickSvg}</button></div>${askRir?.i === i ? rirAsk(k, ek) : ''}`).join('')}</div>
@@ -425,16 +436,18 @@ export function progSheet(k: string) {
   if (!ses) return { title: 'Edit session', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
   const i = p.order.indexOf(k);
   const rows = ses.x
-    .map(([key, sets, reps, rest], j) => {
+    .map(([key, sets, reps, rest, ss], j) => {
       const e = exOf(key),
-        ek = esc(key);
-      return `<div class="pex"><div class="pexh"><b>${esc(e.n)}</b><small>${j + 1} of ${ses.x.length}</small></div>
+        ek = esc(key),
+        nx = ses.x[j + 1];
+      const pair = nx ? `<button class="link sslink" data-act="xpair" data-k="${ek}" aria-pressed="${ss === 1}">${ss === 1 ? `Done as a superset with ${esc(exOf(nx[0]).n)}. Undo` : `Do as a superset with ${esc(exOf(nx[0]).n)}`}</button>` : '';
+      return `<div class="pex${ss === 1 ? ' ss' : ''}"><div class="pexh"><b>${esc(e.n)}</b><small>${j + 1} of ${ses.x.length}</small></div>
     <div class="pexf">
       <label>Sets<input type="number" inputmode="numeric" min="1" max="20" value="${sets}" data-prog="${ek}|sets" aria-label="Sets of ${esc(e.n)}"></label>
       <label>Reps<input type="text" maxlength="20" value="${esc(reps)}" data-prog="${ek}|reps" aria-label="Rep range for ${esc(e.n)}" placeholder="8-12"></label>
       <label>Rest s<input type="number" inputmode="numeric" min="0" max="600" step="15" value="${rest}" data-prog="${ek}|rest" aria-label="Rest seconds after ${esc(e.n)}"></label>
     </div>
-    <div class="row exacts"><button class="ghost" data-act="xmove" data-k="${ek}|-1" ${j === 0 ? 'disabled' : ''} aria-label="Move ${esc(e.n)} earlier">Up</button><button class="ghost" data-act="xmove" data-k="${ek}|1" ${j === ses.x.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(e.n)} later">Down</button><button class="ghost" data-act="pexchg" data-k="${ek}" aria-label="Swap or remove ${esc(e.n)}">Change</button></div></div>`;
+    <div class="row exacts"><button class="ghost" data-act="xmove" data-k="${ek}|-1" ${j === 0 ? 'disabled' : ''} aria-label="Move ${esc(e.n)} earlier">Up</button><button class="ghost" data-act="xmove" data-k="${ek}|1" ${j === ses.x.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(e.n)} later">Down</button><button class="ghost" data-act="pexchg" data-k="${ek}" aria-label="Swap or remove ${esc(e.n)}">Change</button></div>${pair}</div>`;
     })
     .join('');
   return {
@@ -517,6 +530,13 @@ act({
     render(true);
     haptic('success');
     toast('Kept for your next workout');
+  },
+  xpair(k) {
+    if (!progSuperset(progEdit, k)) return;
+    haptic('tap');
+    save();
+    renderSheet();
+    render(true);
   },
   xmove(k) {
     const i = k.lastIndexOf('|');
@@ -709,7 +729,16 @@ act({
         const t = topOfRange(rx[2]);
         if (t) x.r = t;
       }
-      startRest(rx[3], exOf(ex).n);
+      const nx = pairedNext(planOf(s), ex),
+        pv = pairedPrev(planOf(s), ex);
+      if (nx) {
+        // A superset goes straight on to the paired exercise, with no rest in between.
+        save();
+        render(true);
+        document.getElementById(exDomId(nx))?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        return;
+      }
+      startRest(rx[3], exOf(pv ?? ex).n);
     }
     save();
     render(true);

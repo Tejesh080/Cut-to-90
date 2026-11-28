@@ -27,7 +27,8 @@ export const EX: Record<string, Exercise> = {
 };
 
 /** [exercise, sets, rep range, rest seconds] */
-export type Prescription = [string, number, string, number];
+/** An exercise in a session: key, sets, rep range, rest seconds, and 1 when it is a superset with the next one. */
+export type Prescription = [key: string, sets: number, range: string, rest: number, superset?: 1];
 export const PROG: Record<string, { n: string; t: string; x: Prescription[] }> = {
   UA: { n: 'Upper A', t: 'Strength', x: [['bench', 4, '5-8', 150], ['row', 4, '6-10', 120], ['ohp', 3, '8-12', 90], ['pulldown', 3, '10-12', 90], ['lateral', 3, '12-20', 60], ['pushdown', 2, '10-15', 60], ['curl', 2, '10-15', 60]] },
   LA: { n: 'Lower A', t: 'Squat focus', x: [['squat', 4, '5-8', 180], ['rdl', 3, '8-10', 120], ['legpress', 3, '10-15', 90], ['legcurl', 3, '10-15', 60], ['calf', 3, '10-15', 60], ['plank', 3, '30-45 s', 45]] },

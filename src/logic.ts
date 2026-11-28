@@ -294,7 +294,7 @@ export function progSwapExercise(k: string, from: string, to: string): boolean {
     const x = p.s[k]?.x;
     const i = x?.findIndex((r) => r[0] === from) ?? -1;
     if (!x || i < 0 || from === to || !to || x.some((r) => r[0] === to)) return false;
-    x[i] = [to, x[i][1], x[i][2], x[i][3]];
+    x[i] = [to, ...x[i].slice(1)] as Prescription;
     return true;
   });
 }
@@ -328,6 +328,18 @@ export function progMoveExercise(k: string, key: string, dir: -1 | 1): boolean {
     const j = i + dir;
     if (!x || i < 0 || j < 0 || j >= x.length) return false;
     [x[i], x[j]] = [x[j], x[i]];
+    return true;
+  });
+}
+
+/** Pairs an exercise with the next one as a superset, or undoes it. False for the last exercise. */
+export function progSuperset(k: string, key: string): boolean {
+  return editProgramme((p) => {
+    const x = p.s[k]?.x;
+    const i = x?.findIndex((r) => r[0] === key) ?? -1;
+    if (!x || i < 0 || i >= x.length - 1) return false;
+    if (x[i][4] === 1) x[i].length = 4;
+    else x[i][4] = 1;
     return true;
   });
 }

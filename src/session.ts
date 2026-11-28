@@ -79,6 +79,17 @@ export function restAlert(r: { end: number; total: number; name: string; done?: 
 /** Reps left in the tank for a set, 0 to 3, or null when not given (old sets, or a bad value from a backup). */
 export const rirOf = (x: SetRow): number | null => (typeof x.rir === 'number' && Number.isInteger(x.rir) && x.rir >= 0 && x.rir <= 3 ? x.rir : null);
 
+/** The exercise done straight after this one with no rest between (a superset), or null. */
+export function pairedNext(plan: Prescription[], k: string): string | null {
+  const i = plan.findIndex((r) => r[0] === k);
+  return i >= 0 && plan[i][4] === 1 && plan[i + 1] ? plan[i + 1][0] : null;
+}
+/** The exercise this one follows in a superset, or null. */
+export function pairedPrev(plan: Prescription[], k: string): string | null {
+  const i = plan.findIndex((r) => r[0] === k);
+  return i > 0 && plan[i - 1][4] === 1 ? plan[i - 1][0] : null;
+}
+
 // ---------- the person's own programme ----------
 /**
  * The one place the programme is read: the person's edited copy once they have changed anything, otherwise a
@@ -131,7 +142,7 @@ export function swapExercise(s: Session, from: string, to: string): boolean {
   const i = plan.findIndex((x) => x[0] === from);
   if (i < 0 || from === to || plan.some((x) => x[0] === to)) return false;
   const mine = own(s);
-  mine[i] = [to, mine[i][1], mine[i][2], mine[i][3]];
+  mine[i] = [to, ...mine[i].slice(1)] as Prescription;
   delete s.ex[from];
   s.ex[to] = blank(mine[i][1]);
   return true;
