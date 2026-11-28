@@ -3,12 +3,14 @@ import { openActivity } from './train';
 import { haptic } from '../native';
 import { openLog, openScan } from './food';
 import { logDay, slotNow } from './today';
-import { openAi } from './ai';
 import { aiReady } from '../ai';
 import { openPro } from './pro';
 import { openWeight } from './weight';
 import { esc, today } from '../util';
 import { forDayLabel } from '../foodlog';
+
+/** The AI sheet loads the first time it is opened, not with the app (it is fetched in idle time after start). */
+const openAi = (...a: Parameters<typeof import('./ai').openAi>) => import('./ai').then((m) => m.openAi(...a));
 
 /** Opens AI logging when it is available (Pro, signed in, or a demo build); otherwise shows what Pro is. */
 function aiOr(open: () => void) {

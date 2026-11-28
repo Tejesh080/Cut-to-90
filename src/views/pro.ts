@@ -2,8 +2,10 @@ import { act, forms, openSheet, renderSheet, sheetView, toast } from '../app';
 import { checkTester, setTester, testerOn } from '../tester';
 import { aiReady } from '../ai';
 import { haptic } from '../native';
-import { openAi } from './ai';
 import { logDay, slotNow } from './today';
+
+/** The AI sheet loads the first time it is opened, not with the app (it is fetched in idle time after start). */
+const openAi = (...a: Parameters<typeof import('./ai').openAi>) => import('./ai').then((m) => m.openAi(...a));
 
 // Cut to 90 Pro: what it adds and what it costs. Billing is not live yet, so the button says so; once Play
 // Billing exists it starts the purchase, and demo builds let you try AI logging from here.

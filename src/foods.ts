@@ -43,7 +43,7 @@ export function loadDB(url = 'foods.json'): Promise<Food[]> {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json() as Promise<Raw>;
       })
-      .then((raw) => setDB(raw))
+      .then((raw) => buildDB(raw))
       .catch((e) => {
         loading = null;
         throw e;
@@ -52,20 +52,52 @@ export function loadDB(url = 'foods.json'): Promise<Food[]> {
   return loading;
 }
 
-export function setDB(raw: Raw): Food[] {
+const checkColumns = (raw: Raw) => {
   if (raw.n.join() !== NKEYS.join()) throw new Error('foods.json nutrient columns do not match this app version');
-  foods = raw.f.map(([id, name, src, v, portions, tags]) => {
-    const f: Food = { id, name, src, v, portions };
-    if (tags) {
-      f.diet = tags[0] as Food['diet'];
-      f.jain = tags.includes('j');
+};
+function toFood([id, name, src, v, portions, tags]: RawRow): Food {
+  const f: Food = { id, name, src, v, portions };
+  if (tags) {
+    f.diet = tags[0] as Food['diet'];
+    f.jain = tags.includes('j');
+  }
+  return f;
+}
+const hayOf = (f: Food) => ' ' + norm(f.name + (ALIASES[f.name] ? ' ' + ALIASES[f.name] : '')) + ' ';
+function commit(fs: Food[], h: string[]) {
+  foods = fs;
+  hay = h;
+  staple = fs.map((f) => STAPLES.has(f.name));
+  byId = new Map(fs.map((f) => [f.id, f]));
+  return fs;
+}
+
+export function setDB(raw: Raw): Food[] {
+  checkColumns(raw);
+  const fs = raw.f.map(toFood);
+  return commit(fs, fs.map(hayOf));
+}
+
+/** Lets the page handle a tap or draw a frame before the next slice of work. */
+const yieldToMain = () => new Promise<void>((r) => setTimeout(r, 0));
+
+/**
+ * setDB in slices of `slice` foods with a pause before each, so reading the database on a cheap phone never holds up
+ * a tap for long. The new database replaces the old one only once it is whole.
+ */
+export async function buildDB(raw: Raw, pause: () => Promise<void> = yieldToMain, slice = 1500): Promise<Food[]> {
+  checkColumns(raw);
+  const fs: Food[] = [],
+    h: string[] = [];
+  for (let i = 0; i < raw.f.length; i += slice) {
+    await pause();
+    for (const row of raw.f.slice(i, i + slice)) {
+      const f = toFood(row);
+      fs.push(f);
+      h.push(hayOf(f));
     }
-    return f;
-  });
-  hay = foods.map((f) => ' ' + norm(f.name + (ALIASES[f.name] ? ' ' + ALIASES[f.name] : '')) + ' ');
-  staple = foods.map((f) => STAPLES.has(f.name));
-  byId = new Map(foods.map((f) => [f.id, f]));
-  return foods;
+  }
+  return commit(fs, h);
 }
 
 export const getFood = (id: number | string) => byId.get(id) ?? null;

@@ -22,7 +22,7 @@ Do one item per pull request.
 2. **Animation and transition polish.** Done (see Motion in `AGENTS.md`). Use the Porcelain Glass theme (`docs/superpowers/specs/2026-11-26-porcelain-glass-theme-design.md`) and `src/motion.ts`. Cover tab changes, sheets opening and closing, ticking a set, logging food, the rings and bars filling, and the toasts. Respect reduced motion. Keep everything under 300 ms and never block a tap.
 3. **Images.** Done (see Pictures in `AGENTS.md`). Exercise visuals for exercises without a demo photo (`public/demos/`), and simple empty-state illustrations (no food yet, no workouts yet, no weigh-ins yet). Draw them as original SVG in the app's style, with no stock or copyrighted art.
 4. **Accessibility audit.** Done (see Accessibility in `AGENTS.md`; `scripts/axe.mjs`). Labels on every button, contrast in light and dark mode, screen reader order, and focus after a sheet closes. There are helper scripts from earlier sessions (`axe.mjs`); recreate them if they are missing.
-5. **Speed on a cheap phone.** Check startup time, the food database load and long lists. Lazy-load anything that isn't needed on the first screen.
+5. **Speed on a cheap phone.** Done (see Speed in `AGENTS.md`). Check startup time, the food database load and long lists. Lazy-load anything that isn't needed on the first screen.
 6. **Backups from older versions.** Make sure backups and sync records from earlier app versions still load (`migrate()` in `src/state.ts`), with a test for each `State` field added since November.
 7. **Full design check.** Go screen by screen at 360 and 393 px, in light and dark mode, and at 130% and 150% text. Fix anything that overflows, wraps badly or looks inconsistent.
 
