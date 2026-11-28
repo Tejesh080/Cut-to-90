@@ -76,7 +76,7 @@ button{cursor:pointer}
 /* ---------- floating tab bar and + button ---------- */
 .tabs{position:fixed;left:14px;right:90px;bottom:calc(14px + var(--safe-b));z-index:30;height:62px;border-radius:31px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 4px}
 .tabs .ind{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/5);border-radius:27px;background:light-dark(rgba(17,18,20,.07),rgba(255,255,255,.1));transform:translateX(calc(var(--ti,0)*100%));transition:transform 260ms var(--snappy)}
-.tabs a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;color:var(--mute);text-decoration:none;font-size:10.5px;font-weight:500;letter-spacing:.01em;white-space:nowrap}
+.tabs a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;color:var(--mute);text-decoration:none;font-size:calc(10.5px * min(var(--ts,1), 1.15) / var(--ts,1));font-weight:500;letter-spacing:.01em;white-space:nowrap}
 .tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .tabs a[aria-current=page]{color:var(--ink);font-weight:600}
 .fab{position:fixed;right:16px;bottom:calc(15px + var(--safe-b));z-index:35;width:60px;height:60px;border-radius:50%;border:0;padding:0;background:var(--ink);color:var(--onink);display:grid;place-items:center;box-shadow:0 14px 28px -10px light-dark(rgba(17,18,20,.55),rgba(0,0,0,.8));transition:transform 160ms var(--out)}
@@ -388,7 +388,9 @@ button.tile:active{transform:scale(.98)}
 .ri.fle .num small{display:block;font-size:11px;font-weight:500}
 .fld{margin-top:16px}
 .fld .res{margin-top:2px}
-.fldh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;width:100%;border:0;background:none;padding:6px 2px;min-height:44px;text-align:left;color:var(--ink)}
+.fldh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;width:100%;border:0;background:none;padding:6px 2px;min-height:44px;text-align:left;color:var(--ink)}
+.wform{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:end}
+.wform label{flex:1 1 9.5em}.wform label+label{flex:1 1 5em}.wform .btn{flex:none}
 .fldh b{flex:1;font-size:16px;font-weight:600}
 .fldh span{font-size:13px;color:var(--mute)}
 .fldh svg{width:14px;height:14px;flex:none;align-self:center;fill:none;stroke:var(--mute);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
@@ -510,9 +512,9 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(min-width:700px){.sess{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .sess .card ol{margin:8px 0 12px;padding-left:20px;font-size:14px}
 .rest{position:fixed;left:12px;right:12px;bottom:calc(88px + var(--safe-b));z-index:40;border-radius:24px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:10px;max-width:520px;margin:0 auto;background:var(--ink);color:var(--onink);box-shadow:0 14px 32px -12px rgba(0,0,0,.5)}
-.rest b{font-size:28px;font-weight:300;letter-spacing:-.03em;min-width:68px;font-variant-numeric:tabular-nums}
-.rest .rl{flex:1;font-size:13px}
-.rest button{min-height:44px;padding:0 14px;border-radius:22px;border:0;background:color-mix(in srgb,var(--onink) 16%,transparent);color:inherit;font-weight:600}
+.rest b{flex:none;font-size:calc(28px * min(var(--ts,1), 1.15) / var(--ts,1));font-weight:300;letter-spacing:-.03em;min-width:68px;font-variant-numeric:tabular-nums}
+.rest .rl{flex:1;min-width:0;font-size:calc(13px * min(var(--ts,1), 1.2) / var(--ts,1));line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rest button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:0;background:color-mix(in srgb,var(--onink) 16%,transparent);color:inherit;font-weight:600}
 .rest.go{background:var(--fat);color:#fff}
 .rest{overflow:hidden;isolation:isolate}
 .rest>*:not(.rbar){position:relative}
@@ -573,6 +575,8 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .donenote{margin:12px 2px 14px}
 .toast{pointer-events:none;position:fixed;left:50%;bottom:calc(92px + var(--safe-b));transform:translateX(-50%);z-index:80;background:var(--ink);color:var(--onink);padding:11px 18px;border-radius:22px;font-weight:500;font-size:14px;max-width:min(90vw,440px);text-align:center;box-shadow:0 14px 32px -12px rgba(0,0,0,.5);animation:toastIn 260ms var(--bouncy) both}
 body.resting .toast{bottom:calc(160px + var(--safe-b))}
+/* With a sheet open the toast would sit over it (the search box, the buttons): show it at the top instead */
+body.locked .toast{bottom:auto;top:calc(12px + var(--safe-t))}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,14px) scale(.96)}}
 .toast.out{animation:toastOut 180ms var(--out) both}
 @keyframes toastOut{to{opacity:0;transform:translate(-50%,8px) scale(.98)}}
@@ -844,10 +848,10 @@ form.protester{flex-direction:column;align-items:stretch}
 .ssl{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--pro)}
 
 /* Another activity on the Train tab, and past workouts as rows that open. */
-.actcard{display:flex;align-items:center;gap:12px;margin-top:12px;padding:14px 16px}
-.actcard span{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.actcard{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px;padding:14px 16px}
+.actcard span{flex:1 1 12em;display:flex;flex-direction:column;gap:2px;min-width:0}
 .actcard small{color:var(--mute);font-size:13px;line-height:1.4}
-.actcard .ghost{flex:none}
+.actcard .ghost{flex:none;max-width:100%;white-space:normal;text-align:center;line-height:1.25;padding-top:8px;padding-bottom:8px}
 button.pastw{width:100%;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;min-height:48px;cursor:pointer}
 
 /* The chart on the Macros and Nutrients sheets: period switch, average, bars with a line at the target, nutrient switch. */
