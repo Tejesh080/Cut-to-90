@@ -90,6 +90,22 @@ export function pairedPrev(plan: Prescription[], k: string): string | null {
   return i > 0 && plan[i - 1][4] === 1 ? plan[i - 1][0] : null;
 }
 
+/**
+ * The advice for next time from last time's sets: `n` sets were planned and `top` is the top of the rep range
+ * (seconds for a timed exercise). Reps left in the tank, when given, push the jump up or explain a stall.
+ */
+export function nextStep(last: SetRow[], n: number, top: number | null, timed: boolean): string {
+  const hit = top != null && last.length >= n && last.every((x) => +x.r >= top);
+  if (hit && timed) return 'Add 10 seconds or a plate on your back.';
+  if (hit) {
+    const easy = last.every((x) => (rirOf(x) ?? 0) >= 2);
+    return easy ? 'You hit the top of the range with reps to spare: add 5 kg or two dumbbell steps.' : 'You hit the top of the range: add 2.5 kg or the next dumbbell.';
+  }
+  const end = last[last.length - 1];
+  if (!timed && end && rirOf(end) === 0) return 'Same weight again and aim for one more rep. If reps keep dropping, rest a little longer.';
+  return 'Beat it by one rep on at least one set.';
+}
+
 // ---------- the person's own programme ----------
 /**
  * The one place the programme is read: the person's edited copy once they have changed anything, otherwise a

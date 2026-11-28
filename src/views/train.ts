@@ -25,7 +25,7 @@ import {
 } from '../logic';
 import { forDayLabel, pickedDay } from '../foodlog';
 import { EDIT_DAYS_BACK } from '../entryedit';
-import { addExercise, alternatives, customKey, exOf, planOf, pairedNext, pairedPrev, removeExercise, restLeft, rirOf, sessionProgress, sessionSummary, swapExercise } from '../session';
+import { addExercise, alternatives, customKey, exOf, nextStep, planOf, pairedNext, pairedPrev, removeExercise, restLeft, rirOf, sessionProgress, sessionSummary, swapExercise } from '../session';
 import { tw, twAttr } from '../motion';
 import type { Session, SetRow } from '../state';
 import { $, DAYN, DAYS, LOCALE, addDays, esc, fmt, nice, num, pad, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
@@ -211,8 +211,7 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
   let hint = 'First time: pick a weight you could lift for 2 more reps than the target.';
   if (last) {
     const ls = last.map((x) => `${x.kg || 0}${sec ? '' : ' kg'} × ${x.r || 0}${rirOf(x) != null ? ` (${rirOf(x) === 3 ? '3+' : rirOf(x)} left)` : ''}`).join(', ');
-    const hit = tp != null && last.length >= n && last.every((x) => +x.r >= tp);
-    hint = `Last time: ${ls}. ` + (hit ? (sec ? 'Add 10 seconds or a plate on your back.' : 'You hit the top of the range: add 2.5 kg or the next dumbbell.') : 'Beat it by one rep on at least one set.');
+    hint = `Last time: ${ls}. ${nextStep(last, n, tp, sec)}`;
   }
   const open = openEx.has(k),
     fin = sets.length > 0 && sets.every((x) => x.ok);
