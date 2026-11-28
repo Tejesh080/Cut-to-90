@@ -21,8 +21,8 @@ export interface Entry {
   items?: [number | string, number][]; // what a plan meal was made of, as [plan food id, grams], so each item can be changed later
   t: number;
 }
-/** st: steps counted or typed for the day. steps: the old yes or no tick from before counts existed. */
-export interface DayLog { e: Entry[]; st?: number; steps?: 0 | 1; hide?: Partial<Record<Slot, 1>> }
+/** st: steps counted or typed for the day. steps: the old yes or no tick from before counts existed. w: water in ml. */
+export interface DayLog { e: Entry[]; st?: number; steps?: 0 | 1; w?: number; hide?: Partial<Record<Slot, 1>> }
 export interface SetRow { kg: number | ''; r: number | ''; ok: 0 | 1 }
 /** plan: this workout's own exercises as [exercise, sets, reps, rest seconds], given when the workout starts so
  * later programme edits never change it, and replaced when an exercise is swapped, added or removed mid-workout.
@@ -33,7 +33,7 @@ export interface State {
   v: 2;
   profile: Profile | null;
   targets: Targets;
-  prefs: { plan: boolean; gymDays: number[]; haptics: boolean; currency: 'INR' | 'AUD'; crash?: boolean; adjusted?: string; remind?: RemindPrefs; stepGoal?: number; health?: boolean }; // crash: undefined means on. adjusted: when the weekly check-in last changed the calorie target. health: steps are read from Health Connect
+  prefs: { plan: boolean; gymDays: number[]; haptics: boolean; currency: 'INR' | 'AUD'; crash?: boolean; adjusted?: string; remind?: RemindPrefs; stepGoal?: number; waterGoal?: number; health?: boolean }; // crash: undefined means on. adjusted: when the weekly check-in last changed the calorie target. health: steps are read from Health Connect
   days: Record<string, DayLog>;
   weights: Record<string, number>;
   myFoods: Food[];

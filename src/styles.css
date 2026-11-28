@@ -7,7 +7,7 @@
 --bg:light-dark(#F2F1ED,#0E0F11);--card:light-dark(#FFFFFF,#18191C);--card2:light-dark(#FCFCFA,#1B1C20);
 --panel:light-dark(#F4F3EF,#202226);--panel2:light-dark(#EEEDE8,#2A2C31);--line:light-dark(rgba(17,18,20,.08),rgba(255,255,255,.09));
 --ink:light-dark(#111214,#F2F1ED);--mute:light-dark(#5B5F66,#A3A7AE);--onink:light-dark(#FFFFFF,#111214);
---pro:light-dark(#2F5BEA,#7D9BFF);--carb:light-dark(#D9680F,#F08A3C);--fat:light-dark(#0E9F84,#2CC3A3);--fib:light-dark(#2F8F5B,#5BBF85);
+--pro:light-dark(#2F5BEA,#7D9BFF);--carb:light-dark(#D9680F,#F08A3C);--fat:light-dark(#0E9F84,#2CC3A3);--fib:light-dark(#2F8F5B,#5BBF85);--water:light-dark(#2B78C9,#6AA9F0);
 --over:light-dark(#D93B3B,#FF6A5F);--amber:light-dark(#C98A06,#E8B33A);--okc:light-dark(#0B7F6A,#3FD0B0);
 --blue:var(--pro);--red:var(--over);--grn:var(--fib);--band:var(--ink);--redbg:var(--over);--grnbg:var(--fib);--yel:#E8B33A;
 --warnbg:light-dark(#FFF4E0,#33270F);--track:light-dark(#EEEDE8,#2A2C31);--protrack:light-dark(#E9EDFB,#1F2742);
@@ -20,9 +20,9 @@
 --roll:linear(0,.025,.085,.165,.256,.349,.44,.525,.603,.673,.734,.786,.83,.867,.898,.923,.943,.959,.971,.981,.988,.993,.997,1,1.002,1.003,1.003,1.004,1.004,1.004,1.003,1.003,1.003,1.002,1.002,1.002,1);
 --out:cubic-bezier(.23,1,.32,1);--drawer:cubic-bezier(.32,.72,0,1)}
 @supports not (color:light-dark(#000,#fff)){
- :root{--bg:#F2F1ED;--card:#fff;--card2:#FCFCFA;--panel:#F4F3EF;--panel2:#EEEDE8;--line:rgba(17,18,20,.08);--ink:#111214;--mute:#5B5F66;--onink:#fff;--pro:#2F5BEA;--carb:#D9680F;--fat:#0E9F84;--fib:#2F8F5B;--over:#D93B3B;--amber:#C98A06;--okc:#0B7F6A;--warnbg:#FFF4E0;--track:#EEEDE8;--protrack:#E9EDFB;--glass:rgba(255,255,255,.58);--glass-hi:rgba(255,255,255,.95);--shadow:0 1px 2px rgba(17,18,20,.04),0 18px 36px -24px rgba(17,18,20,.22)}
- @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0E0F11;--card:#18191C;--card2:#1B1C20;--panel:#202226;--panel2:#2A2C31;--line:rgba(255,255,255,.09);--ink:#F2F1ED;--mute:#A3A7AE;--onink:#111214;--pro:#7D9BFF;--carb:#F08A3C;--fat:#2CC3A3;--fib:#5BBF85;--over:#FF6A5F;--amber:#E8B33A;--okc:#3FD0B0;--warnbg:#33270F;--track:#2A2C31;--protrack:#1F2742;--glass:rgba(30,32,36,.62);--glass-hi:rgba(255,255,255,.14);--shadow:0 1px 2px rgba(0,0,0,.4),0 18px 36px -24px rgba(0,0,0,.7)}}
- :root[data-theme=dark]{--bg:#0E0F11;--card:#18191C;--card2:#1B1C20;--panel:#202226;--panel2:#2A2C31;--line:rgba(255,255,255,.09);--ink:#F2F1ED;--mute:#A3A7AE;--onink:#111214;--pro:#7D9BFF;--carb:#F08A3C;--fat:#2CC3A3;--fib:#5BBF85;--over:#FF6A5F;--amber:#E8B33A;--okc:#3FD0B0;--warnbg:#33270F;--track:#2A2C31;--protrack:#1F2742;--glass:rgba(30,32,36,.62);--glass-hi:rgba(255,255,255,.14);--shadow:0 1px 2px rgba(0,0,0,.4),0 18px 36px -24px rgba(0,0,0,.7)}}
+ :root{--bg:#F2F1ED;--card:#fff;--card2:#FCFCFA;--panel:#F4F3EF;--panel2:#EEEDE8;--line:rgba(17,18,20,.08);--ink:#111214;--mute:#5B5F66;--onink:#fff;--pro:#2F5BEA;--carb:#D9680F;--fat:#0E9F84;--fib:#2F8F5B;--water:#2B78C9;--over:#D93B3B;--amber:#C98A06;--okc:#0B7F6A;--warnbg:#FFF4E0;--track:#EEEDE8;--protrack:#E9EDFB;--glass:rgba(255,255,255,.58);--glass-hi:rgba(255,255,255,.95);--shadow:0 1px 2px rgba(17,18,20,.04),0 18px 36px -24px rgba(17,18,20,.22)}
+ @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0E0F11;--card:#18191C;--card2:#1B1C20;--panel:#202226;--panel2:#2A2C31;--line:rgba(255,255,255,.09);--ink:#F2F1ED;--mute:#A3A7AE;--onink:#111214;--pro:#7D9BFF;--carb:#F08A3C;--fat:#2CC3A3;--fib:#5BBF85;--water:#6AA9F0;--over:#FF6A5F;--amber:#E8B33A;--okc:#3FD0B0;--warnbg:#33270F;--track:#2A2C31;--protrack:#1F2742;--glass:rgba(30,32,36,.62);--glass-hi:rgba(255,255,255,.14);--shadow:0 1px 2px rgba(0,0,0,.4),0 18px 36px -24px rgba(0,0,0,.7)}}
+ :root[data-theme=dark]{--bg:#0E0F11;--card:#18191C;--card2:#1B1C20;--panel:#202226;--panel2:#2A2C31;--line:rgba(255,255,255,.09);--ink:#F2F1ED;--mute:#A3A7AE;--onink:#111214;--pro:#7D9BFF;--carb:#F08A3C;--fat:#2CC3A3;--fib:#5BBF85;--water:#6AA9F0;--over:#FF6A5F;--amber:#E8B33A;--okc:#3FD0B0;--warnbg:#33270F;--track:#2A2C31;--protrack:#1F2742;--glass:rgba(30,32,36,.62);--glass-hi:rgba(255,255,255,.14);--shadow:0 1px 2px rgba(0,0,0,.4),0 18px 36px -24px rgba(0,0,0,.7)}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:80px;-webkit-text-size-adjust:100%;background:var(--bg)}
@@ -352,6 +352,16 @@ button.tile:active{transform:scale(.98)}
 .stbars b{color:var(--ink);font-weight:700;font-size:11px}
 .stgoal{display:flex;align-items:flex-end;gap:10px;margin-top:16px}
 .stgoal label{flex:1}
+/* Water: a full-width card on Today with one-tap glass and bottle buttons; the sheet reuses the steps layout. */
+.wtile{grid-column:1/-1}
+.wth{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.wnow{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.prog.wt{display:block}.prog.wt i{background:var(--water)}
+.wbtns{display:flex;gap:8px;flex-wrap:wrap}
+.wbtns>button{flex:1 1 0;min-width:calc(64px * var(--ts,1));min-height:48px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.15}
+.wbtns>button:first-child{flex:0 0 auto;min-width:48px;font-size:20px}
+.wbtns small{font-size:11px;font-weight:500;color:inherit;opacity:.75}
+.stbars.wt i{background:var(--water);opacity:.45}.stbars.wt i.on{opacity:1}
 
 /* ---------- Today: another day, and the food log ---------- */
 .wk button.tdy:not(.now) .r::after{content:"";position:absolute;left:50%;bottom:-7px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--ink)}

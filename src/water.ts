@@ -1,0 +1,51 @@
+import type { DayLog, State } from './state';
+import { addDays } from './util';
+
+// Water drunk in a day, in millilitres, against a goal the person sets. Logged a glass at a time, or as any amount.
+
+export const WATER_GOAL = 2000;
+export const GLASS = 250;
+const MIN_GOAL = 500;
+const MAX_GOAL = 6000;
+const MAX_DAY = 10000;
+
+/** The daily goal: the person's own if set, kept within sensible limits, else 2,000 ml. */
+export function waterGoal(prefs: Pick<State['prefs'], 'waterGoal'>): number {
+  const g = prefs.waterGoal;
+  if (g == null || !Number.isFinite(g)) return WATER_GOAL;
+  return Math.min(MAX_GOAL, Math.max(MIN_GOAL, Math.round(g)));
+}
+
+/** The millilitres logged for a day, 0 when none. A broken value from an old backup counts as none. */
+export function waterOf(L: DayLog | undefined): number {
+  const w = L?.w;
+  return typeof w === 'number' && Number.isFinite(w) && w > 0 ? Math.min(MAX_DAY, Math.round(w)) : 0;
+}
+
+/** Adds (or, with a negative amount, takes away) water for a day and returns the new total. 0 removes it. */
+export function addWater(L: DayLog, ml: number): number {
+  const n = Math.min(MAX_DAY, Math.max(0, waterOf(L) + Math.round(ml)));
+  if (n) L.w = n;
+  else delete L.w;
+  return n;
+}
+
+/** A typed amount as whole millilitres: "300", "1,500", "330 ml", "1.5 l". Null when it is not a believable amount. */
+export function parseMl(input: string): number | null {
+  const m = /^(\d+(?:\.\d+)?)\s*(ml|l)?$/i.exec(input.trim().replace(/,/g, ''));
+  if (!m) return null;
+  const n = Math.round(Number(m[1]) * (m[2]?.toLowerCase() === 'l' ? 1000 : 1));
+  return n >= 1 && n <= MAX_DAY ? n : null;
+}
+
+/** The seven days ending on a day, oldest first, each with its water and whether the goal was reached. */
+export function waterWeek(end: string, days: Record<string, DayLog>, goal: number): { date: string; ml: number; done: boolean }[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(end, i - 6);
+    const ml = waterOf(days[date]);
+    return { date, ml, done: ml >= goal };
+  });
+}
+
+/** "750 ml" below a litre, "1.25 L" from a litre up. */
+export const mlText = (ml: number) => (ml < 1000 ? `${ml} ml` : `${Number((ml / 1000).toFixed(2))} L`);

@@ -73,6 +73,19 @@ describe('sync records', () => {
     expect(copy.prep).toEqual(s.prep);
   });
 
+  it('carries water on its own day record, both ways, and removes it when the day is emptied', () => {
+    const s = defaultState();
+    s.days['2026-11-28'] = { e: [], w: 1250 };
+    const key = [...toRecords(s).keys()].find((k) => k.includes('2026-11-28'));
+    const rec = key ? toRecords(s).get(key) : undefined;
+    expect(rec?.data).toMatchObject({ w: 1250 });
+    const copy = defaultState();
+    applyRecord(copy, 'day', '2026-11-28', rec!.data);
+    expect(copy.days['2026-11-28'].w).toBe(1250);
+    applyRecord(copy, 'day', '2026-11-28', { steps: null, st: null, w: null, hide: null });
+    expect(copy.days['2026-11-28'].w).toBeUndefined();
+  });
+
   it('keeps the workout in progress and recent foods on this phone only', () => {
     const keys = [...toRecords(sampleState()).keys()];
     expect(keys).toContain('session/w1');
