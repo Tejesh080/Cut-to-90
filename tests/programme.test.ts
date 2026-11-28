@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { S, setState } from '../src/app';
-import { defaultState, migrate, type Session } from '../src/state';
+import { cleanProgramme, defaultState, migrate, type Session } from '../src/state';
 import { ORDER, PROG, defaultProgramme, sameAsDefault, type Programme } from '../src/data/workouts';
 import {
   keepSessionPlan,
@@ -13,13 +13,14 @@ import {
   progRemoveSession,
   progRename,
   progSetPrescription,
+  progSuperset,
   progSwapExercise,
   programme,
   reopenSession,
   resetProgramme,
   sessionName,
 } from '../src/logic';
-import { customKey, planOf, swapExercise } from '../src/session';
+import { customKey, pairedNext, pairedPrev, planOf, swapExercise } from '../src/session';
 import { applyRecord, toRecords } from '../src/sync/records';
 
 beforeEach(() => setState(defaultState()));
@@ -382,5 +383,40 @@ describe('a new session', () => {
     expect(progRemoveSession(k)).toBe(true);
     const k2 = progAddSession('Legs');
     expect(k2).not.toBe(k);
+  });
+});
+
+describe('supersets', () => {
+  it('pairs an exercise with the next one and back again', () => {
+    const k = programme().order[0];
+    const [a, b] = programme().s[k].x.map((r) => r[0]);
+    expect(progSuperset(k, a)).toBe(true);
+    expect(programme().s[k].x[0][4]).toBe(1);
+    expect(pairedNext(programme().s[k].x, a)).toBe(b);
+    expect(pairedPrev(programme().s[k].x, b)).toBe(a);
+    expect(progSuperset(k, a)).toBe(true);
+    expect(programme().s[k].x[0][4]).toBeUndefined();
+    expect(sameAsDefault(S.prog)).toBe(true); // back to the default exactly
+  });
+  it('cannot pair the last exercise, which has nothing after it', () => {
+    const k = programme().order[0];
+    const x = programme().s[k].x;
+    expect(progSuperset(k, x[x.length - 1][0])).toBe(false);
+  });
+  it('keeps the pairing through a swap, and in a workout started from it', () => {
+    const k = programme().order[0];
+    const [a] = programme().s[k].x.map((r) => r[0]);
+    progSuperset(k, a);
+    expect(progSwapExercise(k, a, 'incline')).toBe(true);
+    expect(programme().s[k].x[0]).toEqual(['incline', expect.any(Number), expect.any(String), expect.any(Number), 1]);
+  });
+  it('keeps only a real pairing flag when a saved programme is cleaned', () => {
+    const p = defaultProgramme();
+    const k = p.order[0];
+    (p.s[k].x[0] as unknown[])[4] = 1;
+    (p.s[k].x[1] as unknown[])[4] = 'yes';
+    const c = cleanProgramme(p)!;
+    expect(c.s[k].x[0][4]).toBe(1);
+    expect(c.s[k].x[1].length).toBe(4);
   });
 });

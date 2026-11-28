@@ -28,7 +28,7 @@ export interface SetRow { kg: number | ''; r: number | ''; ok: 0 | 1; rir?: numb
 /** plan: this workout's own exercises as [exercise, sets, reps, rest seconds], given when the workout starts so
  * later programme edits never change it, and replaced when an exercise is swapped, added or removed mid-workout.
  * name, min: another activity (day "other"): what it was and for how many minutes. */
-export interface Session { id: string; day: string; date: string; ex: Record<string, SetRow[]>; plan?: [string, number, string, number][]; name?: string; min?: number; t0: number; t1?: number; done: 0 | 1 }
+export interface Session { id: string; day: string; date: string; ex: Record<string, SetRow[]>; plan?: Prescription[]; name?: string; min?: number; t0: number; t1?: number; done: 0 | 1 }
 
 export interface State {
   v: 2;
@@ -79,7 +79,9 @@ export function cleanProgramme(p: unknown): Programme | undefined {
     const x: Prescription[] = [];
     for (const row of rows) {
       if (!Array.isArray(row) || typeof row[0] !== 'string' || !row[0]) continue;
-      x.push([row[0], clampInt(row[1], 1, 20, 3), String(row[2] ?? '8-12').slice(0, 20) || '8-12', clampInt(row[3], 0, 600, 90)]);
+      const rx: Prescription = [row[0], clampInt(row[1], 1, 20, 3), String(row[2] ?? '8-12').slice(0, 20) || '8-12', clampInt(row[3], 0, 600, 90)];
+      if (row[4] === 1) rx.push(1);
+      x.push(rx);
     }
     s[k] = { n: String(v.n ?? '').slice(0, 40) || 'Session', t: String(v.t ?? '').slice(0, 40), x };
   }
