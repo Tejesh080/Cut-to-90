@@ -4,7 +4,8 @@ import '@fontsource/host-grotesk/500.css';
 import '@fontsource/host-grotesk/600.css';
 import '@fontsource/host-grotesk/700.css';
 import './styles.css';
-import { ACT, FORMS, S, closeSheet, flushSave, go, render, reportError, route, setState, sheet, tab } from './app';
+import { ACT, FORMS, S, closeSheet, flushSave, go, render, reportError, route, setAfterSave, setState, sheet, tab } from './app';
+import { pushWidget } from './widget';
 import { initNative, isNative, setHaptics } from './native';
 import { startCrashReports } from './crash';
 import { applyTextScale } from './textscale';
@@ -97,6 +98,9 @@ applyTextScale();
   route();
   void syncSteps();
   requestPersist();
+  // The home screen widget shows today's numbers: refresh it on start and after every save.
+  setAfterSave((st) => pushWidget(st, today()));
+  pushWidget(S, today());
   startCrashReports(S.prefs.crash !== false, typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev', isNative() ? 'android' : 'web');
   void initNative({
     state: () => ({ sheetOpen: !!sheet, tab }),
