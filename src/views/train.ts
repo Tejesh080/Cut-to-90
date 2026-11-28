@@ -29,7 +29,7 @@ import { tw, twAttr } from '../motion';
 import type { Session, SetRow } from '../state';
 import { $, DAYN, DAYS, LOCALE, addDays, esc, fmt, nice, num, pad, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
 import { EX, sameAsDefault, topOfRange, type Prescription } from '../data/workouts';
-import { isBarbell, plateText } from '../plates';
+import { isBarbell, plateText, warmupText } from '../plates';
 import { askRestAlerts, haptic, isNative } from '../native';
 import { stepGoal } from '../steps';
 import { videoSrc } from '../video';
@@ -158,6 +158,12 @@ function plateLine(k: string, sets: SetRow[]) {
   return w ? plateText(+w.kg) : '';
 }
 
+/** Warm-up sets for a barbell lift, from the first set's weight, until the first set is done. */
+function warmLine(k: string, sets: SetRow[]) {
+  if (!isBarbell(k, exOf(k).n) || sets.some((x) => x.ok)) return '';
+  return warmupText(+(sets[0]?.kg || 0));
+}
+
 function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count: number, isCur: boolean) {
   const e = exOf(k),
     ek = esc(k), // a key from a restored backup can hold anything, so it is escaped wherever it goes into the page
@@ -175,7 +181,7 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
     fin = sets.length > 0 && sets.every((x) => x.ok);
   return `<div class="ex${isCur ? ' cur' : ''}${fin ? ' fin' : ''}" id="${exDomId(k)}"><span class="exn">${isCur ? 'Now · ' : ''}${i + 1} of ${count}</span><div class="exh"><h3>${esc(e.n)}</h3>${fin ? `<span class="tgt ok">${tickSvg}Done</span>` : `<span class="tgt">${setsReps(n, range)}</span>`}</div>
   <small>${e.m} · rest ${rest >= 120 ? rest / 60 + ' min' : rest + ' s'}</small>
-  <p class="hint">${hint}</p>${!sec && isBarbell(k, e.n) ? `<p class="plates num" aria-live="polite">${plateLine(k, sets)}</p>` : ''}
+  <p class="hint">${hint}</p>${!sec && isBarbell(k, e.n) ? `<p class="plates num" aria-live="polite">${plateLine(k, sets)}</p><p class="plates warm num">${warmLine(k, sets)}</p>` : ''}
   <div class="sets"><div class="set seth"><span></span><span>${sec ? 'Added kg' : 'kg'}</span><span>${sec ? 'Seconds' : 'Reps'}</span><span></span></div>
   ${sets.map((x, i) => `<div class="set ${x.ok ? 'done' : ''}"><span>${i + 1}</span><input aria-label="Set ${i + 1} weight" type="number" inputmode="decimal" step="0.5" min="0" value="${x.kg ?? ''}" data-set="${ek}|${i}|kg" placeholder="kg"><input aria-label="Set ${i + 1} reps" type="number" inputmode="numeric" min="0" value="${x.r ?? ''}" data-set="${ek}|${i}|r" placeholder="${tp ?? ''}"><button class="chk" data-act="tickset" data-k="${ek}|${i}" aria-pressed="${!!x.ok}" aria-label="Set ${i + 1} done">${tickSvg}</button></div>`).join('')}</div>
   <div class="row exacts" style="margin-top:10px">${e.c.length ? `<button class="ghost" data-act="form" data-k="${ek}" aria-expanded="${open}">${open ? 'Hide how-to' : 'How to do it'}</button>` : ''}<button class="ghost" data-act="addset" data-k="${ek}">Add set</button><button class="ghost" data-act="exchg" data-k="${ek}" aria-label="Swap or remove ${esc(e.n)}">Change</button></div>
@@ -771,6 +777,8 @@ if (typeof document !== 'undefined') {
     const k = t.dataset.set.slice(0, t.dataset.set.lastIndexOf('|', t.dataset.set.lastIndexOf('|') - 1));
     const pl = s ? document.querySelector(`#${CSS.escape(exDomId(k))} .plates`) : null;
     if (pl && s) pl.textContent = plateLine(k, s.ex[k] ?? []);
+    const wl = s ? document.querySelector(`#${CSS.escape(exDomId(k))} .warm`) : null;
+    if (wl && s) wl.textContent = warmLine(k, s.ex[k] ?? []);
   });
   document.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;

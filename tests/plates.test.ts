@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBarbell, plateText, plates } from '../src/plates';
+import { isBarbell, plateText, plates, warmupText, warmups } from '../src/plates';
 
 describe('plate maths', () => {
   it('splits the weight over the bar into plates for each side, biggest first', () => {
@@ -25,5 +25,23 @@ describe('plate maths', () => {
     expect(isBarbell('deadlift', 'Deadlift')).toBe(true);
     expect(isBarbell('curl', 'Dumbbell biceps curl')).toBe(false);
     expect(isBarbell('c-1', 'My barbell shrug')).toBe(true);
+  });
+});
+
+describe('warm-up sets', () => {
+  it('ramps from the empty bar to about 80% of the working weight in 2.5 kg steps', () => {
+    expect(warmups(100)).toEqual([[20, 10], [40, 5], [60, 3], [80, 2]]);
+    expect(warmups(62.5)).toEqual([[20, 10], [25, 5], [37.5, 3], [50, 2]]);
+  });
+  it('drops steps that round to the same weight or below the bar', () => {
+    expect(warmups(40)).toEqual([[20, 10], [25, 3], [32.5, 2]]);
+  });
+  it('gives none for light working weights', () => {
+    expect(warmups(30)).toEqual([]);
+    expect(warmups(0)).toEqual([]);
+  });
+  it('writes the line shown before the first set', () => {
+    expect(warmupText(100)).toBe('Warm up: 20 × 10, 40 × 5, 60 × 3, 80 × 2');
+    expect(warmupText(30)).toBe('');
   });
 });
