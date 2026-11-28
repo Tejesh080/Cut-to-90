@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Session, SetRow } from '../src/state';
 import type { Prescription } from '../src/data/workouts';
-import { restLeft, sessionProgress, sessionPrs, restAlert, sessionSummary } from '../src/session';
+import { restLeft, sessionProgress, sessionPrs, restAlert, rirOf, sessionSummary } from '../src/session';
 
 const PLAN: Prescription[] = [
   ['bench', 2, '5-8', 150],
@@ -197,5 +197,14 @@ describe('rest alert while the app is in the background', () => {
     expect(restAlert(null, 0)).toBeNull();
     expect(restAlert({ end: 100_000, total: 90, name: 'Squat' }, 100_000)).toBeNull();
     expect(restAlert({ end: 100_000, total: 90, name: 'Squat', done: true }, 50_000)).toBeNull();
+  });
+});
+
+describe('reps left in the tank', () => {
+  it('reads 0 to 3 from a set, and nothing from old sets or bad values', () => {
+    expect(rirOf({ kg: 60, r: 8, ok: 1, rir: 2 })).toBe(2);
+    expect(rirOf({ kg: 60, r: 8, ok: 1 })).toBeNull();
+    expect(rirOf({ kg: 60, r: 8, ok: 1, rir: 9 } as never)).toBeNull();
+    expect(rirOf({ kg: 60, r: 8, ok: 1, rir: 'x' } as never)).toBeNull();
   });
 });

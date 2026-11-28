@@ -24,7 +24,7 @@ import {
 } from '../logic';
 import { forDayLabel, pickedDay } from '../foodlog';
 import { EDIT_DAYS_BACK } from '../entryedit';
-import { addExercise, alternatives, customKey, exOf, planOf, removeExercise, restLeft, sessionProgress, sessionSummary, swapExercise } from '../session';
+import { addExercise, alternatives, customKey, exOf, planOf, removeExercise, restLeft, rirOf, sessionProgress, sessionSummary, swapExercise } from '../session';
 import { tw, twAttr } from '../motion';
 import type { Session, SetRow } from '../state';
 import { $, DAYN, DAYS, LOCALE, addDays, esc, fmt, nice, num, pad, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
@@ -158,6 +158,20 @@ function plateLine(k: string, sets: SetRow[]) {
   return w ? plateText(+w.kg) : '';
 }
 
+/** The set just ticked, whose "reps left" question shows under it until answered or the next set is ticked. */
+let askRir: { ex: string; i: number } | null = null;
+const RIR_OPTS: [number, string][] = [
+  [0, '0'],
+  [1, '1'],
+  [2, '2'],
+  [3, '3+'],
+];
+function rirAsk(k: string, ek: string) {
+  if (askRir?.ex !== k) return '';
+  const i = askRir.i;
+  return `<div class="rirq" role="group" aria-label="Set ${i + 1}: how many more reps could you have done?"><span>Reps left in you?</span>${RIR_OPTS.map(([n, t]) => `<button class="chip" data-act="setrir" data-k="${ek}|${i}|${n}">${t}</button>`).join('')}</div>`;
+}
+
 /** Warm-up sets for a barbell lift, from the first set's weight, until the first set is done. */
 function warmLine(k: string, sets: SetRow[]) {
   if (!isBarbell(k, exOf(k).n) || sets.some((x) => x.ok)) return '';
@@ -173,7 +187,7 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
     sec = /s$/.test(range);
   let hint = 'First time: pick a weight you could lift for 2 more reps than the target.';
   if (last) {
-    const ls = last.map((x) => `${x.kg || 0}${sec ? '' : ' kg'} × ${x.r || 0}`).join(', ');
+    const ls = last.map((x) => `${x.kg || 0}${sec ? '' : ' kg'} × ${x.r || 0}${rirOf(x) != null ? ` (${rirOf(x) === 3 ? '3+' : rirOf(x)} left)` : ''}`).join(', ');
     const hit = tp != null && last.length >= n && last.every((x) => +x.r >= tp);
     hint = `Last time: ${ls}. ` + (hit ? (sec ? 'Add 10 seconds or a plate on your back.' : 'You hit the top of the range: add 2.5 kg or the next dumbbell.') : 'Beat it by one rep on at least one set.');
   }
@@ -183,7 +197,7 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
   <small>${e.m} · rest ${rest >= 120 ? rest / 60 + ' min' : rest + ' s'}</small>
   <p class="hint">${hint}</p>${!sec && isBarbell(k, e.n) ? `<p class="plates num" aria-live="polite">${plateLine(k, sets)}</p><p class="plates warm num">${warmLine(k, sets)}</p>` : ''}
   <div class="sets"><div class="set seth"><span></span><span>${sec ? 'Added kg' : 'kg'}</span><span>${sec ? 'Seconds' : 'Reps'}</span><span></span></div>
-  ${sets.map((x, i) => `<div class="set ${x.ok ? 'done' : ''}"><span>${i + 1}</span><input aria-label="Set ${i + 1} weight" type="number" inputmode="decimal" step="0.5" min="0" value="${x.kg ?? ''}" data-set="${ek}|${i}|kg" placeholder="kg"><input aria-label="Set ${i + 1} reps" type="number" inputmode="numeric" min="0" value="${x.r ?? ''}" data-set="${ek}|${i}|r" placeholder="${tp ?? ''}"><button class="chk" data-act="tickset" data-k="${ek}|${i}" aria-pressed="${!!x.ok}" aria-label="Set ${i + 1} done">${tickSvg}</button></div>`).join('')}</div>
+  ${sets.map((x, i) => `<div class="set ${x.ok ? 'done' : ''}"><span>${i + 1}</span><input aria-label="Set ${i + 1} weight" type="number" inputmode="decimal" step="0.5" min="0" value="${x.kg ?? ''}" data-set="${ek}|${i}|kg" placeholder="kg"><input aria-label="Set ${i + 1} reps" type="number" inputmode="numeric" min="0" value="${x.r ?? ''}" data-set="${ek}|${i}|r" placeholder="${tp ?? ''}"><button class="chk" data-act="tickset" data-k="${ek}|${i}" aria-pressed="${!!x.ok}" aria-label="Set ${i + 1} done">${tickSvg}</button></div>${askRir?.i === i ? rirAsk(k, ek) : ''}`).join('')}</div>
   <div class="row exacts" style="margin-top:10px">${e.c.length ? `<button class="ghost" data-act="form" data-k="${ek}" aria-expanded="${open}">${open ? 'Hide how-to' : 'How to do it'}</button>` : ''}<button class="ghost" data-act="addset" data-k="${ek}">Add set</button><button class="ghost" data-act="exchg" data-k="${ek}" aria-label="Swap or remove ${esc(e.n)}">Change</button></div>
   ${open && e.c.length ? `${player(k)}<ul class="cues">${e.c.map((c) => `<li>${c}</li>`).join('')}</ul>${videoOn.has(k) ? `<button class="link" data-act="vstop" data-k="${ek}">Close video</button>` : `<button class="link" data-act="vphoto" data-k="${ek}">${photoOn.has(k) ? 'Stop photo demo' : 'Show start and end positions instead'}</button>`}` : ''}</div>`;
 }
@@ -687,6 +701,8 @@ act({
     const x = s.ex[ex][+i];
     x.ok = x.ok ? 0 : 1;
     const rx = planOf(s).find((e) => e[0] === ex)!;
+    askRir = x.ok && !/s$/.test(rx[2]) ? { ex, i: +i } : null;
+    if (!x.ok) delete x.rir;
     if (x.ok) {
       haptic('tap');
       if (x.r === '' || x.r == null) {
@@ -695,6 +711,18 @@ act({
       }
       startRest(rx[3], exOf(ex).n);
     }
+    save();
+    render(true);
+  },
+  setrir(k) {
+    const j = k.lastIndexOf('|'),
+      h = k.lastIndexOf('|', j - 1);
+    const s = cur(),
+      x = s?.ex[k.slice(0, h)]?.[+k.slice(h + 1, j)];
+    if (!x) return;
+    x.rir = +k.slice(j + 1);
+    askRir = null;
+    haptic('tap');
     save();
     render(true);
   },
