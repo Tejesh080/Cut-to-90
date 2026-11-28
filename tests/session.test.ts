@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Session, SetRow } from '../src/state';
 import type { Prescription } from '../src/data/workouts';
-import { restLeft, sessionProgress, sessionPrs, restAlert, rirOf, sessionSummary } from '../src/session';
+import { restLeft, sessionProgress, sessionPrs, nextStep, restAlert, rirOf, sessionSummary } from '../src/session';
 
 const PLAN: Prescription[] = [
   ['bench', 2, '5-8', 150],
@@ -206,5 +206,24 @@ describe('reps left in the tank', () => {
     expect(rirOf({ kg: 60, r: 8, ok: 1 })).toBeNull();
     expect(rirOf({ kg: 60, r: 8, ok: 1, rir: 9 } as never)).toBeNull();
     expect(rirOf({ kg: 60, r: 8, ok: 1, rir: 'x' } as never)).toBeNull();
+  });
+});
+
+describe('what to do next time', () => {
+  const set = (r: number, rir?: number) => ({ kg: 60, r, ok: 1 as const, ...(rir != null ? { rir } : {}) });
+  it('adds weight once every set reached the top of the range', () => {
+    expect(nextStep([set(12), set(12), set(12)], 3, 12, false)).toBe('You hit the top of the range: add 2.5 kg or the next dumbbell.');
+  });
+  it('adds more when every set had 2 or more reps left', () => {
+    expect(nextStep([set(12, 2), set(12, 3), set(12, 2)], 3, 12, false)).toBe('You hit the top of the range with reps to spare: add 5 kg or two dumbbell steps.');
+  });
+  it('keeps the weight when the top was not reached', () => {
+    expect(nextStep([set(12), set(10), set(9)], 3, 12, false)).toBe('Beat it by one rep on at least one set.');
+  });
+  it('suggests the same weight again when the last set went to failure short of the range', () => {
+    expect(nextStep([set(9, 1), set(8, 0), set(6, 0)], 3, 12, false)).toBe('Same weight again and aim for one more rep. If reps keep dropping, rest a little longer.');
+  });
+  it('adds time for timed exercises', () => {
+    expect(nextStep([set(45), set(45), set(45)], 3, 45, true)).toBe('Add 10 seconds or a plate on your back.');
   });
 });
