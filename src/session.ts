@@ -67,6 +67,15 @@ export function restLeft(r: { end: number; total: number }, now: number) {
   return { left: Math.ceil(ms / 1000), frac: Math.min(1, Math.max(0, ms / (r.total * 1000))) };
 }
 
+/**
+ * The notification to show at the end of a rest while the app is in the background, or null when there is nothing
+ * to wait for. The page's own timer can't run then, so the phone shows this instead.
+ */
+export function restAlert(r: { end: number; total: number; name: string; done?: boolean } | null, now: number) {
+  if (!r || r.done || r.end <= now) return null;
+  return { at: r.end, title: 'Rest over', body: `Next set of ${r.name}` };
+}
+
 // ---------- the person's own programme ----------
 /**
  * The one place the programme is read: the person's edited copy once they have changed anything, otherwise a

@@ -52,6 +52,7 @@ interface NativeHooks {
   closeSheet: () => void;
   goToday: () => void;
   onPause: () => void;
+  onResume?: () => void;
   /** A reminder notification was tapped. */
   onReminder?: (kind: RemindKind) => void;
 }
@@ -66,6 +67,10 @@ export async function initNative(h: NativeHooks) {
     else void App.exitApp();
   });
   await App.addListener('pause', () => h.onPause());
+  if (h.onResume) {
+    const r = h.onResume;
+    await App.addListener('resume', () => r());
+  }
   if (h.onReminder) {
     const go = h.onReminder;
     await LocalNotifications.addListener('localNotificationActionPerformed', (a) => {
@@ -100,6 +105,34 @@ export async function scheduleReminders(plan: Planned[]) {
   await LocalNotifications.schedule({
     notifications: plan.map((r) => ({ id: r.id, title: r.title, body: r.body, schedule: { at: r.at, allowWhileIdle: true }, smallIcon: 'ic_stat_cut90', iconColor: '#111214', extra: { kind: r.kind } })),
   });
+}
+
+// ---------- rest alert ----------
+/** One id for the rest alert, outside the reminders' range, so the two never cancel each other. */
+const REST_ID = 9500;
+
+/**
+ * Shows "Rest over" at the end of a rest while the app is in the background. Never asks for permission here:
+ * that happens when the first rest starts (`askRestAlerts()`).
+ */
+export async function scheduleRestAlert(a: { at: number; title: string; body: string } | null) {
+  if (!a || !(await notificationsAllowed(false))) return;
+  try {
+    await LocalNotifications.schedule({ notifications: [{ id: REST_ID, title: a.title, body: a.body, schedule: { at: new Date(a.at), allowWhileIdle: true }, smallIcon: 'ic_stat_cut90', iconColor: '#111214' }] });
+  } catch {
+    /* the rest still ends on screen */
+  }
+}
+export async function cancelRestAlert() {
+  if (!isNative()) return;
+  await LocalNotifications.cancel({ notifications: [{ id: REST_ID }] }).catch(() => {});
+}
+let askedRest = false;
+/** Asks once per app start, at the first rest, so the phone can say when a rest ends while it is locked. */
+export function askRestAlerts() {
+  if (askedRest || !isNative()) return;
+  askedRest = true;
+  void notificationsAllowed(true);
 }
 
 // ---------- saving files ----------
