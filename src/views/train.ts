@@ -30,6 +30,7 @@ import { tw, twAttr } from '../motion';
 import type { Session, SetRow } from '../state';
 import { $, DAYN, DAYS, LOCALE, addDays, esc, fmt, nice, num, pad, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
 import { EX, sameAsDefault, topOfRange, type Prescription } from '../data/workouts';
+import { weekMuscleSets } from '../muscles';
 import { isBarbell, plateText, warmupText } from '../plates';
 import { askRestAlerts, haptic, isNative } from '../native';
 import { stepGoal } from '../steps';
@@ -99,6 +100,7 @@ export function vTrain() {
   <p class="note">Ringed days are gym days. ${doneN} of ${days.length} sessions done this week.</p>
   <div class="card nextup"><span class="upill">Up next</span><h2>${esc(next.n)}</h2><p class="note" style="margin:0">${esc(next.t)} · ${next.x.length} exercises · about an hour plus a 10 to 15 minute walk</p>
   ${exl(nd)}<div class="row" style="margin-top:10px">${goBtn(nd, true)}<button class="ghost" data-act="progedit" data-k="${esc(nd)}" aria-label="Edit ${esc(next.n)}">Edit</button></div></div>
+  ${muscleCard(d)}
   <div class="card actcard"><span><b>Did something else?</b><small>A walk, a run, a sport or a home workout counts for your week too.</small></span><button class="ghost" data-act="actopen">Log it</button></div>
   <div class="sec"><h2>The rotation</h2><small>Miss a day and the next one waits</small></div>
   <div class="stack12">${p.order
@@ -150,6 +152,16 @@ function player(k: string) {
   const photo = photoOn.has(k);
   const label = photo ? 'Start position' : navigator.onLine ? 'Tap to play video' : 'Offline: tap for start and end positions';
   return `<button class="player ${photo ? 'photo' : ''}" data-act="vplay" data-k="${esc(k)}" aria-label="${photo ? 'Stop demo' : 'Play ' + esc(e.n) + ' video'}"><i class="f0" style="background-image:url(demos/${esc(k)}.jpg)"></i><i class="f1" style="background-image:url(demos/${esc(k)}.jpg)"></i><span class="ph">${label}</span>${photo ? '' : '<span class="pb"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg></span>'}</button>`;
+}
+
+/** Working sets per muscle group this week, against the 10 to 20 a week most people grow well on. */
+function muscleCard(d: string) {
+  const w = weekMuscleSets(sessions(), d);
+  if (!w.length) return '';
+  const n = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
+  return `<div class="card musc"><h3>Sets per muscle this week</h3><ul>${w
+    .map((x) => `<li><span>${x.m}</span><i class="mbar" aria-hidden="true"><i style="width:${Math.min(100, (x.sets / 20) * 100).toFixed(0)}%" class="${x.sets >= 10 ? 'ok' : ''}"></i></i><b class="num">${n(x.sets)}</b></li>`)
+    .join('')}</ul><p class="note" style="margin:8px 0 0">Most people grow well on about 10 to 20 hard sets per muscle a week. The mark is 10 sets. A muscle listed second on an exercise counts half.</p></div>`;
 }
 
 /** "Superset: straight on to Rope pushdown" or "Superset with Bench press" for an exercise in a pair. */
