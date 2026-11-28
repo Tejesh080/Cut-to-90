@@ -99,6 +99,94 @@ const clampInt = (v: unknown, lo: number, hi: number, dflt: number) => {
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
 };
 
+const isObj = (x: unknown): x is Record<string, any> => !!x && typeof x === 'object' && !Array.isArray(x);
+/** A number from a save, also when a hand-edited backup holds it as text. Undefined when it is not a usable number. */
+const num = (x: unknown, min = 0): number | undefined => {
+  const n = typeof x === 'string' && x.trim() ? Number(x) : x;
+  return typeof n === 'number' && Number.isFinite(n) && n >= min ? n : undefined;
+};
+let fixId = 0;
+
+/** A logged food made safe for every screen, or null when it is not one: a name, a meal, a time and a row of numbers (null where unknown). */
+export function cleanEntry(x: unknown, date: string): Entry | null {
+  if (!isObj(x)) return null;
+  const v = Array.isArray(x.v) ? x.v : [];
+  return {
+    ...x,
+    id: typeof x.id === 'string' && x.id ? x.id : `fix${date}${fixId++}`,
+    slot: SLOTS.includes(x.slot) ? x.slot : 's',
+    name: typeof x.name === 'string' ? x.name : 'Food',
+    fid: x.fid ?? null,
+    g: num(x.g) ?? null,
+    // A value that is not a number becomes null (no data); a short row reads as 0 for what it lacks (val()).
+    v: v.every((n) => n === null || typeof n === 'number') ? v : v.map((n) => num(n, -Infinity) ?? null),
+    t: num(x.t) ?? 0,
+  } as Entry;
+}
+
+/**
+ * A workout made safe, or null when it is not one. A finished gym workout from before a workout carried its own
+ * list is frozen with the built-in programme it could only have come from, so editing the programme later never
+ * changes what a past workout shows.
+ */
+export function cleanSession(id: string, x: unknown): Session | null {
+  if (!isObj(x) || typeof x.day !== 'string') return null;
+  const ex = isObj(x.ex) ? Object.fromEntries(Object.entries(x.ex).filter(([, sets]) => Array.isArray(sets))) : {};
+  const s = { ...x, id: typeof x.id === 'string' ? x.id : id, ex } as Session;
+  if (s.done && !s.plan && s.day !== 'other' && PROG[s.day]) {
+    s.plan = PROG[s.day].x.map((p): Prescription => [...p]);
+    s.name ??= PROG[s.day].n;
+  }
+  return s;
+}
+
+/**
+ * Days made safe for every screen: each day an object with a list of foods, each food with a name, a meal, a time
+ * and a full row of numbers, steps and water as numbers. Anything that cannot be read is left out; the rest is kept.
+ */
+function cleanDays(raw: unknown): Record<string, DayLog> {
+  const out: Record<string, DayLog> = {};
+  if (!isObj(raw)) return out;
+  for (const [date, L] of Object.entries(raw)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isObj(L)) continue;
+    const e = (Array.isArray(L.e) ? L.e : []).map((x) => cleanEntry(x, date)).filter((x): x is Entry => !!x);
+    const day: DayLog = { ...L, e } as DayLog;
+    const st = num(L.st);
+    if (st != null) day.st = Math.round(st);
+    else delete day.st;
+    const w = num(L.w);
+    if (w != null && w > 0) day.w = Math.round(w);
+    else delete day.w;
+    if (L.steps !== 0 && L.steps !== 1) delete day.steps;
+    if (!isObj(L.hide)) delete day.hide;
+    out[date] = day;
+  }
+  return out;
+}
+
+/** Workouts made safe; a workout that cannot be read is left out. */
+function cleanLifts(raw: unknown): Record<string, Session> {
+  const out: Record<string, Session> = {};
+  if (!isObj(raw)) return out;
+  for (const [id, x] of Object.entries(raw)) {
+    const c = cleanSession(id, x);
+    if (c) out[id] = c;
+  }
+  return out;
+}
+
+/** Settings a screen reads as numbers or lists, put back to their defaults when a backup holds something else. */
+function cleanPrefs(p: State['prefs'], dflt: State['prefs']): State['prefs'] {
+  const out = { ...p };
+  if (!Array.isArray(out.gymDays) || !out.gymDays.every((n) => Number.isInteger(n) && n >= 0 && n <= 6)) out.gymDays = [...dflt.gymDays];
+  for (const k of ['stepGoal', 'waterGoal'] as const) {
+    const n = num(out[k], 1);
+    if (n == null) delete out[k];
+    else out[k] = n;
+  }
+  return out;
+}
+
 /** Fill any missing keys so older or partial saves keep working. */
 export function migrate(raw: unknown): State {
   const d = defaultState();
@@ -107,29 +195,23 @@ export function migrate(raw: unknown): State {
   // Saves from before version 3 came from the Adelaide app: keep them in dollars with the Adelaide starter list.
   const legacy = r.prefs?.currency == null;
   const items = Array.isArray(r.shop?.items) ? r.shop!.items : legacy ? SHOP_TEMPLATE.map((i) => ({ ...i })) : d.shop.items;
-  const lifts = r.lifts && typeof r.lifts === 'object' ? r.lifts : {};
-  // Finished gym workouts from before a workout carried its own list are frozen here, so editing the programme
-  // later never changes what a past workout shows. They could only have come from the built-in programme.
-  for (const s of Object.values(lifts)) {
-    if (s && s.done && !s.plan && s.day !== 'other' && PROG[s.day]) {
-      s.plan = PROG[s.day].x.map((x): Prescription => [...x]);
-      s.name ??= PROG[s.day].n;
-    }
-  }
+  const lifts = cleanLifts(r.lifts);
   return {
     ...d,
     ...r,
     v: 2,
     targets: { ...d.targets, ...(r.targets ?? {}) },
-    prefs: { ...d.prefs, ...(r.prefs ?? {}), currency: r.prefs?.currency ?? (legacy ? 'AUD' : 'INR') },
+    prefs: cleanPrefs({ ...d.prefs, ...(isObj(r.prefs) ? r.prefs : {}), currency: r.prefs?.currency ?? (legacy ? 'AUD' : 'INR') }, d.prefs),
     shop: { ...d.shop, ...(r.shop ?? {}), items },
-    days: r.days && typeof r.days === 'object' ? r.days : {},
-    weights: r.weights && typeof r.weights === 'object' ? r.weights : {},
+    days: cleanDays(r.days),
+    weights: Object.fromEntries(Object.entries(isObj(r.weights) ? r.weights : {}).flatMap(([k, kg]) => (num(kg, 1) != null ? [[k, num(kg, 1)!]] : []))),
     myFoods: Array.isArray(r.myFoods) ? r.myFoods : [],
     recent: Array.isArray(r.recent) ? r.recent : [],
     lifts,
     prep: r.prep && typeof r.prep === 'object' ? r.prep : {},
-    used: r.used && typeof r.used === 'object' ? r.used : {},
+    used: isObj(r.used) ? r.used : {},
+    // The workout in progress must exist and not be finished, or Train would show a workout that is not there.
+    active: typeof r.active === 'string' && lifts[r.active] && !lifts[r.active].done ? r.active : null,
     prog: ownProgramme(r.prog),
   };
 }

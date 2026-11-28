@@ -1,0 +1,193 @@
+import { describe, expect, it } from 'vitest';
+import { S, setState } from '../src/app';
+import { migrate, type State } from '../src/state';
+import { NKEYS } from '../src/nutrients';
+import { dayTotals, sessionName, isGymSession, trainedDays, weekLogged } from '../src/logic';
+import { planOf, programme, rirOf } from '../src/session';
+import { stepGoal, stepsShown, stepsDone } from '../src/steps';
+import { waterGoal, waterOf } from '../src/water';
+import { widgetData } from '../src/widget';
+import { foodLogCsv } from '../src/export';
+import { draftOf } from '../src/entryedit';
+import { applyRecord, toRecords } from '../src/sync/records';
+import { logDays, weekSummary } from '../src/foodlog';
+import { lastGrams } from '../src/usage';
+
+// Backups, the app's own save and sync records written by older versions must keep loading, and every screen must
+// work on them. Each test below is a State field added since November: a save from before it, and odd values a
+// hand-edited or broken backup could hold.
+
+const v = (kcal: number, protein = 0) => NKEYS.map((k) => (k === 'kcal' ? kcal : k === 'protein' ? protein : 0));
+const T = '2026-11-28';
+
+/** A backup as the app wrote it on 25 November: before steps counts, water, programme edits, usage, rir and plans on workouts. */
+function nov25(): unknown {
+  return JSON.parse(
+    JSON.stringify({
+      v: 2,
+      profile: { sex: 'm', age: 30, heightCm: 178, startKg: 100, goalKg: 90, activity: 1.55, pace: 0.5, diet: 'veg' },
+      targets: { kcal: 2200, protein: 160, carbs: 220, fat: 60, fibre: 30 },
+      prefs: { plan: true, gymDays: [0, 1, 3, 4], haptics: true, currency: 'INR', adjusted: '2026-11-20' },
+      days: {
+        '2026-11-24': { e: [{ id: 'a1', slot: 'b', name: 'Poha', fid: 12, g: 150, v: v(250, 6), t: Date.parse('2026-11-24T08:00') }], steps: 1 },
+        '2026-11-25': { e: [{ id: 'a2', slot: 'l', name: 'Plan lunch', fid: null, g: null, v: v(600, 40), plan: '2-1', t: Date.parse('2026-11-25T13:00') }] },
+      },
+      weights: { '2026-11-24': 99.4, '2026-11-25': 99.1 },
+      myFoods: [],
+      recent: [],
+      shop: { items: [], have: {}, trim: false, checked: '2026-11-24' },
+      lifts: {
+        old: { id: 'old', day: 'UA', date: '2026-11-24', ex: { bench: [{ kg: 60, r: 8, ok: 1 }] }, t0: 1, t1: 2, done: 1 },
+        open: { id: 'open', day: 'LA', date: '2026-11-25', ex: { squat: [{ kg: 80, r: '', ok: 0 }] }, t0: 3, done: 0 },
+      },
+      active: 'open',
+      prep: {},
+    }),
+  );
+}
+
+const load = (raw: unknown) => {
+  const s = migrate(raw);
+  setState(s);
+  return s;
+};
+
+describe('a backup from 25 November', () => {
+  it('loads with every newer field at its default', () => {
+    const s = load(nov25());
+    expect(s.used).toEqual({});
+    expect(s.prog).toBeUndefined();
+    expect(programme().order).toEqual(['UA', 'LA', 'UB', 'LB']);
+    expect(stepGoal(s.prefs)).toBe(10000);
+    expect(waterGoal(s.prefs)).toBe(2000);
+    expect(s.prefs.health).toBeUndefined();
+  });
+
+  it('keeps old step ticks as done, with no water', () => {
+    const s = load(nov25());
+    const L = s.days['2026-11-24'];
+    expect(stepsDone(L, 10000)).toBe(true);
+    expect(stepsShown(L, 10000)).toBe(10000);
+    expect(waterOf(L)).toBe(0);
+  });
+
+  it('freezes finished workouts with the programme of the day, and the open one still has its exercises', () => {
+    const s = load(nov25());
+    expect(s.lifts.old.plan?.[0][0]).toBe('bench');
+    expect(sessionName(s.lifts.old)).toBe('Upper A');
+    expect(isGymSession(s.lifts.old)).toBe(true);
+    expect(planOf(s.lifts.open).length).toBeGreaterThan(0);
+    expect(rirOf(s.lifts.old.ex.bench[0])).toBeNull();
+    expect(trainedDays('2026-11-24').size).toBe(1);
+  });
+
+  it('works on every screen that reads the data', () => {
+    const s = load(nov25());
+    expect(Math.round(dayTotals('2026-11-25')[0] ?? 0)).toBe(600);
+    expect(weekLogged(T, s.days)).toBe(2);
+    expect(logDays().map((d) => d.date)).toEqual(['2026-11-25', '2026-11-24']);
+    expect(weekSummary(T).days).toBe(2);
+    expect(widgetData(s, '2026-11-25').water).toBe('0 ml / 2 L water');
+    expect(foodLogCsv(s.days).split('\n').length).toBeGreaterThan(2);
+    expect(lastGrams(s.used, { id: 12, name: 'Poha', src: 'i', v: v(160), portions: [['1 plate', 150]] })).toBeGreaterThan(0);
+  });
+
+  it('opens an old plan meal for editing, though it was saved before meals kept their items', () => {
+    const s = load(nov25());
+    const d = draftOf('2026-11-25', s.days['2026-11-25'].e[0]);
+    expect(d.name).toBe('Plan lunch');
+  });
+
+  it('syncs: its records rebuild the same state', () => {
+    const s = load(nov25());
+    const recs = toRecords(s);
+    const fresh = migrate({ ...(nov25() as object), days: {}, weights: {}, lifts: {} }) as State;
+    for (const r of recs.values()) applyRecord(fresh, r.kind, r.id, r.data);
+    expect(Object.keys(fresh.days).sort()).toEqual(Object.keys(s.days).sort());
+    expect(fresh.weights).toEqual(s.weights);
+    // The workout in progress stays on this phone; finished ones sync.
+    expect(Object.keys(fresh.lifts)).toEqual(['old']);
+    expect(fresh.days['2026-11-24'].steps).toBe(1);
+  });
+});
+
+describe('a damaged or hand-edited backup', () => {
+  /** Everything a screen reads must still be the right type after loading. */
+  function broken(): unknown {
+    const b = nov25() as Record<string, any>;
+    b.days['2026-11-26'] = { steps: 1 }; // no food list
+    b.days['2026-11-27'] = { e: null, st: '7000', w: '500' }; // numbers as text
+    b.days['bad'] = 'x';
+    b.days['2026-11-24'].e.push(null, { id: 'z', slot: 'b', name: 'No numbers', fid: null, g: null, t: 5 });
+    b.lifts.junk = 'x';
+    b.lifts.noex = { id: 'noex', day: 'UB', date: '2026-11-26', t0: 1, t1: 2, done: 1 };
+    b.prefs.gymDays = 'mon';
+    b.prefs.stepGoal = 'lots';
+    b.prefs.waterGoal = -5;
+    b.used = [1, 2];
+    b.active = 'missing';
+    return b;
+  }
+
+  it('loads, keeping every day and workout that can be read', () => {
+    const s = load(broken());
+    for (const L of Object.values(s.days)) expect(Array.isArray(L.e)).toBe(true);
+    expect(s.days.bad).toBeUndefined();
+    expect(s.days['2026-11-26'].e).toEqual([]);
+    expect(stepsDone(s.days['2026-11-26'], 10000)).toBe(true);
+    expect(s.days['2026-11-24'].e.map((e) => e.name)).toEqual(['Poha', 'No numbers']);
+    expect(s.days['2026-11-24'].e[1].v).toEqual([]);
+    expect(dayTotals('2026-11-24')[0]).toBe(250);
+    expect(s.lifts.junk).toBeUndefined();
+    expect(s.lifts.noex.ex).toEqual({});
+    expect(Array.isArray(s.prefs.gymDays)).toBe(true);
+    expect(s.used).toEqual({});
+    expect(s.active).toBeNull();
+  });
+
+  it('reads numbers saved as text, and ignores values that make no sense', () => {
+    const s = load(broken());
+    expect(stepsShown(s.days['2026-11-27'], stepGoal(s.prefs))).toBe(7000);
+    expect(waterOf(s.days['2026-11-27'])).toBe(500);
+    expect(stepGoal(s.prefs)).toBe(10000);
+    expect(waterGoal(s.prefs)).toBe(2000);
+  });
+
+  it('works on the screens that read the data', () => {
+    const s = load(broken());
+    expect(() => logDays()).not.toThrow();
+    expect(() => weekLogged(T, s.days)).not.toThrow();
+    expect(() => widgetData(s, '2026-11-27')).not.toThrow();
+    expect(() => foodLogCsv(s.days)).not.toThrow();
+    expect(() => toRecords(s)).not.toThrow();
+    expect(() => trainedDays('2026-11-26')).not.toThrow();
+    expect(planOf(S.lifts.noex).length).toBeGreaterThan(0);
+  });
+
+  it('still loads nothing at all, or something that is not a save, as a new start', () => {
+    for (const raw of [null, undefined, 'x', 3, []]) expect(migrate(raw).days).toEqual({});
+  });
+});
+
+describe('sync records from a phone on an older version', () => {
+  it('freezes a finished workout that came without its exercise list, like a backup does', () => {
+    const s = load(nov25());
+    // The person has changed Upper A on this phone since.
+    s.prog = { order: ['UA'], s: { UA: { n: 'My upper', t: '', x: [['curl', 3, '10-12', 60]] } } };
+    applyRecord(s, 'session', 'w9', { id: 'w9', day: 'UA', date: '2026-11-20', ex: { bench: [{ kg: 60, r: 8, ok: 1 }] }, t0: 1, t1: 2, done: 1 });
+    expect(planOf(s.lifts.w9)[0][0]).toBe('bench');
+    expect(sessionName(s.lifts.w9)).toBe('Upper A');
+  });
+  it('ignores a workout record it cannot read', () => {
+    const s = load(nov25());
+    applyRecord(s, 'session', 'bad', { nonsense: true });
+    expect(s.lifts.bad).toBeUndefined();
+  });
+  it('reads a food record whose numbers were saved as text', () => {
+    const s = load(nov25());
+    applyRecord(s, 'entry', 'e9', { id: 'e9', slot: 'd', name: 'Dal', fid: null, g: null, v: ['300', 'x'], t: 9, day: '2026-11-26' });
+    const e = s.days['2026-11-26'].e[0];
+    expect(e.v).toEqual([300, null]);
+    expect(Math.round(dayTotals('2026-11-26')[0] ?? 0)).toBe(300);
+  });
+});

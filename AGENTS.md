@@ -47,7 +47,7 @@ Vanilla TypeScript (strict) with Vite 8. No UI framework. Capacitor 8 wraps the 
 - Keep the existing style: template strings, `esc()` on every user or database string put into HTML, `data-act` delegation. No new frameworks or state libraries without asking.
 - Never set `server.hostname` or `server.url` in `capacitor.config.ts`. The app's internal address must stay `https://localhost`, or users lose their on-device data.
 - `appId` `com.cutto90.app` is a placeholder. Do not change it without the owner's say-so; it becomes permanent at the first Play upload.
-- Old saves must keep loading. Any change to `State` needs a `migrate()` path and a test.
+- Old saves must keep loading. Any change to `State` needs a `migrate()` path and a test in `tests/backups.test.ts`, which loads a backup from 25 November and a damaged one through restore, start-up and sync. `migrate()` makes every day, food and workout safe for the screens (`cleanDays()`, `cleanEntry()`, `cleanSession()`, `cleanPrefs()` in `src/state.ts`): what cannot be read is left out, the rest is kept. Sync records from older phones go through `cleanEntry()` and `cleanSession()` too (`applyRecord()`).
 - Calorie targets never go below 1500 kcal (men) or 1200 kcal (women), including custom targets. No medical claims or diagnoses in copy.
 - Indian Nutrient Databank rows (source `i`) are estimates of standard recipes; keep the note shown in the food detail.
 - Plain Indian foods USDA lacks or gets wrong come from IFCT 2017 (source `n`, in `scripts/build_foods.py`). Deep-fried INDB dishes count only the oil they absorb (`OIL_UPTAKE` in `scripts/build_indb.py`), and INDB vitamin D uses D3 only.
