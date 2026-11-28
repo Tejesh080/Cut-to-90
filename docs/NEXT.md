@@ -14,6 +14,8 @@ Steps 1 to 5 of the owner's order are merged into `main`:
 
 Each feature is described under "Built" in `AGENTS.md`.
 
+Then the polish list ("Next, in this order" below), items 2 to 7: motion under 300 ms (#106), exercise figures and empty-state drawings (#107), accessibility audit (#108), speed on a cheap phone (#109), backups from older versions (#110) and the full design check (#111). Item 1, the real-phone checks, is with the owner.
+
 ## Next, in this order
 
 Do one item per pull request.
@@ -24,7 +26,7 @@ Do one item per pull request.
 4. **Accessibility audit.** Done (see Accessibility in `AGENTS.md`; `scripts/axe.mjs`). Labels on every button, contrast in light and dark mode, screen reader order, and focus after a sheet closes. There are helper scripts from earlier sessions (`axe.mjs`); recreate them if they are missing.
 5. **Speed on a cheap phone.** Done (see Speed in `AGENTS.md`). Check startup time, the food database load and long lists. Lazy-load anything that isn't needed on the first screen.
 6. **Backups from older versions.** Done (`tests/backups.test.ts`). Make sure backups and sync records from earlier app versions still load (`migrate()` in `src/state.ts`), with a test for each `State` field added since November.
-7. **Full design check.** Go screen by screen at 360 and 393 px, in light and dark mode, and at 130% and 150% text. Fix anything that overflows, wraps badly or looks inconsistent.
+7. **Full design check.** Done (`tests/design.test.ts`). Go screen by screen at 360 and 393 px, in light and dark mode, and at 130% and 150% text. Fix anything that overflows, wraps badly or looks inconsistent.
 
 After all of that, the owner will decide the app name and the sign-in method. Then build sign-in and sync, change the app id, and prepare the Play release (`docs/RELEASE_CHECKLIST.md`).
 

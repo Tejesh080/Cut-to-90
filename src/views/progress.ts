@@ -33,7 +33,7 @@ function weightCard(warnings = true) {
     if (warnings && st) warn = `<div class="warn">Your 7-day average has barely moved in 3 weeks (${st.from.toFixed(1)} to ${st.to.toFixed(1)} kg). Check portions by weighing rice and oil for a few days, or trim about 150 kcal.</div>`;
   }
   return `<div class="card" style="margin-top:12px"><h3>Weigh-ins</h3>
-  <form data-form="weigh" style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:8px;margin:8px 0;align-items:end"><label>Date<input name="date" type="date" value="${today()}" max="${today()}"></label><label>Weight (kg)<input name="kg" type="number" inputmode="decimal" step="any" min="30" max="300" placeholder="${p.startKg}"></label><button class="btn blue">Log</button></form>
+  <form data-form="weigh" class="wform"><label>Date<input name="date" type="date" value="${today()}" max="${today()}"></label><label>Weight (kg)<input name="kg" type="number" inputmode="decimal" step="any" min="30" max="300" placeholder="${p.startKg}"></label><button class="btn blue">Log</button></form>
   ${es.length ? '' : emptyState('weight', 'No weigh-ins yet. Log one above to start your trend.')}${stats}${warn}
   <p class="note">Weigh in each morning on the same scale and judge progress by the 7-day average, not single days.</p>
   ${es.length ? `<details><summary>All weigh-ins (${es.length})</summary><ul class="list">${es.slice().reverse().slice(0, 90).map((e) => `<li class="row sb"><span>${nice(e[0], true)}</span><span><b>${e[1].toFixed(1)} kg</b> <button class="ghost sm" data-act="wdel" data-k="${e[0]}" aria-label="Delete ${e[0]}">Delete</button></span></li>`).join('')}</ul></details>` : ''}</div>`;
