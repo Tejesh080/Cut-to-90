@@ -846,3 +846,11 @@ button.pastw{width:100%;border:0;background:none;padding:0;font:inherit;color:in
 .ntspan{color:var(--mute);font-size:12px;margin-top:-6px}
 /* Four words in one row: a little less padding and a smaller cap on large text keeps "Calories" inside its button. */
 .ntrend .seg button{padding:2px;min-width:0;font-size:calc(13px * min(var(--ts,1), 1.3) / var(--ts,1))}
+/* Sets per muscle this week on the Train tab */
+.musc ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.musc li{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto;align-items:center;gap:10px;font-size:14px}
+.musc .mbar{position:relative;display:block;height:8px;border-radius:4px;background:var(--track);overflow:hidden}
+.musc .mbar::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--card)}
+.musc .mbar i{display:block;height:100%;border-radius:4px;background:var(--mute)}
+.musc .mbar i.ok{background:var(--fib)}
+.musc b{min-width:2.4em;text-align:right}
