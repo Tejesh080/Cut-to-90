@@ -1,6 +1,6 @@
 import { writeState, type State } from './state';
 import { $, esc } from './util';
-import { settle } from './motion';
+import { MAX_MS, reduced, settle } from './motion';
 import { noteEarlyError } from './crash';
 import { haptic } from './native';
 import { trackView } from './analytics';
@@ -138,7 +138,7 @@ let enterTimer: number | undefined;
 function enter() {
   document.body.classList.add('enter');
   clearTimeout(enterTimer);
-  enterTimer = window.setTimeout(() => document.body.classList.remove('enter'), 900);
+  enterTimer = window.setTimeout(() => document.body.classList.remove('enter'), MAX_MS + 50);
 }
 export function go(t: Tab) {
   if (location.hash === '#' + t) route();
@@ -151,7 +151,13 @@ export function toast(msg: string) {
   const b = $('#toastbox')!;
   b.innerHTML = `<div class="toast" role="status">${esc(msg)}</div>`;
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => (b.innerHTML = ''), 3200);
+  toastTimer = window.setTimeout(() => {
+    const t = b.firstElementChild;
+    if (!t || reduced()) return void (b.innerHTML = '');
+    // Fade out, then clear, unless a new toast took its place meanwhile.
+    t.classList.add('out');
+    toastTimer = window.setTimeout(() => b.firstElementChild === t && (b.innerHTML = ''), 180);
+  }, 3200);
 }
 
 // ---------- bottom sheet ----------
@@ -200,7 +206,7 @@ export function closeSheet() {
   document.body.classList.remove('locked');
   const el = $('#sheet')!;
   const bg = el.firstElementChild as HTMLElement | null;
-  if (bg && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (bg && !reduced()) {
     bg.classList.add('out');
     bg.style.pointerEvents = 'none';
     outTimer = window.setTimeout(() => !sheet && (el.innerHTML = ''), 260);
@@ -239,7 +245,7 @@ if (typeof document !== 'undefined') {
     const d = drag;
     drag = null;
     const speed = d.dy / Math.max(1, Date.now() - d.t);
-    d.p.style.transition = 'transform 440ms var(--drawer)';
+    d.p.style.transition = `transform ${MAX_MS}ms var(--drawer)`;
     if (d.dy > 80 || (d.dy > 24 && speed > 0.5)) {
       d.p.style.transform = 'translateY(105%)';
       haptic('tap');

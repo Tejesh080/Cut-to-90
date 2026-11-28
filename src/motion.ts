@@ -56,3 +56,33 @@ export function rollDigits(id: string, text: string) {
     })
     .join('');
 }
+
+/** The longest any transition or animation may run, delays included. Motion must never make a tap wait. */
+export const MAX_MS = 300;
+
+/** True when the phone asks for less motion (Android: Remove animations). */
+export const reduced = () =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** For scrollIntoView: jump instead of gliding when motion is reduced. */
+export const scrollBehavior = (): ScrollBehavior => (reduced() ? 'auto' : 'smooth');
+
+/**
+ * A one-off highlight on an element that was just changed (a ticked set, a food just added). The screen is
+ * re-rendered from strings, so the class goes on after render and comes off when the animation ends, ready to
+ * play again next time. CSS does the rest, and reduced motion turns it off there.
+ */
+export function flash(el: Element | null | undefined) {
+  if (!el) return;
+  el.classList.remove('just');
+  void (el as HTMLElement).offsetWidth; // restart the animation if it is already playing
+  el.classList.add('just');
+  el.addEventListener('animationend', () => el.classList.remove('just'), { once: true });
+}
+
+/** flash() whatever matches, once the render that is about to happen has put it in the page. */
+export function flashLater(find: () => (Element | null | undefined)[]) {
+  if (typeof document === 'undefined' || reduced()) return;
+  const run = () => find().forEach(flash);
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+  else run();
+}
