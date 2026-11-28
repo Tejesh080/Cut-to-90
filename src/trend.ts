@@ -27,6 +27,26 @@ export function weeklyRate(es: WEntry[]): number | null {
   return (sum(xs.map((x, i) => (x - mx) * (ys[i] - my)), (v) => v) / den) * 7;
 }
 
+export type GoalDate = { kind: 'wait' } | { kind: 'flat' } | { kind: 'reached' } | { kind: 'date'; date: string };
+/** Furthest date worth promising; slower than this reads as not moving. */
+const MAX_GOAL_DAYS = 730;
+
+/**
+ * When the 7-day average reaches the goal at the last 4 weeks' rate. `wait` until there are enough weigh-ins for a
+ * rate, `flat` when the weight is not going down (or so slowly the date is over two years away).
+ */
+export function goalDate(es: WEntry[], goalKg: number): GoalDate {
+  if (!es.length) return { kind: 'wait' };
+  const last = es[es.length - 1][0],
+    cur = avg7(es, last)!;
+  if (cur <= goalKg) return { kind: 'reached' };
+  const rate = weeklyRate(es);
+  if (rate == null) return { kind: 'wait' };
+  if (rate >= -0.05) return { kind: 'flat' };
+  const days = Math.ceil((cur - goalKg) / (-rate / 7));
+  return days > MAX_GOAL_DAYS ? { kind: 'flat' } : { kind: 'date', date: addDays(last, days) };
+}
+
 /** True when the 7-day average moved less than 0.2 kg over the last 3 weeks. */
 export function stalled(es: WEntry[]): { from: number; to: number } | null {
   if (!es.length) return null;

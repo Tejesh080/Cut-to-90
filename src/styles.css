@@ -339,6 +339,7 @@ button.tile:active{transform:scale(.98)}
 .tdots i.on{background:var(--fib)}
 .prog.st{display:block;margin-top:2px}.prog.st i{background:var(--fib)}
 .tile small.stdone{color:var(--okc);font-weight:600}
+.tile small.tgoal{display:block;margin-top:2px;color:var(--ink);font-weight:600}
 /* The steps sheet: the day's count beside the last week as bars, with the goal as a line. */
 .stsum{display:flex;align-items:flex-end;gap:14px;padding:16px;margin-top:4px}
 .stsum>div:first-child{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
