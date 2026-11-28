@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { trendSeries, trendSummary } from '../src/trend';
+import { axisNum, trendSeries, trendSummary } from '../src/trend';
 
 const W = { '2026-11-20': 100, '2026-11-22': 99.6, '2026-11-26': 99.0 };
 const eaten = (d: string) => (d === '2026-11-25' ? { kcal: 2100, protein: 150 } : d === '2026-11-26' ? { kcal: 1900, protein: 130 } : { kcal: 0, protein: 0 });
@@ -35,5 +35,29 @@ describe('chart axis', () => {
   it('uses round steps', async () => {
     const { niceStep } = await import('../src/views/progress');
     expect([0.3, 0.6, 1.2, 4, 700, 1063, 3000].map(niceStep)).toEqual([0.5, 1, 2, 5, 1000, 2000, 5000]);
+  });
+});
+
+describe('steps and water on the Trends chart', () => {
+  const day = (d: string) => ({ kcal: 0, protein: 0, steps: d === '2026-11-25' ? 8000 : d === '2026-11-26' ? 0 : null, water: d === '2026-11-24' ? 1500 : 0 });
+  it('shows each day\'s step count, and days without a count as empty', () => {
+    expect(trendSeries('s', 3, '2026-11-26', {}, day).map((p) => p.v)).toEqual([null, 8000, null]);
+  });
+  it('shows water in ml, and days with none as empty', () => {
+    expect(trendSeries('h', 3, '2026-11-26', {}, day).map((p) => p.v)).toEqual([1500, null, null]);
+  });
+  it('averages steps and water over the days that have them', () => {
+    expect(trendSummary('s', trendSeries('s', 3, '2026-11-26', {}, day))).toEqual({ now: 8000, change: null, days: 1 });
+    expect(trendSummary('h', trendSeries('h', 3, '2026-11-26', {}, day))).toEqual({ now: 1500, change: null, days: 1 });
+  });
+});
+
+describe('chart axis labels', () => {
+  it('keeps a decimal for small steps, commas below 10,000 and k above', () => {
+    expect(axisNum(99.5, 0.5, 101)).toBe('99.5');
+    expect(axisNum(2000, 1000, 3000)).toBe('2,000');
+    expect(axisNum(15000, 5000, 15000)).toBe('15k');
+    expect(axisNum(0, 5000, 15000)).toBe('0');
+    expect(axisNum(7500, 2500, 12500)).toBe('7.5k');
   });
 });
