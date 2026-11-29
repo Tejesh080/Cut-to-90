@@ -1,5 +1,6 @@
 // Home recipes: ingredients by weight, turned into a food of the user's own with values per 100 g and a
 // serving size, so a family dal or sabzi can be logged in one tap.
+import { mergeEst } from './estimate';
 import { forGrams, type Food } from './foods';
 import { NKEYS, add, zero, type NKey, type NVec } from './nutrients';
 import type { Entry } from './state';
@@ -37,6 +38,8 @@ export function buildRecipe(id: string, name: string, items: RecipeItem[], servi
   const v: NVec = total.map((x) => (x == null ? null : sig((x / weight) * 100)));
   // Partly known: an ingredient has no figure, or its own figure is already only "at least".
   const x = NKEYS.filter((key, k) => v[k] != null && items.some((i) => i.f.v[k] == null || i.f.x?.includes(key))) as NKey[];
+  // Estimated in any ingredient (src/estimate.ts): estimated in the dish too.
+  const est = mergeEst(items.map((i) => i.f));
   return {
     id,
     name: name.trim(),
@@ -45,6 +48,7 @@ export function buildRecipe(id: string, name: string, items: RecipeItem[], servi
     portions: [['1 serving', Math.round(weight / servings)]],
     ...dietOf(items),
     ...(x.length ? { x } : {}),
+    ...(est ? { est } : {}),
     recipe: { items: items.map((i) => ({ f: snapshot(i.f), g: i.g })), servings, cooked: cooked && cooked > 0 ? cooked : null },
   };
 }
@@ -56,6 +60,7 @@ function snapshot(f: Food): Food {
   if (f.diet) s.diet = f.diet;
   if (f.jain) s.jain = true;
   if (f.x?.length) s.x = f.x;
+  if (f.est) s.est = f.est;
   return s;
 }
 
@@ -67,13 +72,14 @@ export const recipeServing = (r: Food) => forGrams(r, r.portions[0]?.[1] ?? 100)
  * whole meal, built the same way as a recipe so it can be opened and changed later. A quick add with no weight
  * goes in as it is. Null when there is no name or nothing to save.
  */
-export function mealFromEntries(id: string, name: string, entries: Pick<Entry, 'name' | 'fid' | 'g' | 'v' | 'x'>[]): Food | null {
+export function mealFromEntries(id: string, name: string, entries: Pick<Entry, 'name' | 'fid' | 'g' | 'v' | 'x' | 'est'>[]): Food | null {
   if (!name.trim() || !entries.length) return null;
   const items: RecipeItem[] = entries.map((e, i) => {
     const g = e.g && e.g > 0 ? e.g : 100;
     const f: Food = { id: e.fid ?? `${id}-${i}`, name: e.name, src: 'u', v: e.v.map((x) => (x == null ? null : (x / g) * 100)), portions: [] };
     // A logged food can already be marked "at least" for a nutrient (part of it had no data): keep that mark.
     if (e.x?.length) f.x = e.x;
+    if (e.est) f.est = e.est;
     return { f, g };
   });
   return buildRecipe(id, name, items, 1, null);

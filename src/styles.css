@@ -195,10 +195,12 @@ details.card>summary{margin:-4px 0}
 .macros details summary small{margin-left:auto;white-space:nowrap}
 .micros{display:grid;gap:10px 16px;margin-top:8px}
 @media(min-width:420px){.micros{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.mi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;font-size:13px;align-items:baseline}
+/* Name and amount share a line when they fit; a long amount at large text goes under the name */
+.mi{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;font-size:13px;align-items:baseline}
 .mi span{font-weight:500}
-.mi small{white-space:nowrap;font-size:12px}
-.mi i{grid-column:1/-1;display:block;height:4px;border-radius:2px;background:var(--track);overflow:hidden}
+.mi small{white-space:nowrap;font-size:12px;margin-left:auto}
+.mi.unk small{color:var(--mute)}
+.mi i{flex:0 0 100%;display:block;height:4px;border-radius:2px;background:var(--track);overflow:hidden}
 .mi i b{display:block;height:100%;border-radius:2px;background:var(--ink)}
 .mi.ok i b{background:var(--fib)}.mi.low i b{background:var(--amber)}.mi.over i b{background:var(--over)}.mi.part i b{opacity:.5}
 

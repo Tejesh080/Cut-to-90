@@ -4,6 +4,7 @@ import type { NKey, NVec, Profile, Targets } from './nutrients';
 import { SHOP_TEMPLATE, type ShopItem } from './data/shop';
 import { PROG, sameAsDefault, type Prescription, type ProgSession, type Programme } from './data/workouts';
 import type { Used } from './usage';
+import { cleanEst, type Est } from './estimate';
 
 export type Slot = 'b' | 'l' | 's' | 'd';
 export const SLOTS: Slot[] = ['b', 'l', 's', 'd'];
@@ -19,6 +20,7 @@ export interface Entry {
   x?: NKey[]; // nutrients only partly known (some foods in a plan meal had no data); v holds the known part
   plan?: string; // "day-slotIndex" when logged from the meal plan
   items?: [number | string, number][]; // what a plan meal was made of, as [plan food id, grams], so each item can be changed later
+  est?: Est; // nutrients estimated from a similar database food (src/estimate.ts)
   t: number;
 }
 /** st: steps counted or typed for the day. steps: the old yes or no tick from before counts existed. w: water in ml. */
@@ -111,7 +113,7 @@ let fixId = 0;
 export function cleanEntry(x: unknown, date: string): Entry | null {
   if (!isObj(x)) return null;
   const v = Array.isArray(x.v) ? x.v : [];
-  return {
+  const e = {
     ...x,
     id: typeof x.id === 'string' && x.id ? x.id : `fix${date}${fixId++}`,
     slot: SLOTS.includes(x.slot) ? x.slot : 's',
@@ -122,6 +124,10 @@ export function cleanEntry(x: unknown, date: string): Entry | null {
     v: v.every((n) => n === null || typeof n === 'number') ? v : v.map((n) => num(n, -Infinity) ?? null),
     t: num(x.t) ?? 0,
   } as Entry;
+  const est = cleanEst(x.est);
+  if (est) e.est = est;
+  else delete e.est;
+  return e;
 }
 
 /**

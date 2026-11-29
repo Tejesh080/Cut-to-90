@@ -191,3 +191,16 @@ describe('sync records from a phone on an older version', () => {
     expect(Math.round(dayTotals('2026-11-26')[0] ?? 0)).toBe(300);
   });
 });
+
+describe('estimated nutrients (Entry.est, added 29 November)', () => {
+  it('travel through sync with the food, and a broken mark is dropped', () => {
+    const s = load(nov25());
+    applyRecord(s, 'entry', 'e10', { id: 'e10', slot: 'l', name: 'Rice bowl', fid: null, g: 375, v: [600, 30, 60, 25], t: 9, day: '2026-11-27', est: { from: 'Butter chicken', k: ['iron', 'zinc'] } });
+    applyRecord(s, 'entry', 'e11', { id: 'e11', slot: 'l', name: 'Odd', fid: null, g: null, v: [100], t: 10, day: '2026-11-27', est: { k: 'iron' } });
+    const [a, b] = s.days['2026-11-27'].e;
+    expect(a.est).toEqual({ from: 'Butter chicken', k: ['iron', 'zinc'] });
+    expect(b.est).toBeUndefined();
+    const back = [...toRecords(s).values()].find((r) => r.id === 'e10')!;
+    expect(back.data.est).toEqual({ from: 'Butter chicken', k: ['iron', 'zinc'] });
+  });
+});
