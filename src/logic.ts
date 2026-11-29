@@ -7,6 +7,7 @@ import { PLAN_FOODS, planFactorFor, planFor, scalePlanDay, scalePlanMeal, type P
 import { PROG, defaultProgramme, type Prescription, type Programme } from './data/workouts';
 import { cleanName, planOf, programme } from './session';
 import { noteUse } from './usage';
+import { estimatedIn, fillFrom } from './estimate';
 
 export { programme };
 
@@ -20,6 +21,8 @@ export function totals(entries: Entry[]): NVec {
 export const dayTotals = (d: string) => totals(S.days[d]?.e ?? []);
 /** Nutrients whose day total is only a lower bound because some logged foods have no data for them. */
 export const dayGaps = (d: string): Set<NKey> => nutrientGaps(S.days[d]?.e ?? []);
+/** Nutrients whose day total is partly an estimate from similar foods. */
+export const dayEst = (d: string): Set<NKey> => estimatedIn(S.days[d]?.e ?? []);
 
 /** A usual clock time for each meal, used when food is logged for a day other than today. */
 const SLOT_TIME: Record<Slot, [number, number]> = { b: [8, 0], l: [13, 0], s: [17, 0], d: [20, 0] };
@@ -35,6 +38,7 @@ export function logTime(date: string, slot: Slot, now = Date.now()): number {
 export function logFood(date: string, slot: Slot, f: Food, grams: number, name?: string): Entry {
   const e: Entry = { id: uid(), slot, name: name?.trim() || (f.brand ? `${f.name} (${f.brand})` : f.name), fid: f.id, g: grams, v: forGrams(f, grams), t: logTime(date, slot) };
   if (f.x?.length) e.x = [...f.x];
+  if (f.est) e.est = { from: f.est.from, k: [...f.est.k] };
   dayLog(date).e.push(e);
   rememberFood(f);
   noteUse(S.used, f.id, grams);
@@ -69,13 +73,19 @@ export function logPlanMeal(date: string, slot: Slot, day: number, idx: number, 
   return e;
 }
 
-export function logQuick(date: string, slot: Slot, name: string, kcal: number, protein: number, carbs: number, fat: number): Entry {
-  const v = zero().map(() => null) as NVec;
-  v[0] = kcal;
-  v[1] = protein;
-  v[2] = carbs;
-  v[3] = fat;
+/**
+ * Logs typed calories and macros. With `like`, a database food matching the name, the vitamins and minerals are
+ * estimated from it by energy and marked as estimated (src/estimate.ts).
+ */
+export function logQuick(date: string, slot: Slot, name: string, kcal: number, protein: number, carbs: number, fat: number, like?: Food | null): Entry {
+  const typed = zero().map(() => null) as NVec;
+  typed[0] = kcal;
+  typed[1] = protein;
+  typed[2] = carbs;
+  typed[3] = fat;
+  const { v, est } = fillFrom(typed, like);
   const e: Entry = { id: uid(), slot, name: name || 'Quick add', fid: null, g: null, v, t: logTime(date, slot) };
+  if (est) e.est = est;
   dayLog(date).e.push(e);
   return e;
 }

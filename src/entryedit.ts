@@ -1,3 +1,4 @@
+import type { Est } from './estimate';
 import { dayLog, findEntry, peekDay, scaledPlanDay } from './logic';
 import { I, val, type NKey, type NVec } from './nutrients';
 import type { Entry, Slot } from './state';
@@ -23,6 +24,8 @@ export interface Draft {
   serv: number;
   v: NVec;
   x?: NKey[];
+  /** Nutrients estimated from a similar database food; one typed over is the person's own. */
+  est?: Est;
   /** The items of a plan meal; the nutrients are always their sum. */
   items?: PlanItem[];
 }
@@ -65,6 +68,7 @@ export function itemsOf(e: Entry): PlanItem[] | undefined {
 export function draftOf(date: string, e: Entry): Draft {
   const d: Draft = { id: e.id, from: date, date, time: clockOf(e.t), slot: e.slot, name: e.name, g: e.g, serv: 1, v: [...e.v] };
   if (e.x?.length) d.x = [...e.x];
+  if (e.est) d.est = { from: e.est.from, k: [...e.est.k] };
   const items = itemsOf(e);
   if (items) d.items = items;
   return d;
@@ -112,6 +116,10 @@ export function setItem(d: Draft, i: number, grams: number) {
 export function setValue(d: Draft, key: NKey, n: number) {
   if (!Number.isFinite(n)) return;
   d.v[I[key]] = Math.max(0, n);
+  if (d.est) {
+    d.est.k = d.est.k.filter((k) => k !== key);
+    if (!d.est.k.length) delete d.est;
+  }
 }
 
 /** Save the draft into the food log. Returns what is wrong, or null when it is saved. */
@@ -129,6 +137,8 @@ export function applyDraft(d: Draft, todayIso: string): string | null {
   e.v = [...d.v];
   if (d.x?.length) e.x = [...d.x];
   else delete e.x;
+  if (d.est?.k.length) e.est = { from: d.est.from, k: [...d.est.k] };
+  else delete e.est;
   if (d.items) e.items = copyItems(d.items);
   e.t = Number.isNaN(t) ? stampOf(d.date, clockOf(e.t)) : t;
   if (hit.date !== d.date) {

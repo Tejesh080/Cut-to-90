@@ -1,3 +1,5 @@
+import { estNote } from '../estimate';
+import { closestFood } from '../ai';
 import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetClosers, sheetView, tab, toast } from '../app';
 import { SRC_LABEL, chipLabel, dbReady, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
 import { activePlan, copyEntries, forgetFood, logFood, logPlanMeal, logQuick, peekDay, planDayFor, removeEntry, scaledPlanDay, totals } from '../logic';
@@ -161,6 +163,7 @@ function detailBody() {
   ${f.src === 'r' ? '<p class="note">Home recipe estimate, worked out from USDA ingredients for a typical home version.</p>' : ''}
   ${f.src === 'o' ? '<p class="note">From Open Food Facts, a crowd-sourced database. Check it against the label.</p>' : ''}
   ${f.src === 'n' ? '<p class="note">From the Indian Food Composition Tables (IFCT 2017, ICMR-NIN). Nutrients they don\'t give are left out.</p>' : ''}
+  ${f.est ? `<p class="note">${esc(estNote(f.est))}</p>` : ''}
   ${f.x?.length ? `<p class="note">Some ingredients have no data for ${f.x.map((k) => META[k].label.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())).join(', ')}, so those are at least the amounts shown.</p>` : ''}
   ${f.src === 'i' ? '<p class="note">Standard Indian recipe from the Indian Nutrient Databank. Home cooking varies, especially oil and ghee, so treat these as estimates. Vitamin B12 is not measured in this data.</p>' : ''}`;
 }
@@ -182,7 +185,7 @@ function quickBody() {
   return `<form data-form="quick" class="form"><label class="full">What was it? (optional)<input name="name" maxlength="60" placeholder="e.g. Dinner at a friend's"></label>
   ${field('kcal', 'Energy (kcal)', 'required')}${field('protein', 'Protein (g)')}${field('carbs', 'Carbs (g)')}${field('fat', 'Fat (g)')}
   <div class="full">${slotChips()}</div><button class="btn wide full">Add</button></form>
-  <p class="note">Quick adds only count what you enter, so they carry no vitamin data.</p>
+  <p class="note">Quick adds count the calories and macros you enter. Give it a food's name and its vitamins and minerals are estimated from that food in the database.</p>
   <div class="row" style="justify-content:center"><button class="link" data-act="fmode" data-k="search">Back to search</button></div>`;
 }
 const canScan = () => 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
@@ -451,7 +454,10 @@ forms({
     const { date, slot } = F;
     closeSheet();
     landOnDay();
-    logged(date, () => logQuick(date, slot, String(d.get('name') || '').trim(), kcal, num(d.get('protein')) ?? 0, num(d.get('carbs')) ?? 0, num(d.get('fat')) ?? 0), `Added to ${where()}`);
+    const name = String(d.get('name') || '').trim();
+    // With a name the database knows, vitamins and minerals are estimated from that food (src/estimate.ts).
+    const like = name && dbReady() ? closestFood([name], null, S.myFoods, false) : null;
+    logged(date, () => logQuick(date, slot, name, kcal, num(d.get('protein')) ?? 0, num(d.get('carbs')) ?? 0, num(d.get('fat')) ?? 0, like), `Added to ${where()}`);
     save();
     render(true);
   },

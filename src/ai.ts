@@ -1,3 +1,4 @@
+import { fillFrom } from './estimate';
 import { search, forGrams, type Food } from './foods';
 import { I, NKEYS, val, type NKey, type NVec } from './nutrients';
 import { MAX_TEXT, sanitizeReply, type AiItem, type AiReply } from '../supabase/functions/ai-food/sanitize';
@@ -90,7 +91,7 @@ export function testerTransport(fnUrl: string, anonKey: string, code: string, fe
 // ---------- matching to our database ----------
 const per100 = (it: AiItem) => (it.kcal / it.grams) * 100;
 
-const STOP = new Set(['with', 'and', 'the', 'of', 'in', 'a', 'plain', 'home', 'style', 'fresh', 'homemade']);
+const STOP = new Set(['with', 'and', 'the', 'of', 'in', 'a', 'at', 'for', 'my', 'plain', 'home', 'style', 'fresh', 'homemade']);
 /** Words that say how a dish is made rather than what it is; tried last. */
 const GENERIC = new Set(['masala', 'curry', 'sabzi', 'sabji', 'subzi', 'fry', 'gravy', 'rice', 'roti', 'dal', 'tadka', 'butter', 'sauce', 'bowl', 'salad', 'mix', 'special', 'dry']);
 const within = (k: number, want: number, lo: number, hi: number) => k > 0 && (want <= 0 || (k / want >= lo && k / want <= hi));
@@ -143,6 +144,40 @@ export function matchFood(it: AiItem, extra: Food[] = []): Food | null {
   return null;
 }
 
+/**
+ * The closest database food to borrow vitamins and minerals from (src/estimate.ts). The name matters more than
+ * energy here, because borrowed values are scaled by energy: first the whole query, then shorter runs of its words
+ * ("butter chicken" for "butter chicken rice bowl"), telling single words last. With `kcal100`, a food wildly
+ * denser or lighter (beyond three times either way) is passed over. `words` false skips single words of a longer
+ * name, for a quick add, where nothing checks the energy ("Lunch at office" must not become luncheon meat). Null
+ * when nothing fits.
+ */
+export function closestFood(queries: string[], kcal100: number | null = null, extra: Food[] = [], words = true): Food | null {
+  const ok = (f: Food) => {
+    const k = val(f.v, 'kcal');
+    return k > 0 && (kcal100 == null || !(kcal100 > 0) || (k / kcal100 >= 1 / 3 && k / kcal100 <= 3));
+  };
+  const first = (q: string) => search(q, extra, [], 6).find(ok) ?? null;
+  for (const q of queries) {
+    const w = (q || '').toLowerCase().split(/\s+/).filter((x) => x && !STOP.has(x));
+    if (!w.length) continue;
+    for (let n = w.length; n >= Math.min(2, w.length); n--)
+      for (let i = 0; i + n <= w.length; i++) {
+        const hit = first(w.slice(i, i + n).join(' '));
+        if (hit) return hit;
+      }
+  }
+  if (!words) return null;
+  for (const q of queries) {
+    const w = (q || '').toLowerCase().split(/\s+/).filter((x) => x.length >= 3 && !STOP.has(x));
+    for (const x of [...w.filter((x) => !GENERIC.has(x)), ...w.filter((x) => GENERIC.has(x))]) {
+      const hit = first(x);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
 const scale = (v: NVec, f: number): NVec => v.map((x) => (x == null ? null : x * f));
 
 const LABEL_KEYS = ['kcal', 'protein', 'carbs', 'fat', 'satfat', 'sugar', 'fibre', 'sodium'] as const;
@@ -181,6 +216,11 @@ export interface AiRow {
   keep: boolean;
   name: string;
   own: NVec | null;
+  /**
+   * The closest database food, for the vitamins and minerals the item's own numbers lack: the match when there is
+   * one, else (for a label or a product page) the nearest food by name and energy. Never replaces a given number.
+   */
+  like: Food | null;
 }
 
 /**
@@ -190,8 +230,10 @@ export interface AiRow {
  * AI's pack estimate comes first. Otherwise the AI's numbers come first and the match is offered.
  */
 export function aiRow(it: AiItem, extra: Food[] = []): AiRow {
-  const food = it.from === 'label' || it.from === 'web' ? null : matchFood(it, extra);
-  return { it, food, use: food && !it.packaged && close(food, it) ? 'food' : 'ai', g: it.grams, keep: true, name: it.name, own: null };
+  const exact = it.from === 'label' || it.from === 'web';
+  const food = exact ? null : matchFood(it, extra);
+  const like = food ?? closestFood([it.search, it.name], it.grams > 0 ? per100(it) : null, extra);
+  return { it, food, use: food && !it.packaged && close(food, it) ? 'food' : 'ai', g: it.grams, keep: true, name: it.name, own: null, like };
 }
 /** The row's numbers per 100 g: typed ones first, then the chosen source. */
 export const rowPer100 = (r: AiRow): NVec => r.own ?? (r.use === 'food' && r.food ? r.food.v : aiPer100(r.it));
@@ -222,7 +264,10 @@ export function useSource(r: AiRow, use: 'food' | 'ai') {
 export function rowFood(r: AiRow, id: string): Food {
   if (r.use === 'food' && r.food && !r.own) return r.food;
   const label = (r.it.portion || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim() || '1 serving';
-  return { id, name: r.name.trim() || r.it.name, src: 'u', v: rowPer100(r), portions: [[label, r.it.grams]] };
+  // What the label, the AI or the person gave stays as it is; vitamins and minerals it lacks come from the closest
+  // database food, marked as estimated.
+  const { v, est } = fillFrom(rowPer100(r), r.like);
+  return { id, name: r.name.trim() || r.it.name, src: 'u', v, portions: [[label, r.it.grams]], ...(est ? { est } : {}) };
 }
 
 // ---------- a photo of the label ----------

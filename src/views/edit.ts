@@ -1,3 +1,4 @@
+import { estNote } from '../estimate';
 import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheet, sheetView, toast } from '../app';
 import { gramStep } from '../ai';
 import { EDIT_DAYS_BACK, applyDraft, draftOf, scaleDraft, setGrams, setItem, setValue, type Draft } from '../entryedit';
@@ -114,6 +115,7 @@ function body() {
   <div class="evals">${MAIN.map((k) => field(d, k)).join('')}</div>
   <details class="emore"><summary>Fibre, sugars, saturated fat and sodium</summary><div class="evals">${MORE.map((k) => field(d, k)).join('')}</div></details>
   ${d.items ? '<p class="note" style="margin-top:6px">Changing an item above recounts these from the food data.</p>' : ''}
+  ${d.est ? `<p class="note" style="margin-top:6px">${esc(estNote(d.est))}</p>` : ''}
   <h3 class="eh">Meal</h3>
   <div class="chips" role="group" aria-label="Meal">${SLOTS.map((s) => `<button type="button" class="chip" data-act="emeal" data-k="${s}" aria-pressed="${s === d.slot}">${SLOT_NAME[s]}</button>`).join('')}</div>
   <div class="ewhen"><label>Date<input name="date" type="date" value="${d.date}" min="${addDays(t, -EDIT_DAYS_BACK)}" max="${t}" required></label><label>Time<input name="time" type="time" value="${d.time}" required></label></div>

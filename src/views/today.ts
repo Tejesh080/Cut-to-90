@@ -1,6 +1,6 @@
 import { emptyState } from '../illustrations';
 import { S, act, go, openSheet, render, renderSheet, save, sheetView, tab, toast, view } from '../app';
-import { copyEntries, dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, programme, sessionName, totals, weekLogged, trainedDays, avg7, wEntries } from '../logic';
+import { copyEntries, dayEst, dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, programme, sessionName, totals, weekLogged, trainedDays, avg7, wEntries } from '../logic';
 import { dietOf, hasGap, microTargets, val, type NKey } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Entry, type Slot } from '../state';
 import { DAYN, LOCALE, addDays, clamp, clock12, dayLabel, daysBetween, esc, fmt, nice, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
@@ -161,7 +161,7 @@ sheetView('nutrition', () => {
   const d = viewDay(),
     isToday = d === today(),
     n = nutriMode === 'n',
-    m = microRows(dayTotals(d), dayGaps(d));
+    m = microRows(dayTotals(d), dayGaps(d), dayEst(d));
   const es = [...(peekDay(d)?.e ?? [])].sort((a, b) => a.t - b.t);
   const top = n
     ? `<section class="card nsum" aria-label="Fibre, saturated fat, sodium and vitamins" style="margin-top:4px"><span class="trings four">${ringsHtml(d, 'nr')}</span></section>`

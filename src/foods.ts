@@ -1,5 +1,6 @@
 import { NKEYS, type NKey, type NVec } from './nutrients';
 import { sig } from './util';
+import type { Est } from './estimate';
 
 /**
  * A food with values per 100 g.
@@ -18,6 +19,8 @@ export interface Food {
   jain?: boolean;
   /** Nutrients only partly known (a home recipe where some ingredients had no data); v holds the known part. */
   x?: NKey[];
+  /** Nutrients estimated from a similar database food (src/estimate.ts), and which food. */
+  est?: Est;
   /** For a home recipe: what went into it, so it can be edited later. */
   recipe?: { items: { f: Food; g: number }[]; servings: number; cooked: number | null };
 }
