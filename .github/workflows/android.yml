@@ -15,6 +15,9 @@ jobs:
     name: Build installable test app
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Writes a pre-release with the APK on main (the last step); nothing else is written.
+    permissions:
+      contents: write
     env:
       # Uploads source maps for readable crash reports, on main only (pull requests skip it).
       SENTRY_AUTH_TOKEN: ${{ github.event_name == 'push' && secrets.SENTRY_AUTH_TOKEN || '' }}
@@ -47,7 +50,7 @@ jobs:
           key: android-debug-keystore-v1
       - name: Build the debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon -PtestBuild=${{ github.run_number }}
       - name: Check the app asks for no health permission but reading steps
         run: node scripts/check-permissions.mjs
       - name: Upload the APK
@@ -56,6 +59,21 @@ jobs:
           name: cut-to-90-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+      - name: Publish the test build for phones that update themselves
+        # Each main build becomes a pre-release named after its version, holding the debug APK. Obtainium on the
+        # owner's phone watches these and installs each new one over the last (same debug key, so data stays).
+        # Only the last 5 are kept. See docs/ANDROID.md.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)
+          tag="v${base}-test.${{ github.run_number }}"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "cut-to-90-test.apk"
+          gh release create "$tag" cut-to-90-test.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Test build ${{ github.run_number }}" --notes "$(git log -1 --format=%s)"
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -- '-test\.' \
+            | sort -t. -k4 -n | head -n -5 | xargs -r -I{} gh release delete {} --yes --cleanup-tag
 
   release-aab:
     name: Build signed Play Store bundle

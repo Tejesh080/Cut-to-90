@@ -1,5 +1,9 @@
 apply plugin: 'com.android.application'
 
+// Test builds from CI carry their build number in the version name (3.0.0-test.245), so Obtainium can tell a
+// newer one on the phone (docs/ANDROID.md). Local and Play builds are unchanged.
+def testBuild = project.findProperty('testBuild')
+
 android {
     namespace = "com.cutto90.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -17,6 +21,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (testBuild) versionNameSuffix "-test.${testBuild}"
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
