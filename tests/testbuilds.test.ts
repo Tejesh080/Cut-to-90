@@ -13,10 +13,11 @@ describe('test builds that update themselves', () => {
     expect(gradle).toMatch(/debug \{[^}]*versionNameSuffix "-test\.\$\{testBuild\}"/);
     expect(wf).toMatch(/assembleDebug --no-daemon -PtestBuild=\$\{\{ github\.run_number \}\}/);
   });
-  it('publishes only from main, as a pre-release tagged with the same version name', () => {
+  it('publishes only from main, as the latest full release, tagged with the same version name', () => {
     expect(step).toContain("if: github.event_name == 'push' && github.ref == 'refs/heads/main'");
     expect(step).toMatch(/tag="v\$\{base\}-test\.\$\{\{ github\.run_number \}\}"/);
-    expect(step).toContain('--prerelease');
+    expect(step).toContain('--latest');
+    expect(step).not.toContain('--prerelease'); // Obtainium skips pre-releases unless a switch is on
     expect(wf).toMatch(/permissions:\s*\n\s*contents: write/);
   });
   it('keeps only the last few test builds', () => {

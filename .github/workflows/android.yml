@@ -15,7 +15,7 @@ jobs:
     name: Build installable test app
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Writes a pre-release with the APK on main (the last step); nothing else is written.
+    # Writes a release with the APK on main (the last step); nothing else is written.
     permissions:
       contents: write
     env:
@@ -60,7 +60,8 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
       - name: Publish the test build for phones that update themselves
-        # Each main build becomes a pre-release named after its version, holding the debug APK. Obtainium on the
+        # Each main build becomes a release named after its version, holding the debug APK. A full release, not a
+        # pre-release, so Obtainium finds it without its "Include prereleases" switch. Obtainium on the
         # owner's phone watches these and installs each new one over the last (same debug key, so data stays).
         # Only the last 5 are kept. See docs/ANDROID.md.
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -70,7 +71,7 @@ jobs:
           base=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)
           tag="v${base}-test.${{ github.run_number }}"
           cp android/app/build/outputs/apk/debug/app-debug.apk "cut-to-90-test.apk"
-          gh release create "$tag" cut-to-90-test.apk --prerelease --target "$GITHUB_SHA" \
+          gh release create "$tag" cut-to-90-test.apk --latest --target "$GITHUB_SHA" \
             --title "Test build ${{ github.run_number }}" --notes "$(git log -1 --format=%s)"
           gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -- '-test\.' \
             | sort -t. -k4 -n | head -n -5 | xargs -r -I{} gh release delete {} --yes --cleanup-tag
