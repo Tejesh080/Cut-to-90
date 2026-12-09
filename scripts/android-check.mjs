@@ -240,9 +240,17 @@ async function tap(sel) {
   lastSel = sel;
   const el = page.locator(sel).first();
   await el.scrollIntoViewIfNeeded();
+  // An element can be inside the screen yet under the fixed tab bar, and then a finger lands on the bar
+  // (a Today tab link) instead. Put it in the middle of its scroll area, and check what is under the finger.
+  await el.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await sleep(300);
   const b = await el.boundingBox();
   if (!b) throw new Error(`no box for ${sel}`);
+  const under = await el.evaluate((e, [x, y]) => {
+    const h = document.elementFromPoint(x, y);
+    return !h ? 'nothing' : e.contains(h) ? '' : h.outerHTML.slice(0, 100);
+  }, [b.x + b.width / 2, b.y + b.height / 2]);
+  if (under) throw new Error(`a tap on ${sel} would land on ${under}`);
   const dpr = await page.evaluate(() => devicePixelRatio);
   const wv = await webviewBox();
   await sh(`input tap ${Math.round(wv.x + (b.x + b.width / 2) * dpr)} ${Math.round(wv.y + (b.y + b.height / 2) * dpr)}`);
