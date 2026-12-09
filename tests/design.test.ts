@@ -12,7 +12,7 @@ const rule = (sel: string) => {
 
 describe('large text', () => {
   it('keeps the tab bar labels apart: they grow only a little with the text size', () => {
-    expect(rule('.tabs a')).toMatch(/font-size:calc\(10\.5px \* min\(var\(--ts,1\), ?1\.15\) \/ var\(--ts,1\)\)/);
+    expect(rule('.tabs a')).toMatch(/font-size:calc\(\d+(\.\d+)?px \* min\(var\(--ts,1\), ?1\.15\) \/ var\(--ts,1\)\)/);
   });
   it('keeps the rest bar to two lines of text beside whole buttons', () => {
     expect(rule('.rest .rl')).toContain('-webkit-line-clamp:2');
@@ -33,5 +33,27 @@ describe('large text', () => {
 describe('toasts', () => {
   it('show at the top while a sheet is open, so they never cover the sheet', () => {
     expect(rule('body.locked .toast')).toMatch(/top:calc\(12px \+ var\(--safe-t\)\)/);
+  });
+});
+
+describe('the warm paper design system (Juice direction, December 2026)', () => {
+  const main = readFileSync('src/main.ts', 'utf8');
+  const tokens = css.slice(css.indexOf(':root{'), css.indexOf('}', css.indexOf(':root{')));
+  it('bundles Inter, so the app looks the same offline and needs no font service', () => {
+    expect(main).toMatch(/@fontsource\/inter\/700\.css/);
+    expect(main).not.toMatch(/host-grotesk/);
+    expect(readFileSync('index.html', 'utf8')).not.toMatch(/fonts\.googleapis/);
+  });
+  it('keeps cards flat: no shadow, no glass blur behind the bars, no colour blooms', () => {
+    expect(rule('.card')).not.toMatch(/box-shadow/);
+    expect(rule('.glass')).not.toMatch(/backdrop-filter/);
+    expect(css).not.toMatch(/body::before\{[^}]*radial-gradient/);
+  });
+  it('colours data, not chrome: every data colour has a light and a dark value', () => {
+    for (const k of ['pro', 'carb', 'fat', 'fib', 'eaten', 'amber', 'okc', 'over']) expect(tokens, k).toMatch(new RegExp(`--${k}:light-dark\\(#[0-9A-F]{6},#[0-9A-F]{6}\\)`));
+  });
+  it('puts the tab bar along the bottom with the + above it', () => {
+    expect(rule('.tabs')).toMatch(/left:0;right:0;bottom:0/);
+    expect(css.match(/\n\.fab\{[^}]*/)![0]).toMatch(/bottom:calc\(78px \+ var\(--safe-b\)\)/);
   });
 });
