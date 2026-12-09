@@ -9,7 +9,7 @@
 //                    zone. Written to docs/screenshots/india/ for the Play Store listing.
 //
 //   npm run build && npx vite preview --port 4173 &
-//   node scripts/screenshots.mjs [http://localhost:4173] [--india]
+//   node scripts/screenshots.mjs [http://localhost:4173] [--india] [--only=03-log-food,16-log-food-dark]
 //
 // Playwright is the one installed on the machine (NODE_PATH=$(npm root -g) if it is not found). Writes the PNGs and a
 // README.md gallery next to them. Retake both sets after any visible design change.
@@ -21,6 +21,7 @@ const { chromium } = require('playwright');
 const ARGS = process.argv.slice(2);
 const BASE = ARGS.find((a) => !a.startsWith('--')) || 'http://localhost:4173';
 const SET = ARGS.includes('--india') ? 'india' : 'world';
+const ONLY = ARGS.find((a) => a.startsWith('--only='))?.slice(7).split(','); // retake just these screens
 
 // ---------- the sample account ----------
 const db = JSON.parse(readFileSync('public/foods.json', 'utf8'));
@@ -174,7 +175,7 @@ function sampleState() {
   const gymDates = [];
   for (let k = -23; k <= -1; k++) if ([0, 1, 3, 4].includes(weekday(addDays(today, k)))) gymDates.push(addDays(today, k));
   // Start the rotation so the last one done was Lower B: the next is Upper A, with the barbell bench press first,
-  // so the workout screen shows plates for each side and warm-ups.
+  // so the workout screen shows plates for each side, reps left and the rest timer.
   let r = (ORDER.length - (gymDates.length % ORDER.length)) % ORDER.length;
   for (const d of gymDates) {
     const day = ORDER[r % ORDER.length], times = Math.floor(r / ORDER.length);
@@ -232,20 +233,22 @@ async function workout(p) {
   await pause(p, 700);
 }
 
+async function search(p) {
+  await go(p, '#today');
+  await sheet(p, '[data-act="logslot"][data-k="d"]');
+  await p.fill('#fq', P.search);
+  await pause(p, 900);
+}
+
 const SHOTS = [
   ['01-today', 'Today: calories and protein at a glance, the week strip and the day’s numbers', async (p) => go(p, '#today')],
-  ['02-today-meals', 'Each meal one tap from logging or changing; tonight’s plan dinner as a suggestion, then weight, steps and water', async (p) => {
+  ['02-today-meals', 'Each meal one tap from logging or changing; tonight’s plan dinner as a suggestion, then weight and steps', async (p) => {
     await go(p, '#today');
     await p.locator('#view li:has([data-act="logslot"][data-k="d"])').first().evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 260));
     await pause(p);
   }],
-  ['03-log-food', P.captions['03-log-food'], async (p) => {
-    await go(p, '#today');
-    await sheet(p, '[data-act="logslot"][data-k="d"]');
-    await p.fill('#fq', P.search);
-    await pause(p, 900);
-  }],
-  ['04-food-detail', 'Any food with its calories, macros and more than 20 vitamins and minerals', async (p) => {
+  ['03-log-food', P.captions['03-log-food'], search],
+  ['04-food-detail', 'Any food with its calories, macros, vitamins and minerals', async (p) => {
     await go(p, '#today');
     await sheet(p, '[data-act="logslot"][data-k="d"]');
     await p.fill('#fq', P.detail[0]);
@@ -269,11 +272,18 @@ const SHOTS = [
   }],
   ['08-meals', P.captions['08-meals'], async (p) => go(p, '#meals')],
   ['09-train', 'A 4-day strength programme you can change, and sets per muscle this week', async (p) => go(p, '#train')],
-  ['10-workout', 'In a workout: last time, plates for each side, warm-ups and the rest timer', workout],
+  ['10-workout', 'In a workout: last time, plates for each side, reps left and the rest timer', workout],
   ['11-progress', 'A weekly check-in and your trends', async (p) => go(p, '#progress')],
-  ['12-weight', 'Weight trend with the 7-day average and the date you are on pace for', async (p) => {
+  ['12-weight', 'Weight trend, weigh-ins and the date you are on pace for', async (p) => {
     await go(p, '#progress');
-    await p.locator('#view .trend').first().evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 70));
+    // The chart's plot, the Weigh-ins card and its goal date, with the goal date clear of the + button.
+    await p.evaluate(() => {
+      const goal = [...document.querySelectorAll('#view p, #view .note')].find((e) => /goal date/i.test(e.textContent));
+      const fab = document.querySelector('.fab')?.getBoundingClientRect();
+      const trend = document.querySelector('#view .trend')?.getBoundingClientRect();
+      if (goal && fab) scrollTo(0, goal.getBoundingClientRect().bottom + scrollY - (fab.top - 40));
+      else if (trend) scrollTo(0, trend.top + scrollY - 70);
+    });
     await pause(p, 700);
   }],
   ['13-shop', P.captions['13-shop'], async (p) => {
@@ -289,6 +299,7 @@ const SHOTS = [
   }],
   ['14-today-dark', 'Today in dark mode', async (p) => go(p, '#today'), 'dark'],
   ['15-workout-dark', 'A workout in dark mode', workout, 'dark'],
+  ['16-log-food-dark', 'Food search in dark mode', search, 'dark'],
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -298,7 +309,7 @@ const fixed = new Date(at(today, '19:40'));
 const loc = P.lang.replace('-', '_');
 const browser = await chromium.launch({ args: [`--lang=${P.lang}`], env: { ...process.env, LANG: `${loc}.UTF-8`, LANGUAGE: loc } });
 const errors = [];
-for (const [file, , run, theme = 'light'] of SHOTS) {
+for (const [file, , run, theme = 'light'] of SHOTS.filter(([f]) => !ONLY || ONLY.includes(f))) {
   // A fresh phone for every screen, so one screen's taps never show in the next.
   const ctx = await browser.newContext({ viewport: { width: 393, height: 786 }, deviceScaleFactor: 1080 / 393, isMobile: true, hasTouch: true, colorScheme: theme, timezoneId: TZ, locale: P.lang });
   await ctx.addInitScript(
@@ -322,10 +333,10 @@ for (const [file, , run, theme = 'light'] of SHOTS) {
 }
 await browser.close();
 
-const gallery = SHOTS.map(([file, caption]) => `| <img src="${file}.png" width="240" alt="${caption}"> | ${caption} |`).join('\n');
+const gallery = SHOTS.map(([file, caption]) => `| <img src="${file}.png" width="240" alt="${caption}"><br>${caption} |`).join('\n');
 writeFileSync(
   `${OUT}/README.md`,
-  `# Screenshots\n\nThe current app with a sample account (${P.who}), at phone size, 1080 x 2160. Made by \`scripts/screenshots.mjs${SET === 'india' ? ' --india' : ''}\`; retake them after any visible design change.${SET === 'world' ? ' The same screens with Indian food, for the Play Store listing, are in [india/](india/).' : ''}\n\n| Screen | What it shows |\n|---|---|\n${gallery}\n`,
+  `# Screenshots\n\nThe current app with a sample account (${P.who}), at phone size, 1080 x 2160. Made by \`scripts/screenshots.mjs${SET === 'india' ? ' --india' : ''}\`; retake them after any visible design change.${SET === 'world' ? ' The same screens with Indian food, for the Play Store listing, are in [india/](india/).' : ''}\n\n| Screen |\n|---|\n${gallery}\n`,
 );
 if (errors.length) {
   console.log(`\nPage errors:\n${errors.join('\n')}`);
