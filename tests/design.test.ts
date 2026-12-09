@@ -57,3 +57,18 @@ describe('the warm paper design system (Juice direction, December 2026)', () => 
     expect(css.match(/\n\.fab\{[^}]*/)![0]).toMatch(/bottom:calc\(78px \+ var\(--safe-b\)\)/);
   });
 });
+
+describe('Today in the warm paper layout', () => {
+  const src = readFileSync('src/views/today.ts', 'utf8');
+  // The plate drawings keep their food colours; everything else on Today takes the theme's tokens.
+  const rest = src.replace(/const PLATES[\s\S]*?\n};/, '');
+  it('uses no colour of its own outside the plate drawings', () => {
+    expect(rest).not.toMatch(/#[0-9A-Fa-f]{6}\b/);
+    expect(rest).not.toMatch(/light-dark\(/);
+  });
+  it('draws the plate itself in theme colours so it sits right in dark mode', () => {
+    const plate = src.match(/export const plate = [^\n]*\n[^\n]*/)![0];
+    expect(plate).not.toMatch(/#[0-9A-Fa-f]{6}/);
+  });
+});
+

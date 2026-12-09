@@ -17,6 +17,16 @@ One design of the Today screen from Juice, a design model, briefed with the scre
 - **Motion and accessibility:** the app's own rules stay: every animation within 300 ms (Juice's page used up to 800 ms), reduced motion turns it off, WCAG AA contrast (`scripts/axe.mjs` reports 0 failures in light and dark).
 - **Pictures:** Juice's page used food photographs of the sample dishes. The app keeps its own drawn plate icons and figures (`src/illustrations.ts`), because a photo of one dish cannot stand for whatever the person logged.
 
+## Today
+
+Built in the Juice page's layout, top to bottom:
+
+- **Week strip:** each day is its calorie ring with the date inside and the weekday under it. The day on screen sits on a white card with a hairline border; today's date is terracotta.
+- **Calorie card** (opens the food log): "Today's budget", what is left in large bold numbers, what was eaten under it. The ring beside it is the day split in two: an amber arc for what was eaten and a sage arc for what is left, with a small gap where they meet (`calArcs()` in `src/views/todaybits.ts`); over the target the amber arc closes the circle in red. Juice repeated the number left in the ring's centre; the app shows the share of the target eaten instead, so the card says two things, not one twice. A protein strip under a hairline: a short sage bar, "Protein 94 / 156 g", and "Food log" on the right.
+- **Macros and nutrients card:** protein, carbs and fat in three columns with a bar each (opens the Macros sheet), then fibre, saturated fat and sodium as rows with a grey bar and the amount (red when over a limit), and a soft "Vitamins and minerals, 6 of 20 at target" row (all of it opens the Nutrients sheet). The four coloured icon chips of the old tiles are gone.
+- **Meals:** one card, the meals divided by hairlines. Each has its name and the time it was logged, the calories on the right, then its plate picture on a small square beside its foods, each food its own button (one tap from being changed; with several foods each shows its calories), and the protein with a sage check. Under it the "Add food" pill and, for several foods, the quieter "Time and day" and "Save as meal". An empty meal has a "Log dinner" pill on its header and the plan meal as a soft suggestion ("From your meal plan", Log it, Swap, Hide).
+- **Body and habits:** weight and steps side by side, water across. Small grey labels, a bold number, a sage line for good news ("On pace for ...", "Goal reached"), sage bars. Weight has its 14-day sparkline in sage next to the log button. The steps tile no longer repeats the week as dots; the steps sheet has the week.
+
 ## Android
 
 The window background, navigation bar (now white like the tab bar), status bar colour and the home screen widget (white card, warm ink, amber calorie bar) follow the same palette.

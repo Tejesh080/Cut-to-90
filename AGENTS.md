@@ -89,7 +89,7 @@ Built and waiting on sign-in and billing: AI food logging (`src/ai.ts`, `src/vie
 Built:
 - Easy logging and fixing: a + on every search row, "Add and pick another", and an edit sheet for any logged food with its name, amount, plan meal items, nutrition, meal, date and time (`src/views/edit.ts`)
 - Any day on Today from the week strip, and a food log of every day (`src/views/foodlog.ts`)
-- Today as a dashboard: calorie and protein hero, then Macros, Nutrients, Weight and Steps tiles (`src/views/todaybits.ts`, `src/views/weight.ts`)
+- Today as a dashboard in the Warm Paper layout: the calorie card (eaten and left as two arcs, `calArcs()`, with a protein strip), one macros and nutrients card, the meals in one card with every food its own button, then weight, steps and water (`src/views/today.ts`, `src/views/todaybits.ts`, `src/views/weight.ts`)
 - Log-first meals: an empty meal on Today leads with "Log breakfast" and shows the plan meal as a suggestion (`mealRow()` in `src/views/today.ts`). The log sheet opens on the most used foods at the amount eaten last time (`src/usage.ts`, `S.used`) and offers yesterday's meal or whole day (`copyEntries()` in `src/logic.ts`)
 - Trends on Progress: weight, calories, protein, steps and water over 7, 30 or 90 days (`trendSeries()`, `trendSummary()`, `axisNum()` in `src/trend.ts`; the chart in `src/views/progress.ts`). Days with nothing logged are gaps, never zero.
 - Goal date: when the 7-day average reaches the goal at the last 4 weeks' rate (`goalDate()` in `src/trend.ts`), on Today's Weight tile ("On pace for ...") and on Progress. No date until there are about 2 weeks of weigh-ins, and none further than two years away.

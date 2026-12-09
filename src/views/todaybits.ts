@@ -13,6 +13,19 @@ export const greeting = (h = new Date().getHours()) => (h < 12 ? 'Good morning' 
 /** Ring offset for a circle of circumference `c` filled to `x / of`, clamped to empty and full. */
 export const ringOff = (c: number, x: number, of: number) => (c * (1 - clamp(of > 0 ? x / of : 0, 0, 1))).toFixed(2);
 
+/** Circumference of the calorie card's ring (radius 46). */
+export const CAL_C = +(2 * Math.PI * 46).toFixed(2);
+/**
+ * The calorie card's ring: an eaten arc from the top, and the rest of the circle as what is left, stopping a
+ * little short so the two read as separate pieces. Over the target, the eaten arc closes the circle.
+ */
+export function calArcs(eaten: number, target: number) {
+  const r = target > 0 ? clamp(eaten / target, 0, 1) : 0,
+    e = r * CAL_C,
+    l = Math.max(0, (1 - r) * CAL_C - 8);
+  return { eaten: (CAL_C - e).toFixed(2), left: (l > 0 ? CAL_C - e - l : CAL_C).toFixed(2), over: target > 0 && eaten > target };
+}
+
 export interface WeekDay {
   date: string;
   letter: string;
@@ -61,6 +74,8 @@ export function pendingPlan(d: string): Slot[] {
 export interface Ring {
   key: 'fibre' | 'satfat' | 'sodium' | 'vitamins';
   label: string;
+  /** The name written out, for rows with room for it. */
+  name: string;
   /** What sits inside the ring. */
   text: string;
   unit: string;
@@ -70,24 +85,27 @@ export interface Ring {
   over: boolean;
   /** Some foods had no data for this, so the real amount is likely higher. */
   gap: boolean;
+  /** Vitamins only: how many are at target, out of how many with one. */
+  on?: number;
+  of?: number;
 }
 /** The Nutrients tile: fibre against its target, saturated fat and sodium against their limits, and how many vitamins and minerals are at target. */
 export function nutrientRings(tot: NVec, gaps: ReadonlySet<NKey> = new Set()): Ring[] {
   const p = S.profile;
   if (!p) return [];
   const list = microTargets(p, S.targets.kcal);
-  const ring = (key: 'fibre' | 'satfat' | 'sodium', label: string, unit: string, limit: boolean): Ring => {
+  const ring = (key: 'fibre' | 'satfat' | 'sodium', label: string, name: string, unit: string, limit: boolean): Ring => {
     const x = val(tot, key),
       t = list.find((m) => m.key === key)?.v ?? 0;
-    return { key, label, text: fmt(x), unit, frac: clamp(t ? x / t : 0, 0, 1), over: limit && x > t, gap: hasGap(gaps, key) };
+    return { key, label, name, text: fmt(x), unit, frac: clamp(t ? x / t : 0, 0, 1), over: limit && x > t, gap: hasGap(gaps, key) };
   };
   const mins = list.filter((m) => m.kind === 'min');
   const on = mins.filter((m) => microAmount(tot, m.key) >= m.v).length;
   return [
-    ring('fibre', 'Fibre', 'g', false),
-    ring('satfat', 'Sat fat', 'g', true),
-    ring('sodium', 'Sodium', 'mg', true),
-    { key: 'vitamins', label: 'Vitamins', text: `${on}/${mins.length}`, unit: '', frac: mins.length ? on / mins.length : 0, over: false, gap: false },
+    ring('fibre', 'Fibre', 'Fibre', 'g', false),
+    ring('satfat', 'Sat fat', 'Saturated fat', 'g', true),
+    ring('sodium', 'Sodium', 'Sodium', 'mg', true),
+    { key: 'vitamins', label: 'Vitamins', name: 'Vitamins and minerals', text: `${on}/${mins.length}`, unit: '', frac: mins.length ? on / mins.length : 0, over: false, gap: false, on, of: mins.length },
   ];
 }
 
