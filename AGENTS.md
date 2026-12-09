@@ -26,7 +26,7 @@ npm run android     # build, then copy into android/ (open android/ in Android S
 
 ## Stack and layout
 
-Vanilla TypeScript (strict) with Vite 8. No UI framework. Capacitor 8 wraps the same build as the Android app (target API 36, min API 24). Data is stored on the device in IndexedDB. There is no backend yet.
+Vanilla TypeScript (strict) with Vite 8. No UI framework. Capacitor 8 wraps the same build as the Android app (target API 36, min API 26, which is Android 8). Data is stored on the device in IndexedDB. There is no server for user data yet; the only backend is the Supabase Edge Function `ai-food`, used by AI logging testers.
 
 - `src/main.ts`: start-up and the single delegated click, submit and keydown handlers
 - `src/app.ts`: shared state `S`, hash routes (`#today #meals #train #progress #shop #settings #welcome`), `render()`, bottom sheet, toasts, debounced `save()`

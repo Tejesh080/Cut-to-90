@@ -13,7 +13,7 @@ Log Indian food with full nutrition, train with a plan, watch your weight fall.
 Cut to 90 is a free, private fat-loss tracker built for Indian food and Indian kitchens.
 
 LOG WHAT YOU REALLY EAT
-• Search 12,000+ foods, including 848 Indian recipes from the Indian Nutrient Databank: dal, sabzi, roti, idli, dosa, poha, biryani and more.
+• Search 13,000+ foods, including 959 Indian dishes from the Indian Nutrient Databank: dal, sabzi, roti, idli, dosa, poha, biryani and more.
 • Scan packaged foods by barcode.
 • Tick off a ready-made high-protein meal plan for veg, veg + egg, non-veg or Jain diets, scaled to your calories.
 • See protein, carbs, fat, fibre, vitamins and minerals against ICMR-NIN 2020 targets for Indian adults.

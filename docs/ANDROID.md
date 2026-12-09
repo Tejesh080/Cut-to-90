@@ -1,6 +1,6 @@
 # Android app
 
-The Android app is the same web app wrapped with Capacitor 8. Everything in `src/` runs inside it. The `android/` folder is the native project (target API 36, minimum Android 7).
+The Android app is the same web app wrapped with Capacitor 8. Everything in `src/` runs inside it. The `android/` folder is the native project (target API 36, minimum Android 8, API 26).
 
 ## Install the test app on your phone (no Android Studio needed)
 
@@ -18,11 +18,10 @@ Every build of `main` is also published as a release named after its version, fo
 
 Set it up once:
 
-1. **Make a read-only GitHub token** (the repo is private). On GitHub: your picture, **Settings**, **Developer settings**, **Personal access tokens**, **Fine-grained tokens**, **Generate new token**. Name it "Obtainium", pick an expiry (a year is fine), set **Repository access** to **Only select repositories** and choose Cut-to-90, then under **Repository permissions** set **Contents** to **Read-only**. Generate it and copy it. Paste it only into Obtainium, never into a chat, an issue or the repo.
-2. **Install Obtainium** from its GitHub releases (github.com/ImranR98/Obtainium, the `app-arm64-v8a-release.apk` for most phones) and allow installs from your browser or Files app when Android asks.
-3. In Obtainium open **Settings**, find **GitHub** under source-specific settings, and paste the token into **GitHub personal access token**.
-4. Tap **Add app**, enter `https://github.com/Tejesh080/Cut-to-90` and tap **Add**. If it says it could not find a suitable release, check the token in step 3; builds 248 and earlier were pre-releases, so for those also switch on **Include prereleases** further down the form.
-5. Tap the app in Obtainium, then **Install**. Android asks to allow installs from Obtainium: allow it. It installs over the test app you already have and keeps your data. If Android says the package conflicts, the old APK was signed with an older key: back up from Settings in Cut to 90, uninstall it, install from Obtainium, then restore the backup.
+1. **Install Obtainium** from its GitHub releases (github.com/ImranR98/Obtainium, the `app-arm64-v8a-release.apk` for most phones) and allow installs from your browser or Files app when Android asks.
+2. Tap **Add app**, enter `https://github.com/Tejesh080/Daily-AI-Calorie-Workout-Tracker` and tap **Add**. The repo is public, so no token is needed. If it says it could not find a suitable release, builds 248 and earlier were pre-releases: switch on **Include prereleases** further down the form.
+3. Only if Obtainium says GitHub is limiting its requests: make a fine-grained GitHub token with no extra permissions (your picture, **Settings**, **Developer settings**, **Personal access tokens**, **Fine-grained tokens**, **Generate new token**, **Public repositories (read-only)**), then in Obtainium open **Settings**, find **GitHub** under source-specific settings and paste it into **GitHub personal access token**. Paste it only into Obtainium, never into a chat, an issue or the repo.
+4. Tap the app in Obtainium, then **Install**. Android asks to allow installs from Obtainium: allow it. It installs over the test app you already have and keeps your data. If Android says the package conflicts, the old APK was signed with an older key: back up from Settings in Cut to 90, uninstall it, install from Obtainium, then restore the backup.
 
 After that, Obtainium checks for a new build in the background (every few hours; change it under **Settings**, **Background update checking**) and shows a notification. Tap **Update**. On Android 12 and later you can switch on background updates in Obtainium's settings so it installs them without asking.
 
@@ -31,9 +30,8 @@ After that, Obtainium checks for a new build in the background (every few hours;
 1. Install Node 22 and Android Studio (any 2025 or later version), then open Android Studio once so it installs the Android SDK.
 2. In a terminal:
    ```bash
-   git clone https://github.com/Tejesh080/Cut-to-90.git
+   git clone https://github.com/Tejesh080/Daily-AI-Calorie-Workout-Tracker.git Cut-to-90
    cd Cut-to-90
-   git checkout india-launch   # until the pull request is merged
    npm ci
    npm run android             # builds the web app and copies it into android/
    ```
