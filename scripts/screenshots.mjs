@@ -9,7 +9,7 @@
 //                    zone. Written to docs/screenshots/india/ for the Play Store listing.
 //
 //   npm run build && npx vite preview --port 4173 &
-//   node scripts/screenshots.mjs [http://localhost:4173] [--india]
+//   node scripts/screenshots.mjs [http://localhost:4173] [--india] [--only=03-log-food,16-log-food-dark]
 //
 // Playwright is the one installed on the machine (NODE_PATH=$(npm root -g) if it is not found). Writes the PNGs and a
 // README.md gallery next to them. Retake both sets after any visible design change.
@@ -21,6 +21,7 @@ const { chromium } = require('playwright');
 const ARGS = process.argv.slice(2);
 const BASE = ARGS.find((a) => !a.startsWith('--')) || 'http://localhost:4173';
 const SET = ARGS.includes('--india') ? 'india' : 'world';
+const ONLY = ARGS.find((a) => a.startsWith('--only='))?.slice(7).split(','); // retake just these screens
 
 // ---------- the sample account ----------
 const db = JSON.parse(readFileSync('public/foods.json', 'utf8'));
@@ -232,6 +233,13 @@ async function workout(p) {
   await pause(p, 700);
 }
 
+async function search(p) {
+  await go(p, '#today');
+  await sheet(p, '[data-act="logslot"][data-k="d"]');
+  await p.fill('#fq', P.search);
+  await pause(p, 900);
+}
+
 const SHOTS = [
   ['01-today', 'Today: calories and protein at a glance, the week strip and the day’s numbers', async (p) => go(p, '#today')],
   ['02-today-meals', 'Each meal one tap from logging or changing; tonight’s plan dinner as a suggestion, then weight, steps and water', async (p) => {
@@ -239,12 +247,7 @@ const SHOTS = [
     await p.locator('#view li:has([data-act="logslot"][data-k="d"])').first().evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 260));
     await pause(p);
   }],
-  ['03-log-food', P.captions['03-log-food'], async (p) => {
-    await go(p, '#today');
-    await sheet(p, '[data-act="logslot"][data-k="d"]');
-    await p.fill('#fq', P.search);
-    await pause(p, 900);
-  }],
+  ['03-log-food', P.captions['03-log-food'], search],
   ['04-food-detail', 'Any food with its calories, macros and more than 20 vitamins and minerals', async (p) => {
     await go(p, '#today');
     await sheet(p, '[data-act="logslot"][data-k="d"]');
@@ -289,6 +292,7 @@ const SHOTS = [
   }],
   ['14-today-dark', 'Today in dark mode', async (p) => go(p, '#today'), 'dark'],
   ['15-workout-dark', 'A workout in dark mode', workout, 'dark'],
+  ['16-log-food-dark', 'Food search in dark mode', search, 'dark'],
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -298,7 +302,7 @@ const fixed = new Date(at(today, '19:40'));
 const loc = P.lang.replace('-', '_');
 const browser = await chromium.launch({ args: [`--lang=${P.lang}`], env: { ...process.env, LANG: `${loc}.UTF-8`, LANGUAGE: loc } });
 const errors = [];
-for (const [file, , run, theme = 'light'] of SHOTS) {
+for (const [file, , run, theme = 'light'] of SHOTS.filter(([f]) => !ONLY || ONLY.includes(f))) {
   // A fresh phone for every screen, so one screen's taps never show in the next.
   const ctx = await browser.newContext({ viewport: { width: 393, height: 786 }, deviceScaleFactor: 1080 / 393, isMobile: true, hasTouch: true, colorScheme: theme, timezoneId: TZ, locale: P.lang });
   await ctx.addInitScript(

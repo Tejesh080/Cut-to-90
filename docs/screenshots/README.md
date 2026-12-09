@@ -19,3 +19,4 @@ The current app with a sample account (a 29-year-old five weeks into a cut, eati
 | <img src="13-shop.png" width="240" alt="A weekly grocery list with prices, in dollars or rupees"> | A weekly grocery list with prices, in dollars or rupees |
 | <img src="14-today-dark.png" width="240" alt="Today in dark mode"> | Today in dark mode |
 | <img src="15-workout-dark.png" width="240" alt="A workout in dark mode"> | A workout in dark mode |
+| <img src="16-log-food-dark.png" width="240" alt="Food search in dark mode"> | Food search in dark mode |

@@ -59,7 +59,7 @@ and see your weight trend. Your log stays on your phone, and it works offline.
 </tr>
 </table>
 
-<p align="center"><sub>All 15 screens are in <a href="docs/screenshots/README.md">docs/screenshots</a>, and the same screens with Indian food in <a href="docs/screenshots/india/README.md">docs/screenshots/india</a>.</sub></p>
+<p align="center"><sub>All 16 screens are in <a href="docs/screenshots/README.md">docs/screenshots</a>, and the same screens with Indian food in <a href="docs/screenshots/india/README.md">docs/screenshots/india</a>.</sub></p>
 
 ## Features
 
@@ -270,7 +270,7 @@ Open the address Vite prints. Everything you log is stored in that browser, so t
 
 **Android:** install Android Studio, run `npm run android`, open the `android/` folder, turn on USB debugging on your phone and press Run. Signing and release steps are in [docs/ANDROID.md](docs/ANDROID.md) and [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
 
-**Screenshots:** `node scripts/screenshots.mjs` retakes the set in `docs/screenshots/` against `npm run preview`; add `--india` for the Indian set.
+**Screenshots:** with `npm run preview` running, `node scripts/screenshots.mjs` retakes the set in `docs/screenshots/` (add `--india` for the Indian set), and `node scripts/readme-art.mjs` redraws the banner at the top of this page.
 
 <details>
 <summary><b>Project structure</b></summary>
