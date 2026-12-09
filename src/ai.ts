@@ -48,7 +48,7 @@ export const resetAiTransport = () => {
 };
 export const aiReady = () => transport !== null;
 export async function askAi(input: { text?: string; image?: string }): Promise<AiResult> {
-  if (!transport) throw new AiError('off', 'AI logging is coming with Cut to 90 Pro');
+  if (!transport) throw new AiError('off', 'AI logging is coming with Cals and Reps Pro');
   return transport(input);
 }
 

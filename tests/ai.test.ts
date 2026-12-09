@@ -100,8 +100,8 @@ describe('talking to the Edge Function', () => {
     await expect(t({ text: 'dal' })).rejects.toMatchObject({ code: 'signin' });
   });
   it('passes on the server reasons: not Pro, daily limit', async () => {
-    const pro = httpTransport('u', async () => 'tok', () => res(402, { error: 'pro', message: 'AI logging is part of Cut to 90 Pro' }));
-    await expect(pro({ text: 'dal' })).rejects.toMatchObject({ code: 'pro', message: 'AI logging is part of Cut to 90 Pro' });
+    const pro = httpTransport('u', async () => 'tok', () => res(402, { error: 'pro', message: 'AI logging is part of Cals and Reps Pro' }));
+    await expect(pro({ text: 'dal' })).rejects.toMatchObject({ code: 'pro', message: 'AI logging is part of Cals and Reps Pro' });
     const lim = httpTransport('u', async () => 'tok', () => res(429, { error: 'limit', message: 'limit hit' }));
     await expect(lim({ text: 'dal' })).rejects.toBeInstanceOf(AiError);
   });

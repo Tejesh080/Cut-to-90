@@ -7,7 +7,7 @@ import { logDay, slotNow } from './today';
 /** The AI sheet loads the first time it is opened, not with the app (it is fetched in idle time after start). */
 const openAi = (...a: Parameters<typeof import('./ai').openAi>) => import('./ai').then((m) => m.openAi(...a));
 
-// Cut to 90 Pro: what it adds and what it costs. Billing is not live yet, so the button says so; once Play
+// Cals and Reps Pro: what it adds and what it costs. Billing is not live yet, so the button says so; once Play
 // Billing exists it starts the purchase, and demo builds let you try AI logging from here.
 
 export const PRO_PRICE = '₹30';
@@ -20,7 +20,7 @@ const spark =
 export const PRO_PERKS = ['Describe a meal in your own words', 'Snap a photo of your plate', 'Every item shown for you to edit before it is saved', `Up to ${PRO_DAILY_AI} AI logs a day`];
 
 sheetView('pro', () => ({
-  title: 'Cut to 90 Pro',
+  title: 'Cals and Reps Pro',
   sub: 'Log a meal in one sentence',
   body: `<div class="card prodemo" aria-hidden="true">
     <p class="proq">"2 rotis and a bowl of paneer curry"</p>

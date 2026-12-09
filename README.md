@@ -2,10 +2,11 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
-  <img src="docs/readme/hero-light.png" width="100%" alt="Cut to 90: three phone screens showing Today's calories and protein, a food search for salmon, and a bench press workout">
+  <img src="docs/readme/hero-light.png" width="100%" alt="Cals and Reps: three phone screens showing Today's calories and protein, a food search for salmon, and a bench press workout">
 </picture>
 
-**A free food, training and weight tracker for a fat-loss phase.**<br>
+**Cals and Reps: daily AI calories and workouts tracker.**<br>
+A free food, training and weight tracker for a fat-loss phase.<br>
 Log any food with its vitamins and minerals, follow a strength programme you can change,<br>
 and see your weight trend. Your log stays on your phone, and it works offline.
 
@@ -337,4 +338,4 @@ There is no licence file yet, so the code is shared to read and all rights are r
 
 ---
 
-<sub>Cut to 90 provides general fitness and wellness information. It is not a medical device and does not provide medical advice, diagnosis or treatment. It is meant for adults 18 and over.</sub>
+<sub>Cals and Reps provides general fitness and wellness information. It is not a medical device and does not provide medical advice, diagnosis or treatment. It is meant for adults 18 and over.</sub>

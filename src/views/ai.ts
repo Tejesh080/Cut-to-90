@@ -57,7 +57,7 @@ const withDay = (text: string) => {
   const day = A.date ? forDayLabel(A.date, today()) : '';
   return day ? `${esc(day)} · ${text}` : text;
 };
-const leftLine = () => withDay(A.left != null ? `${A.left} AI log${A.left === 1 ? '' : 's'} left today` : 'Cut to 90 Pro');
+const leftLine = () => withDay(A.left != null ? `${A.left} AI log${A.left === 1 ? '' : 's'} left today` : 'Cals and Reps Pro');
 
 function describeBody() {
   return `${slotChips()}

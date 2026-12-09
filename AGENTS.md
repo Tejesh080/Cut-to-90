@@ -1,4 +1,6 @@
-# Cut to 90: notes for coding agents
+# Cals and Reps: notes for coding agents
+
+Cals and Reps, "Daily AI calories and workouts tracker". The name and tagline live in `src/brand.ts`; the repo folder, the app id `com.cutto90.app`, the on-device database names and `cut-to-90.vercel.app` keep the old project name (`cutto90`, `cut-to-90`) on purpose, because changing them would lose data or break links.
 
 Fat-loss tracker for Indian users: food logging with full micronutrients, a strength program with technique videos, weight trend, and a weekly grocery list. Launching as a free Android app on the Indian Google Play Store, with an optional ₹30 a month tier later.
 
@@ -80,7 +82,7 @@ Several people and agents work on this repo in parallel. Everyone taking part, a
 Before the first launch (free app, India):
 1. Google sign-in and cloud sync with Supabase (Mumbai region), row-level security, and account deletion in the app and on the web. Design: `docs/superpowers/specs/2026-11-25-sign-in-and-sync-design.md`.
 2. Google Play release preparation from `docs/RELEASE_CHECKLIST.md`: app name and id, signing, store listing, declarations, real-phone tests, then a 14-day closed test with at least 12 testers.
-3. Store assets that need the final name: icon, splash and the feature graphic. Phone screenshots are done (`docs/STORE_LISTING.md`).
+3. Store assets with the name Cals and Reps: icon, splash and the feature graphic. Phone screenshots are done (`docs/STORE_LISTING.md`).
 
 AI logging can be turned on for one phone with a tester code before sign-in exists (`src/tester.ts`, `src/config.ts`, the Pro sheet, and `testerOk()` in the Edge Function; secrets `AI_TESTER_CODE` and `DEEPSEEK_API_KEY` are set in Supabase by the owner, never in the repo or in chat).
 

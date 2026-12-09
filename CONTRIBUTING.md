@@ -1,4 +1,4 @@
-# Contributing to Cut to 90
+# Contributing to Cals and Reps
 
 Thanks for helping. This page is the short version; [AGENTS.md](AGENTS.md) has every rule in full and
 [docs/NEXT.md](docs/NEXT.md) says where the build stands and what comes next. Everyone taking part follows the

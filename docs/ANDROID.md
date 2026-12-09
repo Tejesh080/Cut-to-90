@@ -7,21 +7,21 @@ The Android app is the same web app wrapped with Capacitor 8. Everything in `src
 Every push builds a test APK on GitHub.
 
 1. Open the repo on GitHub, go to **Actions**, then **Android**, and open the latest green run.
-2. Under **Artifacts**, download `cut-to-90-debug-apk` and unzip it on your phone (or download on your computer and copy `app-debug.apk` across).
+2. Under **Artifacts**, download `cals-and-reps-debug-apk` and unzip it on your phone (or download on your computer and copy `app-debug.apk` across).
 3. Open `app-debug.apk` on the phone. Android asks to allow installs from that app (Files or Chrome): allow it once.
 
 The test app is signed with a debug key, so you can't install the Play Store version over it later. Uninstall it first, which also deletes its data.
 
 ## Let the test app update itself (Obtainium)
 
-Every build of `main` is also published as a release named after its version, for example `v3.0.0-test.245`, holding `cut-to-90-test.apk`. Only the last five are kept. The app's version name matches the tag (`3.0.0-test.245`), so Obtainium, a free open-source app updater, can tell when a newer build is out and install it over the old one. Every build is signed with the same debug key, so your data stays.
+Every build of `main` is also published as a release named after its version, for example `v3.0.0-test.245`, holding `cals-and-reps-test.apk`. Only the last five are kept. The app's version name matches the tag (`3.0.0-test.245`), so Obtainium, a free open-source app updater, can tell when a newer build is out and install it over the old one. Every build is signed with the same debug key, so your data stays.
 
 Set it up once:
 
 1. **Install Obtainium** from its GitHub releases (github.com/ImranR98/Obtainium, the `app-arm64-v8a-release.apk` for most phones) and allow installs from your browser or Files app when Android asks.
 2. Tap **Add app**, enter `https://github.com/Tejesh080/Daily-AI-Calorie-Workout-Tracker` and tap **Add**. The repo is public, so no token is needed. If it says it could not find a suitable release, builds 248 and earlier were pre-releases: switch on **Include prereleases** further down the form.
 3. Only if Obtainium says GitHub is limiting its requests: make a fine-grained GitHub token with no extra permissions (your picture, **Settings**, **Developer settings**, **Personal access tokens**, **Fine-grained tokens**, **Generate new token**, **Public repositories (read-only)**), then in Obtainium open **Settings**, find **GitHub** under source-specific settings and paste it into **GitHub personal access token**. Paste it only into Obtainium, never into a chat, an issue or the repo.
-4. Tap the app in Obtainium, then **Install**. Android asks to allow installs from Obtainium: allow it. It installs over the test app you already have and keeps your data. If Android says the package conflicts, the old APK was signed with an older key: back up from Settings in Cut to 90, uninstall it, install from Obtainium, then restore the backup.
+4. Tap the app in Obtainium, then **Install**. Android asks to allow installs from Obtainium: allow it. It installs over the test app you already have and keeps your data. If Android says the package conflicts, the old APK was signed with an older key: back up from Settings in Cals and Reps, uninstall it, install from Obtainium, then restore the backup.
 
 After that, Obtainium checks for a new build in the background (every few hours; change it under **Settings**, **Background update checking**) and shows a notification. Tap **Update**. On Android 12 and later you can switch on background updates in Obtainium's settings so it installs them without asking.
 
@@ -58,7 +58,7 @@ Then add four secrets in GitHub (**Settings**, **Secrets and variables**, **Acti
 | `ANDROID_KEY_ALIAS` | `upload` |
 | `ANDROID_KEY_PASSWORD` | the key password |
 
-From then on, every push to `main` also builds a signed `cut-to-90-release-aab`, ready to upload to Play Console.
+From then on, every push to `main` also builds a signed `cals-and-reps-release-aab`, ready to upload to Play Console.
 
 ## Before the first Play Store upload
 

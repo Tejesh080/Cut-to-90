@@ -1,6 +1,6 @@
 # Code of conduct
 
-Cut to 90 is an app about food, weight and training, so talk here can touch on bodies and health. Please keep it
+Cals and Reps is an app about food, weight and training, so talk here can touch on bodies and health. Please keep it
 kind. This applies to issues, pull requests, reviews and anywhere else you speak for the project.
 
 ## Be kind

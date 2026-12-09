@@ -1,6 +1,6 @@
 {
-  "name": "Cut to 90: food, training and weight tracker",
-  "short_name": "Cut to 90",
+  "name": "Cals and Reps: Daily AI calories and workouts tracker",
+  "short_name": "Cals and Reps",
   "description": "Log any food with full micronutrients, follow a strength plan with video demos, and track your weight trend. Free, private, offline.",
   "id": "./",
   "start_url": "./#today",

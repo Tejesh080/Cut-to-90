@@ -83,7 +83,7 @@ export const view = (t: Tab, fn: () => string, afterRender?: () => void, head?: 
 const TAB_INDEX: Partial<Record<Tab, number>> = { today: 0, meals: 1, train: 2, progress: 3, shop: 4 };
 
 function renderHead() {
-  const h = heads[tab]?.() ?? { title: 'Cut to 90' };
+  const h = heads[tab]?.() ?? { title: 'Cals and Reps' };
   const set = (sel: string, html: string) => {
     const el = $(sel);
     if (el && el.innerHTML !== html) el.innerHTML = html;
