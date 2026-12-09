@@ -56,7 +56,7 @@ jobs:
       - name: Upload the APK
         uses: actions/upload-artifact@v7
         with:
-          name: cut-to-90-debug-apk
+          name: cals-and-reps-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
       - name: Publish the test build for phones that update themselves
@@ -70,8 +70,8 @@ jobs:
         run: |
           base=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)
           tag="v${base}-test.${{ github.run_number }}"
-          cp android/app/build/outputs/apk/debug/app-debug.apk "cut-to-90-test.apk"
-          gh release create "$tag" cut-to-90-test.apk --latest --target "$GITHUB_SHA" \
+          cp android/app/build/outputs/apk/debug/app-debug.apk "cals-and-reps-test.apk"
+          gh release create "$tag" cals-and-reps-test.apk --latest --target "$GITHUB_SHA" \
             --title "Test build ${{ github.run_number }}" --notes "$(git log -1 --format=%s)"
           gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -- '-test\.' \
             | sort -t. -k4 -n | head -n -5 | xargs -r -I{} gh release delete {} --yes --cleanup-tag
@@ -124,6 +124,6 @@ jobs:
         if: env.HAS_KEY == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: cut-to-90-release-aab
+          name: cals-and-reps-release-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 30

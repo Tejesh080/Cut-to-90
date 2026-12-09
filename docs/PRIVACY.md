@@ -1,8 +1,8 @@
-# Cut to 90 privacy policy
+# Cals and Reps privacy policy
 
 Last updated: 9 December 2026
 
-Cut to 90 is a fitness and nutrition tracker. It is built so that your information stays on your device.
+Cals and Reps is a fitness and nutrition tracker. It is built so that your information stays on your device.
 
 ## What the app stores
 
@@ -50,11 +50,11 @@ Reminders (weigh-in, food log, gym days) are off unless you turn them on in Sett
 
 ## Health information
 
-Cut to 90 provides general fitness and wellness information. It is not a medical device and does not provide medical advice, diagnosis or treatment. Talk to a qualified health professional before starting a diet or training program, especially if you are pregnant, have a medical condition, or have a history of disordered eating.
+Cals and Reps provides general fitness and wellness information. It is not a medical device and does not provide medical advice, diagnosis or treatment. Talk to a qualified health professional before starting a diet or training program, especially if you are pregnant, have a medical condition, or have a history of disordered eating.
 
 ## Children
 
-Cut to 90 is intended for adults aged 18 and over.
+Cals and Reps is intended for adults aged 18 and over.
 
 ## Changes
 

@@ -5,7 +5,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
   // Placeholder until the final app name is chosen. It can change only before the first Play Store upload.
   appId: 'com.cutto90.app',
-  appName: 'Cut to 90',
+  appName: 'Cals and Reps',
   webDir: 'dist',
   android: {
     allowMixedContent: false,

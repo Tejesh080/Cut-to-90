@@ -1,16 +1,16 @@
 # Google Play store listing (draft)
 
-Draft copy for the Indian Play Store listing. The app name is a placeholder until the owner decides it (it becomes part of the listing, not the permanent app id). Limits are Google Play's: title 30 characters, short description 80, full description 4,000. Keep claims plain: no medical claims, no promised results, no "best" or "number one".
+Draft copy for the Indian Play Store listing. The app is called Cals and Reps, with the tagline "Daily AI calories and workouts tracker" (the name is part of the listing, not the permanent app id). Limits are Google Play's: title 30 characters, short description 80, full description 4,000. Keep claims plain: no medical claims, no promised results, no "best" or "number one".
 
 ## Title (30)
-Cut to 90: Indian Diet & Gym
+Cals and Reps: Diet & Gym
 
 ## Short description (80)
 Log Indian food with full nutrition, train with a plan, watch your weight fall.
 
 ## Full description
 
-Cut to 90 is a free, private fat-loss tracker built for Indian food and Indian kitchens.
+Cals and Reps is a free, private fat-loss tracker built for Indian food and Indian kitchens.
 
 LOG WHAT YOU REALLY EAT
 • Search 13,000+ foods, including 959 Indian dishes from the Indian Nutrient Databank: dal, sabzi, roti, idli, dosa, poha, biryani and more.
@@ -34,14 +34,14 @@ PRIVATE BY DESIGN
 • No account needed. Your food log and weight stay on your phone.
 • Works offline.
 
-Cut to 90 is a general fitness and nutrition tool, not medical advice. If you are pregnant, have a medical condition or a history of disordered eating, talk to your doctor before dieting.
+Cals and Reps is a general fitness and nutrition tool, not medical advice. If you are pregnant, have a medical condition or a history of disordered eating, talk to your doctor before dieting.
 
 ## Category and tags
 - Category: Health & Fitness
 - Tags: calorie counter, diet plan, weight loss, workout tracker, nutrition
 
 ## Screenshots (phone, 9:16, at least 1080 px wide)
-First set made on 26 November 2026: 1080 x 1920 PNGs, caption above a framed screen, light mode, a 29-year-old veg user 3.5 kg into a cut. They show no app name or icon, so they stay valid when the name changes. In order:
+First set made on 26 November 2026: 1080 x 1920 PNGs, caption above a framed screen, light mode, a 29-year-old veg user 3.5 kg into a cut. They show no app name or icon, so they stayed valid when the app became Cals and Reps. In order:
 1. "Calories and protein at a glance" (Today, calorie card and macro card)
 2. "Indian food, full nutrition" (food detail for dal, with vitamins and minerals)
 3. "A meal plan that fits your diet" (Meals, veg plan)

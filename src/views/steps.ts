@@ -55,7 +55,7 @@ function healthCard() {
   if (S.prefs.health)
     return `<div class="card sthc"><span><b>Steps come from Health Connect</b><small>They update when you open the app. A day it has no count for can still be typed.</small></span><button class="link" data-act="sthcoff">Stop</button></div>`;
   if (avail === false) return `<p class="note" style="margin-top:10px">Health Connect is not set up on this phone, so type your steps here.</p>`;
-  return `<div class="card sthc"><span><b>Count steps by themselves</b><small>Read them from Health Connect, where your phone and watch keep them. Cut to 90 reads your step count and nothing else.</small></span><button class="btn" data-act="sthcon"${avail ? '' : ' disabled'}>Connect</button></div>`;
+  return `<div class="card sthc"><span><b>Count steps by themselves</b><small>Read them from Health Connect, where your phone and watch keep them. Cals and Reps reads your step count and nothing else.</small></span><button class="btn" data-act="sthcon"${avail ? '' : ' disabled'}>Connect</button></div>`;
 }
 
 /** Seven bars for the week ending on the day, each as tall as its share of the goal. */

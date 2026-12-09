@@ -40,7 +40,7 @@ function readProfile(f: HTMLFormElement, preview = false): Profile | string {
     h = num(d.get('height')),
     s = num(d.get('start')),
     g = num(d.get('goal'));
-  if (age == null || age < 18) return 'Cut to 90 is built for adults 18 and over.';
+  if (age == null || age < 18) return 'Cals and Reps is built for adults 18 and over.';
   if (h == null || h < 120 || h > 230) return 'Enter your height in cm';
   // Before a goal is typed, the live preview invites one instead of showing what reads like an error.
   if (preview && g == null && s != null && s >= 35) return 'Enter a goal weight to see your daily targets';
@@ -87,7 +87,7 @@ function vWelcome() {
    <div class="card form">${dietSeg()}
     <div class="full"><button type="button" class="switch" data-act="wplan" aria-pressed="${wPlan}"><i></i><span><b>Suggest meals from the high-protein plan</b><br><small>A budget week of meals you can tick off, swap or ignore. Turn off to just log what you eat.</small></span></button></div></div>
    <div class="card" style="margin-top:12px"><h3>Gym days</h3><p class="note">Four sessions rotate through the week. Pick the days you can train.</p>${dayChips(wDays)}</div>
-   <p class="note" style="margin-top:12px">Your data stays on this device. Cut to 90 is a general fitness and nutrition tool, not medical advice. If you're pregnant, have a medical condition or a history of disordered eating, talk to your doctor before dieting.</p>
+   <p class="note" style="margin-top:12px">Your data stays on this device. Cals and Reps is a general fitness and nutrition tool, not medical advice. If you're pregnant, have a medical condition or a history of disordered eating, talk to your doctor before dieting.</p>
    <div class="row wzn">${back(2)}<button class="btn" style="flex:1">Start</button></div>
   </div></form></section>`;
 }
@@ -104,14 +104,14 @@ function wizardStep(f: HTMLFormElement, n: number) {
   f.querySelector<HTMLElement>(`.s${n} input, .s${n} button`)?.focus({ preventScroll: true });
 }
 
-view('welcome', vWelcome, undefined, () => ({ sub: 'Free, private, works offline', title: 'Welcome to Cut to 90' }));
+view('welcome', vWelcome, undefined, () => ({ sub: 'Free, private, works offline', title: 'Welcome to Cals and Reps' }));
 
 // ---------- settings ----------
 function vSettings() {
   const p = S.profile!,
     T = S.targets;
   return `<section class="wrap">
-  <button class="card procard" data-act="pro"><span class="prospark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 13.6 8 18 9.5l-4.4 1.6L12 15.5l-1.6-4.4L6 9.5 10.4 8Z"/></svg></span><span><b>Cut to 90 Pro</b><small>Log meals by describing them or snapping a photo. Coming soon, ₹30 a month.</small></span><i aria-hidden="true"></i></button>
+  <button class="card procard" data-act="pro"><span class="prospark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 13.6 8 18 9.5l-4.4 1.6L12 15.5l-1.6-4.4L6 9.5 10.4 8Z"/></svg></span><span><b>Cals and Reps Pro</b><small>Log meals by describing them or snapping a photo. Coming soon, ₹30 a month.</small></span><i aria-hidden="true"></i></button>
   <form data-form="profile" class="card form" style="margin-top:12px"><h3 class="full">Profile and targets</h3>${profileFields(p)}
   <div class="full" id="tprev">${targetPreview(p)}</div><button class="btn blue full">Save and recalculate targets</button></form>
   <form data-form="targets" class="card form" style="margin-top:16px"><h3 class="full">Custom daily targets</h3>
@@ -138,7 +138,7 @@ function vSettings() {
   <p class="note" style="margin-top:6px">Workouts from a Strong or Hevy export, or meals by day from a MyFitnessPal nutrition export. Importing the same file twice adds nothing new.</p>
   <div class="row" style="margin-top:10px"><button class="ghost danger" data-act="wipe">${wipeArm ? 'Tap again to delete everything' : 'Delete all my data'}</button></div></div>
   <div class="card" style="margin-top:16px"><h3>About</h3>
-  <p>Cut to 90 ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024). Paneer: Indian Food Composition Tables 2017 (ICMR-NIN). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020.</p>
+  <p>Cals and Reps ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024). Paneer: Indian Food Composition Tables 2017 (ICMR-NIN). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020.</p>
   <p class="note">General fitness and wellness information only. Not a medical device and not medical advice. <a href="privacy.html">Privacy policy</a></p></div></section>`;
 }
 view('settings', vSettings, undefined, () => ({ sub: 'Your targets, plan and data', title: 'Settings' }));
@@ -216,7 +216,7 @@ act({
   },
   async export() {
     try {
-      const r = await saveText(`cut-to-90-backup-${today()}.json`, JSON.stringify(S, null, 1), 'application/json');
+      const r = await saveText(`cals-and-reps-backup-${today()}.json`, JSON.stringify(S, null, 1), 'application/json');
       if (r === 'downloaded') toast('Backup downloaded');
     } catch (e) {
       reportError(e);
@@ -228,7 +228,7 @@ act({
     if (!n) return toast('Nothing logged yet');
     try {
       // The byte-order mark makes Excel read the file as UTF-8.
-      const r = await saveText(`cut-to-90-food-log-${today()}.csv`, '\ufeff' + (await import('../export')).foodLogCsv(S.days), 'text/csv');
+      const r = await saveText(`cals-and-reps-food-log-${today()}.csv`, '\ufeff' + (await import('../export')).foodLogCsv(S.days), 'text/csv');
       if (r === 'downloaded') toast('Food log downloaded');
     } catch (e) {
       reportError(e);
@@ -288,7 +288,7 @@ document.addEventListener('change', async (e) => {
     toast('Backup restored');
     go('today');
   } catch {
-    toast('That file is not a Cut to 90 backup');
+    toast('That file is not a Cals and Reps backup');
   }
   t.value = '';
 });

@@ -26,7 +26,7 @@ Then the repo's front page: the README rewritten with a banner, the screens, com
 
 Do one item per pull request.
 
-1. **Real-phone checks the emulator can't do.** The owner installs the latest debug APK (artifact `cut-to-90-debug-apk` from the "Build installable test app" run on `main`). Check: the home screen widget updates after logging food and water, and switches to an empty day after midnight; the rest alert shows with the phone locked; importing a real Strong, Hevy or MyFitnessPal export works. Fix whatever he reports.
+1. **Real-phone checks the emulator can't do.** The owner installs the latest debug APK (artifact `cals-and-reps-debug-apk` from the "Build installable test app" run on `main`). Check: the home screen widget updates after logging food and water, and switches to an empty day after midnight; the rest alert shows with the phone locked; importing a real Strong, Hevy or MyFitnessPal export works. Fix whatever he reports.
 2. **Animation and transition polish.** Done (see Motion in `AGENTS.md`). The theme is now Warm Paper (`docs/superpowers/specs/2026-12-09-warm-paper-theme-design.md`); motion lives in `src/motion.ts`. Cover tab changes, sheets opening and closing, ticking a set, logging food, the rings and bars filling, and the toasts. Respect reduced motion. Keep everything under 300 ms and never block a tap.
 3. **Images.** Done (see Pictures in `AGENTS.md`). Exercise visuals for exercises without a demo photo (`public/demos/`), and simple empty-state illustrations (no food yet, no workouts yet, no weigh-ins yet). Draw them as original SVG in the app's style, with no stock or copyrighted art.
 4. **Accessibility audit.** Done (see Accessibility in `AGENTS.md`; `scripts/axe.mjs`). Labels on every button, contrast in light and dark mode, screen reader order, and focus after a sheet closes. There are helper scripts from earlier sessions (`axe.mjs`); recreate them if they are missing.
@@ -34,7 +34,7 @@ Do one item per pull request.
 6. **Backups from older versions.** Done (`tests/backups.test.ts`). Make sure backups and sync records from earlier app versions still load (`migrate()` in `src/state.ts`), with a test for each `State` field added since November.
 7. **Full design check.** Done (`tests/design.test.ts`). Go screen by screen at 360 and 393 px, in light and dark mode, and at 130% and 150% text. Fix anything that overflows, wraps badly or looks inconsistent.
 
-After all of that, the owner will decide the app name and the sign-in method. Then build sign-in and sync, change the app id, and prepare the Play release (`docs/RELEASE_CHECKLIST.md`).
+The app name is decided: Cals and Reps, "Daily AI calories and workouts tracker" (`src/brand.ts`). After all of that, the owner will decide the sign-in method and the final app id. Then build sign-in and sync, change the app id, and prepare the Play release (`docs/RELEASE_CHECKLIST.md`).
 
 ## Owner items (not for an agent)
 

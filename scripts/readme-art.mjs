@@ -33,7 +33,9 @@ function page(theme, phones, w = 1280, h = 640) {
   .l{position:absolute;left:72px;top:0;bottom:0;width:560px;display:flex;flex-direction:column;justify-content:center;gap:22px}
   .brand{display:flex;align-items:center;gap:16px}
   .brand svg{width:64px;height:64px;border-radius:15px}
+  .brand span{display:flex;flex-direction:column;gap:2px}
   .brand b{font-size:30px;font-weight:700;letter-spacing:-.02em}
+  .brand small{font-size:16px;font-weight:500;color:${c.mute}}
   h1{font-size:52px;line-height:1.06;font-weight:700;letter-spacing:-.035em}
   h1 span{color:color-mix(in srgb, ${c.pro} 75%, ${c.ink})}
   p{font-size:20px;line-height:1.45;color:${c.mute};max-width:500px}
@@ -49,7 +51,7 @@ function page(theme, phones, w = 1280, h = 640) {
   .p2{left:${w - 272}px;top:${h / 2 - 204}px;transform:rotate(4deg)}
   </style></head><body>
   <div class="l">
-    <div class="brand">${mark}<b>Cut to 90</b></div>
+    <div class="brand">${mark}<span><b>Cals and Reps</b><small>Daily AI calories and workouts tracker</small></span></div>
     <h1>Every nutrient.<br><span>Every set.</span></h1>
     <p>${SUB}</p>
     <div class="chips">${CHIPS.map(([t, col]) => `<span class="chip"><i style="background:${c[col]}"></i>${t}</span>`).join('')}</div>

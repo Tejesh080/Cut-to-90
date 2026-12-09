@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const { data: used, error } = tester ? await admin.rpc('ai_take_tester', { p_cap: cap }) : await admin.rpc('ai_take', { p_user: userId, p_cap: cap });
   if (error) return reply(500, { error: 'server', message: 'Something went wrong. Try again.' });
-  if (used === -1) return reply(402, { error: 'pro', message: 'AI logging is part of Cut to 90 Pro' });
+  if (used === -1) return reply(402, { error: 'pro', message: 'AI logging is part of Cals and Reps Pro' });
   if (used === -2) return reply(429, { error: 'limit', message: `You've used today's ${cap} AI logs. They reset at midnight.`, left: 0 });
 
   const key = Deno.env.get('DEEPSEEK_API_KEY');
