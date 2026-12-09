@@ -1,6 +1,6 @@
 import raw from './plan.json';
 import { NKEYS, scale, val, type Diet, type NKey, type NVec } from '../nutrients';
-import { sum, type Currency } from '../util';
+import { fmt, sum, type Currency } from '../util';
 
 export interface PlanMeal {
   name: string;
@@ -38,11 +38,19 @@ export function planFor(diet: Diet, currency: Currency = 'INR'): PlanMeal[][] {
   return currency === 'AUD' ? PLAN : INDIAN_PLANS[diet];
 }
 
-/** Calorie scale factor for one day of a plan (always 1 for legacy AUD saves). */
+/** Whether a plan is scaled to the calorie target: the Indian plans are, the dollar plan is a fixed week. */
+export const scalesToTarget = (currency: Currency = 'INR'): boolean => currency !== 'AUD';
+
+/** Calorie scale factor for one day of a plan (always 1 for the dollar plan). */
 export function planFactorFor(dayMeals: PlanMeal[], targetKcal: number, currency: Currency = 'INR'): number {
-  if (currency === 'AUD') return 1;
+  if (!scalesToTarget(currency)) return 1;
   const dayKcal = sum(dayMeals, (m) => val(m.v, 'kcal'));
   return dayKcal > 0 ? targetKcal / dayKcal : 1;
+}
+
+/** The meal plan screen's subtitle; it only says the plan is scaled when it is. */
+export function planSubtitle(targetKcal: number, currency: Currency = 'INR'): string {
+  return scalesToTarget(currency) ? `Scaled to ${fmt(targetKcal)} kcal a day` : 'A week of meal ideas';
 }
 
 /** Round a scaled item gram amount to a practical serving (whole countable unit or nearest 10 g, keeping main dishes >= 100 g). */
