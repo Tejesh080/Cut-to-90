@@ -55,7 +55,28 @@ async function step(name, fn) {
     failedSteps.push(name);
     note(`STEP FAILED ${name}: ${String(e?.message ?? e).split('\n')[0]}`);
     stopIfGone(e);
+    await whyFailed();
   }
+}
+// What the phone was doing when a step failed, to tell an app problem from a stalled emulator: the window in front
+// (a system dialog, or the app), how many frames the page drew in one second (none means the WebView stopped
+// drawing, so Playwright's "wait until it stops moving" can never finish), and the load on the machine.
+async function whyFailed() {
+  const front = (await sh('dumpsys window | grep -m1 mCurrentFocus')).trim() || 'no window in front';
+  const frames = await Promise.race([
+    page?.evaluate(() => new Promise((res) => {
+      let count = 0;
+      const tick = () => {
+        count++;
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      setTimeout(() => res(count), 1000);
+    })) ?? Promise.resolve('no page'),
+    sleep(5000).then(() => 'no answer within 5 s'),
+  ]).catch((e) => `could not ask (${String(e?.message ?? e).split('\n')[0]})`);
+  const load = (await sh('cat /proc/loadavg')).trim();
+  note(`  at that moment: ${front}; frames drawn in 1 s: ${frames}; load ${load}`);
 }
 
 // Show the on-screen keyboard even though the emulator also has a hardware keyboard.
