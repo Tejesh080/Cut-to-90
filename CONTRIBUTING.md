@@ -1,7 +1,8 @@
 # Contributing to Cut to 90
 
 Thanks for helping. This page is the short version; [AGENTS.md](AGENTS.md) has every rule in full and
-[docs/NEXT.md](docs/NEXT.md) says where the build stands and what comes next.
+[docs/NEXT.md](docs/NEXT.md) says where the build stands and what comes next. Everyone taking part follows the
+[code of conduct](CODE_OF_CONDUCT.md).
 
 ## Set up
 
@@ -51,5 +52,5 @@ All three must pass. Continuous integration runs them again, along with the Andr
 
 ## Reporting bugs and ideas
 
-Open an issue with the bug or idea form. For anything security related, please follow [SECURITY.md](SECURITY.md)
+Open an issue with the bug or idea form, or the code of conduct form if someone's behaviour here worries you. For anything security related, please follow [SECURITY.md](SECURITY.md)
 instead of opening a public issue.

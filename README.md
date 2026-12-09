@@ -318,7 +318,7 @@ Where the build stands in detail: [docs/NEXT.md](docs/NEXT.md).
 
 ## Contributing
 
-Ideas and bug reports are welcome as issues. Before a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md); the full rules for people and coding agents are in [AGENTS.md](AGENTS.md).
+Ideas and bug reports are welcome as issues. Before a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md); the full rules for people and coding agents are in [AGENTS.md](AGENTS.md). Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Credits
 

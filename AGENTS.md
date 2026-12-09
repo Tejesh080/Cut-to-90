@@ -68,7 +68,7 @@ Vanilla TypeScript (strict) with Vite 8. No UI framework. Capacitor 8 wraps the 
 
 ## Workflow
 
-Several people and agents work on this repo in parallel.
+Several people and agents work on this repo in parallel. Everyone taking part, agents included, follows `CODE_OF_CONDUCT.md` in issues, pull requests and reviews.
 - Work on a branch (`feature/<short-name>`), never directly on `main`. Pull `main` before you start.
 - Open a pull request. CI (tests and build) and the Android APK build must be green before merging.
 - Keep pull requests to one feature so they don't collide with other agents' work.
