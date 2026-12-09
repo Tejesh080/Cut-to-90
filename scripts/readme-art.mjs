@@ -41,7 +41,9 @@ function page(theme, phones, w = 1280, h = 640) {
   .chip{display:flex;align-items:center;gap:8px;padding:9px 15px;border-radius:999px;background:${c.card};border:1px solid ${c.line};font-size:16px;font-weight:600}
   .chip i{width:10px;height:10px;border-radius:50%}
   .ph{position:absolute;width:250px;height:500px;border-radius:38px;background:${c.frame};padding:9px;box-shadow:0 30px 60px -30px rgba(0,0,0,${c.shade})}
-  .ph img{width:100%;height:100%;border-radius:30px;display:block;object-fit:cover;object-position:top}
+  /* The screenshots have no status bar, so a 20 px strip, filled with each screenshot's own top rows stretched, keeps
+     the first line of text clear of the rounded corner. */
+  .ph img{width:100%;height:100%;border-radius:30px;display:block;object-fit:cover;object-position:top;padding-top:20px;background:var(--top) top/100% 4320px no-repeat}
   .p0{left:${w - 655}px;top:${h / 2 - 216}px;transform:rotate(-4deg)}
   .p1{left:${w - 450}px;top:${h / 2 - 256}px;z-index:2}
   .p2{left:${w - 272}px;top:${h / 2 - 204}px;transform:rotate(4deg)}
@@ -52,7 +54,7 @@ function page(theme, phones, w = 1280, h = 640) {
     <p>${SUB}</p>
     <div class="chips">${CHIPS.map(([t, col]) => `<span class="chip"><i style="background:${c[col]}"></i>${t}</span>`).join('')}</div>
   </div>
-  ${phones.map((f, i) => `<div class="ph p${i}"><img src="${img(f)}"></div>`).join('')}
+  ${phones.map((f, i) => `<div class="ph p${i}" style="--top:url(${img(f)})"><img src="${img(f)}"></div>`).join('')}
   </body></html>`;
 }
 

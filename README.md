@@ -30,7 +30,7 @@ and see your weight trend. Your log stays on your phone, and it works offline.
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/readme/icons/food.svg" width="40" alt=""><br><b>Log food fast</b><br>Over 13,000 foods, from oats and salmon to dal and dosa. The foods you eat most come first, at the amount you had last time, and one tap logs them.</td>
-<td width="50%" valign="top"><img src="docs/readme/icons/nutrients.svg" width="40" alt=""><br><b>Every nutrient</b><br>Energy, protein, carbs and fat, plus 11 vitamins, 8 minerals, fibre, sugars, saturated fat, cholesterol and omega-3. 29 in all, with the day's totals against daily targets.</td>
+<td width="50%" valign="top"><img src="docs/readme/icons/nutrients.svg" width="40" alt=""><br><b>Every nutrient</b><br>Energy, protein, carbs and fat, plus 11 vitamins, 8 minerals, fibre, sugars, saturated fat, cholesterol and omega-3 (EPA and DHA). 29 in all, with the day's totals against daily targets.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/readme/icons/train.svg" width="40" alt=""><br><b>Train with a plan</b><br>A 4-day strength programme with a photo, a technique video and cues for every exercise. Plates for each side, warm-ups, a rest timer and advice for next time.</td>
@@ -44,20 +44,17 @@ and see your weight trend. Your log stays on your phone, and it works offline.
 
 ## Screens
 
-<table>
-<tr>
-<td align="center"><img src="docs/screenshots/01-today.png" width="190" alt="Today: 750 kcal left of 2,240, protein 112 of 156 g, macros and nutrients"><br><sub>Today at a glance</sub></td>
-<td align="center"><img src="docs/screenshots/03-log-food.png" width="190" alt="Adding to dinner: a search for salmon, baked salmon first at 140 g as last time"><br><sub>Search and log in one tap</sub></td>
-<td align="center"><img src="docs/screenshots/04-food-detail.png" width="190" alt="Baked salmon, 140 g: 384 kcal, 36 g protein, and its vitamins and minerals"><br><sub>Any food in detail</sub></td>
-<td align="center"><img src="docs/screenshots/06-nutrients.png" width="190" alt="The day's vitamins and minerals, each against a daily target"><br><sub>Vitamins and minerals</sub></td>
-</tr>
-<tr>
-<td align="center"><img src="docs/screenshots/10-workout.png" width="190" alt="Barbell bench press: last time's sets, plates for each side, reps left and the rest timer"><br><sub>In a workout</sub></td>
-<td align="center"><img src="docs/screenshots/12-weight.png" width="190" alt="Weight chart: daily weigh-ins as dots and the 7-day average as a line"><br><sub>Weight trend</sub></td>
-<td align="center"><img src="docs/screenshots/08-meals.png" width="190" alt="A week of meal ideas, with eggs and protein oats for breakfast"><br><sub>Meal ideas</sub></td>
-<td align="center"><img src="docs/screenshots/14-today-dark.png" width="190" alt="Today in dark mode"><br><sub>Dark mode</sub></td>
-</tr>
-</table>
+<p align="center">
+<img src="docs/screenshots/01-today.png" width="160" alt="Today: 750 kcal left of 2,240, protein 112 of 156 g, then macros and nutrients">
+<img src="docs/screenshots/03-log-food.png" width="160" alt="Adding to dinner: a search for salmon, with baked salmon first at 140 g as last time">
+<img src="docs/screenshots/04-food-detail.png" width="160" alt="Baked salmon, 140 g: 384 kcal, 36 g protein, and its vitamins and minerals">
+<img src="docs/screenshots/06-nutrients.png" width="160" alt="The day's vitamins and minerals, each against a daily target">
+<br>
+<img src="docs/screenshots/10-workout.png" width="160" alt="In a workout: barbell bench press with last time's sets, plates for each side, reps left and the rest timer">
+<img src="docs/screenshots/12-weight.png" width="160" alt="Weight trend: weigh-ins as dots and the 7-day average as a line, then the goal date">
+<img src="docs/screenshots/08-meals.png" width="160" alt="Meal ideas for a week, with eggs and protein oats for breakfast">
+<img src="docs/screenshots/14-today-dark.png" width="160" alt="Today in dark mode">
+</p>
 
 <p align="center"><sub>All 16 screens are in <a href="docs/screenshots/README.md">docs/screenshots</a>, and the same screens with Indian food in <a href="docs/screenshots/india/README.md">docs/screenshots/india</a>.</sub></p>
 
@@ -76,18 +73,18 @@ and see your weight trend. Your log stays on your phone, and it works offline.
 - **Search over 13,000 foods**, with everyday names that work: chapati, dahi, capsicum, fries, donut, flat white.
 - **One tap** on the + logs your usual amount. "Add and pick another" keeps the sheet open for the next food.
 - **Copy** yesterday's breakfast, or all of yesterday.
-- **Scan a barcode** (product data from Open Food Facts), **read a nutrition label**, or **quick add** calories and macros.
+- **Scan a barcode** (product data from Open Food Facts), **add a food from its nutrition label** by typing in the numbers, or **quick add** calories and macros.
 - **Home recipes** from raw ingredients, and **save a meal** you eat often as one food.
 - **Change anything** you logged: name, amount, nutrition, meal, day and time. Move a whole meal in one go.
 - A **food log** of every day, and a spreadsheet export of it.
 
 ### <img src="docs/readme/icons/nutrients.svg" width="28" align="top" alt=""> Nutrients and targets
 
-- 29 nutrients per food: energy, protein, carbs, fat, saturated fat, sugars, fibre, 8 minerals (sodium, potassium, calcium, iron, magnesium, zinc, phosphorus, selenium), 11 vitamins (A, C, D, E, K, B1, B2, B3, B6, folate, B12), cholesterol and omega-3 (EPA and DHA).
+- Up to 29 nutrients per food: energy, protein, carbs, fat, saturated fat, sugars, fibre, 8 minerals (sodium, potassium, calcium, iron, magnesium, zinc, phosphorus, selenium), 11 vitamins (A, C, D, E, K, B1, B2, B3, B6, folate, B12), cholesterol and omega-3 (EPA and DHA).
 - The day's vitamins and minerals against 20 daily targets, with limits for sodium and saturated fat.
 - Targets follow ICMR-NIN 2020 for adults of your age and sex, with general adult values where it gives none.
 - Calories from the Mifflin-St Jeor equation, your activity and a weekly pace you pick. Targets never go below 1,500 kcal for men or 1,200 kcal for women, custom targets included.
-- A food from a label or a quick add carries only a few numbers. The rest are estimated from the closest database food and clearly marked "about".
+- A quick add with a food's name carries only calories and macros. Its vitamins and minerals are estimated from the closest database food and marked "about".
 
 ### <img src="docs/readme/icons/train.svg" width="28" align="top" alt=""> Training
 
@@ -110,7 +107,7 @@ and see your weight trend. Your log stays on your phone, and it works offline.
 ### <img src="docs/readme/icons/shop.svg" width="28" align="top" alt=""> Meals and shopping
 
 - Meal plans as suggestions, never rules: four Indian 7-day plans (veg, veg with egg, non-veg and Jain) scaled to your calories, or a high-protein week of meal ideas when you shop in dollars.
-- A plan meal logs with its items, and each item can be changed.
+- A meal from an Indian plan logs with its foods, and each one can be changed.
 - A weekly grocery list from the meal plan with prices you can edit, grouped by shop: in rupees (local kirana, DMart, BigBasket, Blinkit and more) or in dollars (ALDI, Coles, Woolworths).
 
 ### <img src="docs/readme/icons/phone.svg" width="28" align="top" alt=""> On Android
@@ -123,7 +120,7 @@ and see your weight trend. Your log stays on your phone, and it works offline.
 
 ### <img src="docs/readme/icons/privacy.svg" width="28" align="top" alt=""> Privacy
 
-Your food, weight, workouts and profile stay on your phone. The app only talks to a service when you use a feature that needs it:
+Your food, weight, workouts and profile stay on your phone. The app talks to other services only in these cases:
 
 | Service | When | What it gets |
 |---|---|---|
@@ -131,9 +128,9 @@ Your food, weight, workouts and profile stay on your phone. The app only talks t
 | YouTube (privacy-enhanced mode) | You play a technique video | The video request |
 | Sentry | The app crashes (you can turn this off) | A crash report with personal data removed |
 | AI meal logging (testers only today) | You describe or photograph a meal | The text or photo, through the app's server (Supabase) to DeepSeek |
-| Vercel Web Analytics | You use the website (not the Android app) | Page views: the screen name, page address and browser details, with no cookies |
+| Vercel Web Analytics | You use the website (not the Android app) | Page views: the screen name, page address, referring site, and the browser, operating system, device type and country worked out from the request, with no cookies |
 
-The website is hosted on Vercel, which, like any web host, sees standard request details. The full privacy policy is in [docs/PRIVACY.md](docs/PRIVACY.md), and [SECURITY.md](SECURITY.md) explains how to report a security problem.
+The website is hosted on Vercel, which, like any web host, sees standard request details. In the Android app a technique video plays through a small page on that website, so Vercel also sees which video was asked for. The full privacy policy is in [docs/PRIVACY.md](docs/PRIVACY.md), and [SECURITY.md](SECURITY.md) explains how to report a security problem.
 
 ## Foods the whole world knows
 
@@ -141,63 +138,63 @@ The food database has 13,287 foods from USDA FoodData Central, the Indian Nutrie
 
 **Everyday staples**
 
-| | Food | Portion | kcal | Protein |
-|---|---|---|--:|--:|
-| 🥣 | Rolled oats | 1 serving, 40 g | 152 | 5 g |
-| 🥚 | Boiled egg | 1 egg, 50 g | 72 | 6 g |
-| 🍌 | Banana | 1 banana, 126 g | 122 | 1 g |
-| 🍎 | Apple | 1 medium, 200 g | 122 | <1 g |
-| 🥛 | Greek yogurt, nonfat | 1 pot, 170 g | 100 | 18 g |
-| 🍞 | Wholemeal toast | 1 slice, 33 g | 92 | 4 g |
-| 🥑 | Avocado | 1 fruit, 150 g | 240 | 3 g |
-| 🥜 | Peanut butter | 2 tbsp, 32 g | 191 | 7 g |
-| 🍗 | Chicken breast, grilled | 1 breast, 120 g | 211 | 36 g |
-| 🐟 | Salmon, baked | 1 fillet, 140 g | 384 | 36 g |
-| 🍚 | White rice, cooked | 1 cup, 158 g | 204 | 4 g |
-| 🍝 | Pasta, cooked | 1 cup, 140 g | 220 | 8 g |
-| 🥦 | Broccoli, cooked | 1 cup, 155 g | 64 | 4 g |
-| 🥔 | Baked potato | 1 medium, 285 g | 265 | 7 g |
-| ☕ | Latte | 1 cup, 240 ml | 103 | 7 g |
+| Food | kcal | Protein |
+|:---|--:|--:|
+| 🥣 Rolled oats<br><sub>1 serving, 40 g</sub> | 152 | 5 g |
+| 🥚 Boiled egg<br><sub>1 egg, 50 g</sub> | 72 | 6 g |
+| 🍌 Banana<br><sub>1 banana, 126 g</sub> | 122 | 1 g |
+| 🍎 Apple<br><sub>1 medium, 200 g</sub> | 122 | <1 g |
+| 🥛 Greek yogurt, nonfat<br><sub>1 pot, 170 g</sub> | 100 | 18 g |
+| 🍞 Wholemeal toast<br><sub>1 slice, 33 g</sub> | 92 | 4 g |
+| 🥑 Avocado<br><sub>1 fruit, 150 g</sub> | 240 | 3 g |
+| 🥜 Peanut butter<br><sub>2 tbsp, 32 g</sub> | 191 | 7 g |
+| 🍗 Chicken breast, grilled<br><sub>1 breast, 120 g</sub> | 211 | 36 g |
+| 🐟 Salmon, baked<br><sub>1 fillet, 140 g</sub> | 384 | 36 g |
+| 🍚 White rice, cooked<br><sub>1 cup, 158 g</sub> | 204 | 4 g |
+| 🍝 Pasta, cooked<br><sub>1 cup, 140 g</sub> | 220 | 8 g |
+| 🥦 Broccoli, cooked<br><sub>1 cup, 155 g</sub> | 64 | 4 g |
+| 🥔 Baked potato<br><sub>1 medium, 285 g</sub> | 265 | 7 g |
+| ☕ Latte<br><sub>1 cup, 240 g</sub> | 103 | 7 g |
 
 **From around the world**
 
-| | Food | Portion | kcal | Protein |
-|---|---|---|--:|--:|
-| 🍕 | Cheese pizza | 1 large slice, 119 g | 317 | 14 g |
-| 🍔 | Hamburger | 1 burger, 145 g | 418 | 25 g |
-| 🍟 | French fries | 1 medium serve, 145 g | 452 | 5 g |
-| 🥐 | Croissant | 1 medium, 57 g | 231 | 5 g |
-| 🥯 | Bagel | 1 regular, 105 g | 277 | 11 g |
-| 🥞 | Pancakes | 2 medium, 100 g | 282 | 7 g |
-| 🍣 | California roll | 6 pieces, 180 g | 169 | 5 g |
-| 🍜 | Chicken ramen | 1 cup, 245 g | 309 | 17 g |
-| 🍲 | Pho | 1 cup, 245 g | 189 | 14 g |
-| 🥢 | Pad Thai with chicken | 1 cup, 200 g | 308 | 16 g |
-| 🥘 | Seafood paella | 1 cup, 240 g | 343 | 19 g |
-| 🧆 | Falafel | 3 patties, 51 g | 262 | 4 g |
-| 🫘 | Hummus | 2 tbsp, 30 g | 73 | 2 g |
-| 🥬 | Kimchi | 1 cup, 150 g | 22 | 2 g |
-| 🧀 | Mac and cheese | 1 cup, 230 g | 513 | 20 g |
-| 🍩 | Doughnut | 1 doughnut, 60 g | 260 | 3 g |
-| 🍦 | Vanilla ice cream | 1 small cup, 120 g | 248 | 4 g |
-| 🍰 | Tiramisu | 1 piece, 175 g | 618 | 10 g |
+| Food | kcal | Protein |
+|:---|--:|--:|
+| 🍕 Cheese pizza<br><sub>1 large slice, 119 g</sub> | 317 | 14 g |
+| 🍔 Hamburger<br><sub>1 burger, 145 g</sub> | 418 | 25 g |
+| 🍟 French fries<br><sub>1 medium serve, 145 g</sub> | 452 | 5 g |
+| 🥐 Croissant<br><sub>1 medium, 57 g</sub> | 231 | 5 g |
+| 🥯 Bagel<br><sub>1 regular, 105 g</sub> | 277 | 11 g |
+| 🥞 Pancakes<br><sub>2 medium, 100 g</sub> | 282 | 7 g |
+| 🍣 California roll<br><sub>6 pieces, 180 g</sub> | 169 | 5 g |
+| 🍜 Chicken ramen<br><sub>1 cup, 245 g</sub> | 309 | 17 g |
+| 🍲 Pho<br><sub>1 cup, 245 g</sub> | 189 | 14 g |
+| 🥢 Pad Thai with chicken<br><sub>1 cup, 200 g</sub> | 308 | 16 g |
+| 🥘 Seafood paella<br><sub>1 cup, 240 g</sub> | 343 | 19 g |
+| 🧆 Falafel<br><sub>3 patties, 51 g</sub> | 262 | 4 g |
+| 🫘 Hummus<br><sub>2 tbsp, 30 g</sub> | 73 | 2 g |
+| 🥬 Kimchi<br><sub>1 cup, 150 g</sub> | 23 | 2 g |
+| 🧀 Mac and cheese<br><sub>1 cup, 230 g</sub> | 513 | 20 g |
+| 🍩 Doughnut<br><sub>1 doughnut, 60 g</sub> | 260 | 3 g |
+| 🍦 Vanilla ice cream<br><sub>1 small cup, 120 g</sub> | 248 | 4 g |
+| 🍰 Tiramisu<br><sub>1 piece, 175 g</sub> | 618 | 10 g |
 
 **And Indian favourites**, where the app is strongest: over 950 Indian dishes, marked veg, egg or non-veg the way Indian food labels are, with Jain-friendly dishes noted.
 
-| | Food | Portion | kcal | Protein | Source |
-|---|---|---|--:|--:|---|
-| 🫓 | Roti or chapati | 1 chapati, 36 g | 73 | 2 g | INDB |
-| 🍲 | Dal tadka | 1 bowl, 150 g | 137 | 6 g | Home recipe |
-| 🧀 | Paneer | 50 g | 153 | 9 g | IFCT 2017 |
-| 🍚 | Idli | 2 idlis, 50 g | 69 | 2 g | INDB |
-| 🥞 | Masala dosa | 1 dosa, 210 g | 347 | 7 g | INDB |
-| 🍛 | Chicken biryani | 1 cup, 196 g | 204 | 14 g | USDA |
-| 🥟 | Samosa | 1 samosa, 74 g | 214 | 2 g | INDB |
-| 🍗 | Butter chicken | 200 g | 274 | 22 g | INDB |
-| 🫓 | Naan | 1 naan, 53 g | 152 | 4 g | INDB |
-| ☕ | Chai with milk and sugar | 1 cup, 150 g | 55 | 2 g | Home recipe |
+| Food | kcal | Protein |
+|:---|--:|--:|
+| 🫓 Roti or chapati<br><sub>1 chapati, 36 g (INDB)</sub> | 73 | 2 g |
+| 🍲 Dal tadka<br><sub>1 bowl, 150 g (home recipe)</sub> | 137 | 6 g |
+| 🧀 Paneer<br><sub>50 g (IFCT 2017)</sub> | 153 | 9 g |
+| 🍚 Idli<br><sub>2 idlis, 50 g (INDB)</sub> | 69 | 2 g |
+| 🥞 Masala dosa<br><sub>1 dosa, 210 g (INDB)</sub> | 347 | 7 g |
+| 🍛 Chicken biryani<br><sub>1 cup, 196 g (USDA)</sub> | 204 | 14 g |
+| 🥟 Samosa<br><sub>1 samosa, 74 g (INDB)</sub> | 214 | 2 g |
+| 🍗 Butter chicken<br><sub>200 g (INDB)</sub> | 274 | 22 g |
+| 🫓 Naan<br><sub>1 naan, 53 g (INDB)</sub> | 152 | 4 g |
+| ☕ Chai with milk and sugar<br><sub>1 cup, 150 g (home recipe)</sub> | 55 | 2 g |
 
-<sub>The staples and world dishes all come from USDA FoodData Central. INDB dishes are estimates of standard recipes; deep-fried ones count only the oil they absorb. "Home recipe" dishes are worked out from USDA ingredients for a typical home version. Numbers are rounded the way the app rounds them.</sub>
+<sub>The staples and world dishes all come from USDA FoodData Central. INDB dishes are estimates of standard recipes; deep-fried ones count only the oil they absorb. Home recipes are worked out from USDA ingredients (IFCT 2017 for paneer) for a typical home version. Numbers are rounded the way the app rounds them.</sub>
 
 <details>
 <summary><b>Where the 13,287 foods come from</b></summary>
@@ -207,7 +204,7 @@ The food database has 13,287 foods from USDA FoodData Central, the Indian Nutrie
 | USDA FoodData Central, SR Legacy | 7,026 | Raw and basic foods with detailed nutrients |
 | USDA FoodData Central, FNDDS 2021 to 2023 | 5,279 | Foods and dishes as people eat them, with household portions |
 | Indian Nutrient Databank (INDB) | 959 | Indian dishes as standard recipes, tagged veg, egg, non-veg and Jain |
-| Home recipes | 22 | Everyday Indian dishes built from USDA ingredients, such as dal tadka, poha and rajma |
+| Home recipes | 22 | Everyday Indian dishes built from USDA ingredients (IFCT 2017 for paneer), such as dal tadka, poha and rajma |
 | IFCT 2017 (ICMR-NIN) | 1 | Paneer, where the USDA figure was wrong |
 
 Barcodes add any packaged food from Open Food Facts, and your own foods and recipes sit alongside. The database is built by scripts in [scripts/](scripts/) and never edited by hand.
@@ -244,6 +241,8 @@ flowchart LR
   end
   search -. "barcode number" .-> off["Open Food Facts"]
   views -. "technique videos" .-> yt["YouTube, privacy-enhanced"]
+  views -. "videos in the Android app" .-> relay["Video page on the website<br/>(Vercel)"]
+  relay -.-> yt
   state -. "crash reports, can be turned off" .-> sentry["Sentry"]
 ```
 
@@ -266,11 +265,13 @@ Open the address Vite prints. Everything you log is stored in that browser, so t
 | `npm run build` | Type check, then a production build into `dist/` |
 | `npm run preview` | Serve `dist/`, used by the screenshot and accessibility scripts |
 | `npm run android` | Build, then copy into `android/` to open in Android Studio |
-| `npm run data` | Rebuild `public/foods.json` and the meal plans (download the source data first with `scripts/fetch_usda.sh` and `scripts/fetch_indb.sh`) |
+| `npm run data` | Rebuild `public/foods.json` and the meal plans (fetch the source data first) |
+
+**Food data:** before `npm run data`, download the source data with `scripts/fetch_usda.sh` and `scripts/fetch_indb.sh`.
 
 **Android:** install Android Studio, run `npm run android`, open the `android/` folder, turn on USB debugging on your phone and press Run. Signing and release steps are in [docs/ANDROID.md](docs/ANDROID.md) and [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
 
-**Screenshots:** with `npm run preview` running, `node scripts/screenshots.mjs` retakes the set in `docs/screenshots/` (add `--india` for the Indian set), and `node scripts/readme-art.mjs` redraws the banner at the top of this page.
+**Screenshots:** the scripts use Playwright, which is not one of the app's dependencies. Install it once with `npm i -g playwright && playwright install chromium`, and run the scripts with `NODE_PATH=$(npm root -g)` so Node can find it. Run `npm run build`, then, with `npm run preview` running, `node scripts/screenshots.mjs` retakes the set in `docs/screenshots/` (add `--india` for the Indian set) and `node scripts/readme-art.mjs` redraws the banner at the top of this page from those screenshots.
 
 <details>
 <summary><b>Project structure</b></summary>
@@ -279,7 +280,7 @@ Open the address Vite prints. Everything you log is stored in that browser, so t
 src/
   main.ts            start-up and the delegated click, submit and keydown handlers
   app.ts             shared state, hash routes, render(), sheets, toasts, save()
-  views/             one file per screen or sheet (today, food, train, progress, shop, settings and more)
+  views/             one file per screen or sheet (today, food, train, progress and more)
   foods.ts           food database loading, search and barcode lookup
   nutrients.ts       energy and macro targets, vitamin and mineral targets, the calorie floor
   logic.ts           daily log, totals, copying meals, activities, programme editing
@@ -313,7 +314,7 @@ After the launch:
 - [ ] An optional ₹30 a month tier through Google Play Billing, which switches on AI meal logging
 - [ ] Australia
 
-Recently shipped: the Warm Paper redesign, steps from Health Connect, a home screen widget, reminders, an editable programme with supersets, plate maths and warm-ups, imports from Strong, Hevy and MyFitnessPal, and estimated vitamins and minerals for label and quick-add foods.
+Recently shipped: the Warm Paper redesign, steps from Health Connect, a home screen widget, reminders, an editable programme with supersets, plate maths and warm-ups, imports from Strong, Hevy and MyFitnessPal, and estimated vitamins and minerals for named quick adds and AI-logged foods.
 
 Where the build stands in detail: [docs/NEXT.md](docs/NEXT.md).
 
