@@ -173,7 +173,7 @@ function vProgress() {
       mn = Math.min(...pts),
       rg = Math.max(...pts) - mn || 1;
     const path = pts.map((v, i) => `${pts.length === 1 ? 40 : ((i / (pts.length - 1)) * 76 + 2).toFixed(1)},${(26 - ((v - mn) / rg) * 24).toFixed(1)}`).join(' ');
-    return `<div class="lift"><span><b>${EX[k].n}</b><br><small>estimated 1 rep max</small></span><span class="num" style="font-size:20px;font-weight:600;text-align:right">${b.toFixed(0)} kg<br><small>${b >= a ? '+' : ''}${(b - a).toFixed(1)} kg</small></span><svg viewBox="0 0 80 28" aria-hidden="true"><polyline points="${path}" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--ink)"/>${pts.length === 1 ? `<circle cx="40" cy="14" r="3" fill="currentColor" style="color:var(--ink)"/>` : ''}</svg></div>`;
+    return `<div class="lift"><span><b>${EX[k].n}</b><br><small>estimated 1 rep max</small></span><span class="num" style="font-size:20px;font-weight:600;text-align:right">${b.toFixed(0)} kg<br><small>${b >= a ? '+' : ''}${(b - a).toFixed(1)} kg</small></span><svg viewBox="0 0 80 28" aria-hidden="true"><polyline points="${path}" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--pro)"/>${pts.length === 1 ? `<circle cx="40" cy="14" r="3" fill="currentColor" style="color:var(--pro)"/>` : ''}</svg></div>`;
   }).join('');
   const ck = checkIn();
   return `<section class="wrap">

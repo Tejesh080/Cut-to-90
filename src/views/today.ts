@@ -34,7 +34,7 @@ const PLATES: Record<Slot, string> = {
 export const plate = (s: Slot, on: boolean) =>
   `<svg class="plate${on ? '' : ' off'}" viewBox="0 0 64 64" aria-hidden="true"><circle class="pb" cx="32" cy="31" r="28"/><circle class="rim" cx="32" cy="31" r="22"/>${PLATES[s]}</svg>`;
 /** A meal's picture: its plate on a small square, like a photo thumbnail. */
-const thumb = (s: Slot, on = true) => `<span class="mthumb">${plate(s, on)}</span>`;
+export const thumb = (s: Slot, on = true) => `<span class="mthumb">${plate(s, on)}</span>`;
 const tick = (cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`.replace('<svg', `<svg class="${cls}"`);
 const plus = plusSvg.replace('<svg', '<svg style="width:18px;height:18px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round"');
 
@@ -182,7 +182,8 @@ sheetView('nutrition', () => {
 
 // ---------- dashboard tiles ----------
 const chev = '<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
-const RING_COLOR = { fibre: 'var(--fib)', satfat: 'var(--amber)', sodium: 'var(--mute)', vitamins: 'var(--okc)' };
+// Grey for the other nutrients and sage for vitamins at target, as on Today; red only past a limit.
+const RING_COLOR = { fibre: 'var(--fib)', satfat: 'var(--fib)', sodium: 'var(--fib)', vitamins: 'var(--pro)' };
 
 /** Macros, then fibre, saturated fat, sodium and vitamins, in one card; each half opens the food behind it. */
 function nutritionCard(d: string) {
@@ -279,7 +280,7 @@ function mealRow(d: string, slot: Slot, i: number) {
   if (S.prefs.plan && !L?.hide?.[slot]) {
     const m = planMeal(d, i);
     return `<li>${head}
-    <div class="sug"><small class="sugtag">From your meal plan</small><span class="sugd">${thumb(slot, false)}<span class="sugt"><b>${esc(m.name)}</b><small class="num">${fmt(val(m.v, 'kcal'))} kcal · ${Math.round(val(m.v, 'protein'))} g protein</small></span></span>
+    <div class="sug"><small class="sugtag">From your meal plan</small><span class="sugd">${thumb(slot)}<span class="sugt"><b>${esc(m.name)}</b><small class="num">${fmt(val(m.v, 'kcal'))} kcal · ${Math.round(val(m.v, 'protein'))} g protein</small></span></span>
     <span class="suga"><button class="btn sm" data-act="plate" data-k="${slot}" aria-label="Log it: the plan ${low}, ${esc(m.name)}">Log it</button><button class="ghost sm" data-act="plswap" data-k="${slot}">Swap</button><button class="link sm" data-act="plhide" data-k="${slot}" aria-label="Hide the plan ${low} for this day">Hide</button></span></div>${copy ? `<div class="macts">${copy}</div>` : ''}</li>`;
   }
   return `<li>${head}${copy ? `<div class="macts">${copy}</div>` : ''}</li>`;
