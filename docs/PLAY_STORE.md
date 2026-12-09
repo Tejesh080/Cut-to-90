@@ -63,7 +63,7 @@ Personal developer accounts created after 13 November 2023 must run a **closed t
 ## Making it stand out ("elite" checklist)
 
 - [x] Works offline, installs to the home screen, light and dark themes
-- [x] Full micronutrients for 12,000+ foods, barcode lookups, custom foods
+- [x] Full micronutrients for 13,000+ foods, barcode lookups, custom foods
 - [x] No account, no tracking, data export and delete
 - [ ] Custom domain and a short promo video for the listing
 - [ ] Reminders (TWA notification delegation or a Capacitor build)

@@ -1,5 +1,6 @@
 import { S, act, render, save, toast, view } from '../app';
 import { activePlan, logPlanMeal, planDayFor, scaledPlanDay } from '../logic';
+import { planSubtitle } from '../data/plan';
 import { DIETS, add, dietOf, nutrientGaps, val, zero } from '../nutrients';
 import { SLOTS, SLOT_NAME } from '../state';
 import { DAYS, esc, fmt, today } from '../util';
@@ -45,7 +46,7 @@ function vMeals() {
   <p>${about}</p>
   <p class="note">This is a general meal template, not medical or dietetic advice. Check pack labels, and talk to a doctor or dietitian if hunger gets severe, your training suffers, or you have a medical condition.</p></div></section>`;
 }
-view('meals', vMeals, undefined, () => ({ sub: `Scaled to ${fmt(S.targets.kcal)} kcal a day`, title: 'Meal plan' }));
+view('meals', vMeals, undefined, () => ({ sub: planSubtitle(S.targets.kcal, S.prefs.currency), title: 'Meal plan' }));
 
 act({
   mday(k) {
