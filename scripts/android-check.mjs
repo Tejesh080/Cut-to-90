@@ -2,7 +2,8 @@
 // goes wrong inside the Android app: status bar and gesture bar overlap, the on-screen keyboard, dark mode,
 // the splash screen and the back button. Run by .github/workflows/android-check.yml; read the artifact it uploads.
 import { _android as android } from 'playwright-core';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
 
 const OUT = process.env.OUT || 'emu-out';
 const PKG = 'com.cutto90.app';
@@ -59,24 +60,38 @@ async function step(name, fn) {
   }
 }
 // What the phone was doing when a step failed, to tell an app problem from a stalled emulator: the window in front
-// (a system dialog, or the app), how many frames the page drew in one second (none means the WebView stopped
-// drawing, so Playwright's "wait until it stops moving" can never finish), and the load on the machine.
+// (a system dialog, or the app), whether the keyboard was up, how many frames the page drew in one second (none
+// means the WebView stopped drawing), and the load on the machine. Over that second it also watches the page
+// height and the last element tapped: if either keeps changing, Playwright's "wait until it stops moving" can
+// never finish, for example while the keyboard keeps opening and closing.
 async function whyFailed() {
   const front = (await sh('dumpsys window | grep -m1 mCurrentFocus')).trim() || 'no window in front';
-  const frames = await Promise.race([
-    page?.evaluate(() => new Promise((res) => {
-      let count = 0;
+  const keyboard = (await sh('dumpsys input_method | grep -m1 mInputShown')).trim() || 'keyboard state unknown';
+  const watched = await Promise.race([
+    page?.evaluate((sel) => new Promise((res) => {
+      let frames = 0;
+      const heights = new Set();
+      const tops = new Set();
+      const el = sel ? document.querySelector(sel) : null;
       const tick = () => {
-        count++;
+        frames++;
+        heights.add(Math.round(visualViewport?.height ?? innerHeight));
+        if (el) tops.add(Math.round(el.getBoundingClientRect().top));
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
-      setTimeout(() => res(count), 1000);
-    })) ?? Promise.resolve('no page'),
+      setTimeout(() => {
+        const a = document.activeElement;
+        const box = el ? el.getBoundingClientRect() : null;
+        res(`frames drawn in 1 s: ${frames}; page heights seen: ${[...heights].join(', ')}; ` +
+          (sel ? (el ? `${sel} at top ${[...tops].join(', ')}, ${Math.round(box.width)}x${Math.round(box.height)}, ${getComputedStyle(el).visibility}` : `${sel} not in the page`) : 'nothing tapped yet') +
+          `; focus on ${a ? a.tagName.toLowerCase() + (a.id ? '#' + a.id : '') : 'nothing'}`);
+      }, 1000);
+    }), lastSel) ?? Promise.resolve('no page'),
     sleep(5000).then(() => 'no answer within 5 s'),
   ]).catch((e) => `could not ask (${String(e?.message ?? e).split('\n')[0]})`);
   const load = (await sh('cat /proc/loadavg')).trim();
-  note(`  at that moment: ${front}; frames drawn in 1 s: ${frames}; load ${load}`);
+  note(`  at that moment: ${front}; ${keyboard}; ${watched}; load ${load}`);
 }
 
 // Show the on-screen keyboard even though the emulator also has a hardware keyboard.
@@ -100,6 +115,13 @@ async function settle(why) {
 }
 await settle('before start');
 await sh('logcat -c');
+// Record the device log on the test machine from here on, so the lines from just before an emulator dies are
+// kept for scripts/device-check-failed.sh even when the emulator no longer answers.
+const live = spawn('adb', ['logcat', '-v', 'threadtime'], { stdio: ['ignore', 'pipe', 'ignore'] });
+live.on('error', (e) => note(`could not record the device log: ${e.message}`));
+live.stdout.pipe(createWriteStream(`${OUT}/logcat-live.txt`));
+live.unref();
+process.on('exit', () => live.kill());
 
 // Records errors, rejected promises and every toast the app shows, from the first line of the page.
 const WATCH = `window.__seen = [];
@@ -213,7 +235,9 @@ async function webviewBox() {
   throw new Error('WebView not found in the accessibility tree');
 }
 /** A real finger tap on an element, so Android opens the keyboard the way it does for a person. */
+let lastSel = '';
 async function tap(sel) {
+  lastSel = sel;
   const el = page.locator(sel).first();
   await el.scrollIntoViewIfNeeded();
   await sleep(300);

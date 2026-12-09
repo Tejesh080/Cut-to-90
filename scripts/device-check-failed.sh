@@ -26,8 +26,15 @@ echo '::endgroup::'
 echo '::group::Crash buffer'
 tail -n 80 "$OUT/crash-buffer.txt"
 echo '::endgroup::'
-echo '::group::App, WebView and graphics lines from the device log'
-grep -E 'com\.cutto90|chromium|WebView|FATAL|ANR|lowmemorykiller|EGL|gralloc|vulkan' "$OUT/logcat-after-failure.txt" | tail -n 150
+# The check records the device log on the test machine while it runs (logcat-live.txt), so the lines from just
+# before an emulator died are kept even when it no longer answers. Read that when there is one.
+LOG="$OUT/logcat-after-failure.txt"
+[ -s "$OUT/logcat-live.txt" ] && LOG="$OUT/logcat-live.txt"
+echo "::group::App, WebView and graphics lines from the device log ($(basename "$LOG"))"
+grep -E 'com\.cutto90|chromium|WebView|FATAL|ANR|lowmemorykiller|EGL|gralloc|vulkan' "$LOG" | tail -n 150
+echo '::endgroup::'
+echo '::group::Last lines of the device log, whatever they are'
+tail -n 100 "$LOG"
 echo '::endgroup::'
 # The emulator writes a crash report here when it stops itself. Keep the small files only.
 mkdir -p "$OUT/emulator-crash"
