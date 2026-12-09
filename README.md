@@ -172,7 +172,7 @@ The food database has 13,287 foods from USDA FoodData Central, the Indian Nutrie
 | 🥢 Pad Thai with chicken<br><sub>1 cup, 200 g</sub> | 308 | 16 g |
 | 🥘 Seafood paella<br><sub>1 cup, 240 g</sub> | 343 | 19 g |
 | 🧆 Falafel<br><sub>3 patties, 51 g</sub> | 262 | 4 g |
-| 🫘 Hummus<br><sub>2 tbsp, 30 g</sub> | 73 | 2 g |
+| 🥙 Hummus<br><sub>2 tbsp, 30 g</sub> | 73 | 2 g |
 | 🥬 Kimchi<br><sub>1 cup, 150 g</sub> | 23 | 2 g |
 | 🧀 Mac and cheese<br><sub>1 cup, 230 g</sub> | 513 | 20 g |
 | 🍩 Doughnut<br><sub>1 doughnut, 60 g</sub> | 260 | 3 g |
@@ -183,7 +183,7 @@ The food database has 13,287 foods from USDA FoodData Central, the Indian Nutrie
 
 | Food | kcal | Protein |
 |:---|--:|--:|
-| 🫓 Roti or chapati<br><sub>1 chapati, 36 g (INDB)</sub> | 73 | 2 g |
+| 🍞 Roti or chapati<br><sub>1 chapati, 36 g (INDB)</sub> | 73 | 2 g |
 | 🍲 Dal tadka<br><sub>1 bowl, 150 g (home recipe)</sub> | 137 | 6 g |
 | 🧀 Paneer<br><sub>50 g (IFCT 2017)</sub> | 153 | 9 g |
 | 🍚 Idli<br><sub>2 idlis, 50 g (INDB)</sub> | 69 | 2 g |
@@ -191,7 +191,7 @@ The food database has 13,287 foods from USDA FoodData Central, the Indian Nutrie
 | 🍛 Chicken biryani<br><sub>1 cup, 196 g (USDA)</sub> | 204 | 14 g |
 | 🥟 Samosa<br><sub>1 samosa, 74 g (INDB)</sub> | 214 | 2 g |
 | 🍗 Butter chicken<br><sub>200 g (INDB)</sub> | 274 | 22 g |
-| 🫓 Naan<br><sub>1 naan, 53 g (INDB)</sub> | 152 | 4 g |
+| 🍞 Naan<br><sub>1 naan, 53 g (INDB)</sub> | 152 | 4 g |
 | ☕ Chai with milk and sugar<br><sub>1 cup, 150 g (home recipe)</sub> | 55 | 2 g |
 
 <sub>The staples and world dishes all come from USDA FoodData Central. INDB dishes are estimates of standard recipes; deep-fried ones count only the oil they absorb. Home recipes are worked out from USDA ingredients (IFCT 2017 for paneer) for a typical home version. Numbers are rounded the way the app rounds them.</sub>
@@ -257,15 +257,13 @@ npm run dev
 
 Open the address Vite prints. Everything you log is stored in that browser, so try anything.
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | Local dev server |
-| `npm run lint` | ESLint |
-| `npm test` | All Vitest tests (they must pass before any commit) |
-| `npm run build` | Type check, then a production build into `dist/` |
-| `npm run preview` | Serve `dist/`, used by the screenshot and accessibility scripts |
-| `npm run android` | Build, then copy into `android/` to open in Android Studio |
-| `npm run data` | Rebuild `public/foods.json` and the meal plans (fetch the source data first) |
+- `npm run dev`: local dev server
+- `npm run lint`: ESLint
+- `npm test`: all Vitest tests (they must pass before any commit)
+- `npm run build`: type check, then a production build into `dist/`
+- `npm run preview`: serve `dist/`, used by the screenshot and accessibility scripts
+- `npm run android`: build, then copy into `android/` to open in Android Studio
+- `npm run data`: rebuild `public/foods.json` and the meal plans (fetch the source data first)
 
 **Food data:** before `npm run data`, download the source data with `scripts/fetch_usda.sh` and `scripts/fetch_indb.sh`.
 
@@ -314,7 +312,7 @@ After the launch:
 - [ ] An optional ₹30 a month tier through Google Play Billing, which switches on AI meal logging
 - [ ] Australia
 
-Recently shipped: the Warm Paper redesign, steps from Health Connect, a home screen widget, reminders, an editable programme with supersets, plate maths and warm-ups, imports from Strong, Hevy and MyFitnessPal, and estimated vitamins and minerals for named quick adds and AI-logged foods.
+Recently shipped: the Warm Paper redesign, steps from Health Connect, a home screen widget, reminders, an editable programme with supersets, plate maths and warm-ups, imports from Strong, Hevy and MyFitnessPal, and estimated vitamins and minerals for named quick adds.
 
 Where the build stands in detail: [docs/NEXT.md](docs/NEXT.md).
 

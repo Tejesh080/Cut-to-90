@@ -333,10 +333,10 @@ for (const [file, , run, theme = 'light'] of SHOTS.filter(([f]) => !ONLY || ONLY
 }
 await browser.close();
 
-const gallery = SHOTS.map(([file, caption]) => `| <img src="${file}.png" width="240" alt="${caption}"> | ${caption} |`).join('\n');
+const gallery = SHOTS.map(([file, caption]) => `| <img src="${file}.png" width="240" alt="${caption}"><br>${caption} |`).join('\n');
 writeFileSync(
   `${OUT}/README.md`,
-  `# Screenshots\n\nThe current app with a sample account (${P.who}), at phone size, 1080 x 2160. Made by \`scripts/screenshots.mjs${SET === 'india' ? ' --india' : ''}\`; retake them after any visible design change.${SET === 'world' ? ' The same screens with Indian food, for the Play Store listing, are in [india/](india/).' : ''}\n\n| Screen | What it shows |\n|---|---|\n${gallery}\n`,
+  `# Screenshots\n\nThe current app with a sample account (${P.who}), at phone size, 1080 x 2160. Made by \`scripts/screenshots.mjs${SET === 'india' ? ' --india' : ''}\`; retake them after any visible design change.${SET === 'world' ? ' The same screens with Indian food, for the Play Store listing, are in [india/](india/).' : ''}\n\n| Screen |\n|---|\n${gallery}\n`,
 );
 if (errors.length) {
   console.log(`\nPage errors:\n${errors.join('\n')}`);
