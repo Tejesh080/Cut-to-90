@@ -31,13 +31,13 @@ interface Tile {
 }
 const I = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const QUICK: Tile[] = [
-  { act: 'qsearch', name: 'Search food', sub: 'Indian foods, recents', icon: I('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/>'), bg: 'light-dark(#EEF2FD,#1F2742)', fg: 'var(--pro)' },
+  { act: 'qsearch', name: 'Search food', sub: 'Indian foods, recents', icon: I('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/>'), bg: 'var(--panel2)', fg: 'var(--ink)' },
   { act: 'qscan', name: 'Scan barcode', sub: 'Packaged foods', icon: I('<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/>'), bg: 'var(--panel)', fg: 'var(--ink)' },
-  { act: 'qsnap', name: 'Snap a meal', sub: 'Photo, AI estimates it', icon: I('<path d="M4 8h3l2-2.5h6L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>'), bg: 'light-dark(#FDF1E7,#3A2414)', fg: 'light-dark(#B8560A,#F08A3C)', pro: true },
-  { act: 'qdescribe', name: 'Describe meal', sub: 'Type what you ate', icon: I('<path d="M12 3.5 13.6 8 18 9.5l-4.4 1.6L12 15.5l-1.6-4.4L6 9.5 10.4 8Z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"/>'), bg: 'light-dark(#FDF1E7,#3A2414)', fg: 'light-dark(#B8560A,#F08A3C)', pro: true },
-  { act: 'qweight', name: 'Log weight', sub: 'Morning weigh-in', icon: I('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 10a3 3 0 0 1 6 0M12 10l1.5-1.5"/>'), bg: 'light-dark(#E7F5F1,#12302A)', fg: 'var(--okc)' },
+  { act: 'qsnap', name: 'Snap a meal', sub: 'Photo, AI estimates it', icon: I('<path d="M4 8h3l2-2.5h6L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>'), bg: 'var(--panel2)', fg: 'var(--ink)', pro: true },
+  { act: 'qdescribe', name: 'Describe meal', sub: 'Type what you ate', icon: I('<path d="M12 3.5 13.6 8 18 9.5l-4.4 1.6L12 15.5l-1.6-4.4L6 9.5 10.4 8Z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"/>'), bg: 'var(--panel2)', fg: 'var(--ink)', pro: true },
+  { act: 'qweight', name: 'Log weight', sub: 'Morning weigh-in', icon: I('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 10a3 3 0 0 1 6 0M12 10l1.5-1.5"/>'), bg: 'var(--panel2)', fg: 'var(--ink)' },
   { act: 'qtrain', name: 'Start workout', sub: "Today's training plan", icon: I('<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>'), bg: 'var(--panel)', fg: 'var(--ink)' },
-  { act: 'qactivity', name: 'Log an activity', sub: 'A walk, a run, a sport or a home workout', icon: I('<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>'), bg: 'light-dark(#E9F5EC,#16301F)', fg: 'var(--fib)' },
+  { act: 'qactivity', name: 'Log an activity', sub: 'A walk, a run, a sport or a home workout', icon: I('<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>'), bg: 'var(--panel2)', fg: 'var(--ink)' },
 ];
 
 sheetView('quick', () => ({

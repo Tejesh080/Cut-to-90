@@ -1,5 +1,7 @@
 # Porcelain Glass theme
 
+Superseded on 9 December 2026 by the Warm Paper theme (`2026-12-09-warm-paper-theme-design.md`).
+
 Status: approved by the owner on 26 November 2026 (Today and Quick Add mockups on the design canvas, then "keep building the app whole theme like this").
 
 ## Intent

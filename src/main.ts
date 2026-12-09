@@ -1,8 +1,7 @@
-import '@fontsource/host-grotesk/300.css';
-import '@fontsource/host-grotesk/400.css';
-import '@fontsource/host-grotesk/500.css';
-import '@fontsource/host-grotesk/600.css';
-import '@fontsource/host-grotesk/700.css';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
 import './styles.css';
 import { ACT, FORMS, S, closeSheet, flushSave, go, render, reportError, route, setAfterSave, setState, sheet, tab } from './app';
 import { pushWidget } from './widget';

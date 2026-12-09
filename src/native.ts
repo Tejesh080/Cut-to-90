@@ -103,7 +103,7 @@ export async function scheduleReminders(plan: Planned[]) {
   if (ours.length) await LocalNotifications.cancel({ notifications: ours.map((n) => ({ id: n.id })) });
   if (!plan.length) return;
   await LocalNotifications.schedule({
-    notifications: plan.map((r) => ({ id: r.id, title: r.title, body: r.body, schedule: { at: r.at, allowWhileIdle: true }, smallIcon: 'ic_stat_cut90', iconColor: '#111214', extra: { kind: r.kind } })),
+    notifications: plan.map((r) => ({ id: r.id, title: r.title, body: r.body, schedule: { at: r.at, allowWhileIdle: true }, smallIcon: 'ic_stat_cut90', iconColor: '#29281E', extra: { kind: r.kind } })),
   });
 }
 
@@ -118,7 +118,7 @@ const REST_ID = 9500;
 export async function scheduleRestAlert(a: { at: number; title: string; body: string } | null) {
   if (!a || !(await notificationsAllowed(false))) return;
   try {
-    await LocalNotifications.schedule({ notifications: [{ id: REST_ID, title: a.title, body: a.body, schedule: { at: new Date(a.at), allowWhileIdle: true }, smallIcon: 'ic_stat_cut90', iconColor: '#111214' }] });
+    await LocalNotifications.schedule({ notifications: [{ id: REST_ID, title: a.title, body: a.body, schedule: { at: new Date(a.at), allowWhileIdle: true }, smallIcon: 'ic_stat_cut90', iconColor: '#29281E' }] });
   } catch {
     /* the rest still ends on screen */
   }

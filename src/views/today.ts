@@ -84,7 +84,7 @@ function heroHtml(k: number, p: number, isToday: boolean) {
    <small class="num">${k ? `${fmt(Math.abs(left))} ${over ? 'over' : 'under'} your ${fmt(T.kcal)} kcal target` : 'Nothing logged this day'}</small>`;
   return `<button class="card hero" data-act="foodlog"><span class="hgo" aria-hidden="true">${chev}</span><span class="sr">Open the food log. </span>
   <div class="hl">${head}
-   <div class="lg"><span><i style="--c:var(--ink)"></i>Calories</span><span><i style="--c:var(--pro)"></i>Protein</span></div></div>
+   <div class="lg"><span><i style="--c:var(--eaten)"></i>Calories</span><span><i style="--c:var(--pro)"></i>Protein</span></div></div>
   <div class="rings${hit ? ' hit' : ''}"><svg viewBox="0 0 140 140" aria-hidden="true"><circle class="t1" cx="70" cy="70" r="58"/><circle class="a a1${over ? ' over' : ''}" cx="70" cy="70" r="58" ${twAttr('rk')} style="${tw('rk', 'stroke-dashoffset', ringOff(364.42, k, T.kcal), '364.42')}"/><circle class="t2" cx="70" cy="70" r="41"/><circle class="a a2" cx="70" cy="70" r="41" ${twAttr('rp')} style="${tw('rp', 'stroke-dashoffset', ringOff(257.61, p, T.protein), '257.61')}"/></svg>
    <div class="c"><b class="num">${Math.round(p)} g</b><small>of ${T.protein} g</small></div></div></button>
   ${hit ? `<div class="hitnote" role="status">${tick()}Protein target reached${isToday ? ' for today' : ''}</div>` : ''}`;
