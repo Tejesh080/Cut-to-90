@@ -1,7 +1,8 @@
 # Contributing to Cut to 90
 
 Thanks for helping. This page is the short version; [AGENTS.md](AGENTS.md) has every rule in full and
-[docs/NEXT.md](docs/NEXT.md) says where the build stands and what comes next.
+[docs/NEXT.md](docs/NEXT.md) says where the build stands and what comes next. Everyone taking part follows the
+[code of conduct](CODE_OF_CONDUCT.md).
 
 ## Set up
 
