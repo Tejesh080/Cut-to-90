@@ -52,5 +52,5 @@ All three must pass. Continuous integration runs them again, along with the Andr
 
 ## Reporting bugs and ideas
 
-Open an issue with the bug or idea form. For anything security related, please follow [SECURITY.md](SECURITY.md)
+Open an issue with the bug or idea form, or the code of conduct form if someone's behaviour here worries you. For anything security related, please follow [SECURITY.md](SECURITY.md)
 instead of opening a public issue.

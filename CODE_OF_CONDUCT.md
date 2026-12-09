@@ -7,8 +7,9 @@ kind. This applies to issues, pull requests, reviews and anywhere else you speak
 
 - Be patient and polite, especially with people who are new to coding or new to fitness.
 - Talk about the app and the code, not the person.
-- Don't comment on anyone's body, weight, diet or health, and don't ask for those details. Leave your own out of
-  issues and screenshots too.
+- Don't comment on anyone's body, weight, diet or health. Ask for numbers like weight or age only when a bug needs
+  them, and take made-up numbers that show the same problem. Leave your own real numbers out of issues and
+  screenshots.
 - Give feedback the way you would like to get it: say what you saw and what would help.
 
 ## Not OK
@@ -26,5 +27,8 @@ from the repository. A first slip usually gets a friendly note. Serious or repea
 
 ## Reporting a problem
 
-If someone's behaviour here worries you, report the comment to GitHub with "Report content" in its three-dot
-menu. For a security problem in the app, follow [SECURITY.md](SECURITY.md) instead.
+- To tell the maintainer, open an issue with the "Code of conduct problem" form and link to the comment. The issue
+  is public, so link to the comment rather than quoting it.
+- To report abuse to GitHub's staff, use "Report content" in the comment's three-dot menu. That goes to GitHub, who
+  act on GitHub's own rules, not to the maintainer.
+- For a security problem in the app, follow [SECURITY.md](SECURITY.md) instead.

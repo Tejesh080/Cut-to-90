@@ -1,0 +1,18 @@
+name: Code of conduct problem
+description: Tell the maintainer about behaviour here that breaks the code of conduct
+body:
+  - type: markdown
+    attributes:
+      value: This issue is public. Link to the comment instead of quoting it, and leave out anything personal. To report abuse to GitHub's staff instead, use "Report content" in the comment's three-dot menu.
+  - type: input
+    id: link
+    attributes:
+      label: Link to the comment, issue or pull request
+      description: Use "Copy link" in the comment's three-dot menu.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong
+      description: Optional. Which part of the code of conduct it breaks, in a few words.
