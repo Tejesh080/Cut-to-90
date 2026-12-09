@@ -1,6 +1,6 @@
 # Where the build stands and what comes next
 
-Read this first in a new session, then `AGENTS.md`. Updated 9 December 2026, after PR #126.
+Read this first in a new session, then `AGENTS.md`. Updated 9 December 2026, after PR #132.
 
 ## Done
 
@@ -19,6 +19,8 @@ Then the polish list ("Next, in this order" below), items 2 to 7: motion under 3
 Since then: estimated vitamins and minerals for foods from labels, product pages and the AI (#112); test builds that update themselves on the phone through Obtainium (#113, #114); screenshots of the current app and a script to retake them (#121).
 
 Then the Warm Paper restyle the owner asked for on 9 December, from one Juice design of Today: the design system across the app (#122), Today in the Juice page's layout (#123), every other screen in the same system (#124), the last glass parts flattened (#125) and one Log it per plan meal on Today (#126). Spec: `docs/superpowers/specs/2026-12-09-warm-paper-theme-design.md`. Screenshots in `docs/screenshots/` (everyday foods, for the README) and `docs/screenshots/india/` (Indian food, for the store) show the new look.
+
+Then the repo's front page: the README rewritten with a banner, the screens, common foods from around the world and a contributing guide (#129), stale docs fixed (#130), the meal plan subtitle only saying "scaled" when the plan is (#131), and the privacy policy naming the page the Android app plays videos through (#132). The banner and social preview are made by `scripts/readme-art.mjs`; retake them with the screenshots.
 
 ## Next, in this order
 
@@ -40,6 +42,8 @@ After all of that, the owner will decide the app name and the sign-in method. Th
 - `SENTRY_AUTH_TOKEN` in Vercel and GitHub, for readable crash reports.
 - Written permission to use the Indian Nutrient Databank data before a public launch.
 - A real meal photo with known amounts for the AI test set (`evals/cases.ts`).
+- GitHub settings an agent can't change: the repo description and topics, the social preview image (`docs/readme/social-preview.png`, under Settings, General), and private vulnerability reporting (Settings, Security), which `SECURITY.md` asks people to use.
+- A licence for the code. Until there is one, the README says all rights are reserved.
 
 ## Standing rules from the owner
 
