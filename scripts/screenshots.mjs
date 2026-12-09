@@ -1,21 +1,26 @@
 // Screenshots of the current app for the README, docs/screenshots and the store listing. Builds a believable sample
-// account from the real food database (a 29-year-old veg user five weeks into a cut: two weeks of Indian meals,
-// three weeks of workouts, daily weigh-ins, water and steps), then drives the app in Chromium at phone size, in
-// India's time zone at 7:40 pm, and saves 1080 x 2160 PNGs (Play accepts up to 2:1).
+// account from the real food database (five weeks into a cut: two weeks of meals, three weeks of workouts, daily
+// weigh-ins, water and steps), then drives the app in Chromium at phone size at 7:40 pm and saves 1080 x 2160 PNGs
+// (Play accepts up to 2:1). There are two sample accounts:
+//
+//   world (default): everyday foods people know everywhere (oats, chicken, salmon, Greek yogurt), the meal plan and
+//                    shopping list in dollars, in Sydney's time zone. Written to docs/screenshots/ for the README.
+//   india (--india): a veg cut on Indian food (paneer, dal, roti, idli), the veg plan and rupees, in India's time
+//                    zone. Written to docs/screenshots/india/ for the Play Store listing.
 //
 //   npm run build && npx vite preview --port 4173 &
-//   node scripts/screenshots.mjs [http://localhost:4173]
+//   node scripts/screenshots.mjs [http://localhost:4173] [--india]
 //
-// Playwright is the one installed on the machine (NODE_PATH=$(npm root -g) if it is not found). Writes
-// docs/screenshots/*.png and docs/screenshots/README.md. Retake the set after any visible design change.
+// Playwright is the one installed on the machine (NODE_PATH=$(npm root -g) if it is not found). Writes the PNGs and a
+// README.md gallery next to them. Retake both sets after any visible design change.
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const BASE = process.argv[2] || 'http://localhost:4173';
-const OUT = 'docs/screenshots';
-const TZ = 'Asia/Kolkata';
+const ARGS = process.argv.slice(2);
+const BASE = ARGS.find((a) => !a.startsWith('--')) || 'http://localhost:4173';
+const SET = ARGS.includes('--india') ? 'india' : 'world';
 
 // ---------- the sample account ----------
 const db = JSON.parse(readFileSync('public/foods.json', 'utf8'));
@@ -42,24 +47,101 @@ const literal = (name, end) => {
 const PROG = Function(`return ${literal('PROG', '};')}`)();
 const ORDER = Function(`return ${wsrc.match(/export const ORDER = (\[[^\]]*\])/)[1]}`)();
 
-const today = new Date().toLocaleDateString('en-CA', { timeZone: TZ });
 const addDays = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
-const at = (d, hm) => Date.parse(`${d}T${hm}:00+05:30`);
 const weekday = (d) => (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7; // 0 is Monday, as in the app
 const wobble = (n) => Math.sin(n * 12.9898) * 0.5; // the same "random" numbers on every run
 
-// [meal, food id, grams, time]: a veg cut at about 2,200 kcal and 120 to 160 g protein, mostly from paneer, Greek
-// yogurt, dal and sprouts.
-const POHA = 9000002, CHAI = 9000009, ROTI = 'i-ASC096', DAL = 9000012, MOONG = 9000013, RAJMA = 9000000, RICE = 2708402, BHURJI = 9000017,
-  PALAK = 2709631, IDLI = 'i-ASC144', SAMBAR = 'i-ASC167', PANEER = 'n-L003', GREEK = 2705423, PCHEELA = 'i-BFP047', MCHEELA = 'i-BFP046', SPROUTS = 2709871;
-const DAYS = [
-  [['b', PCHEELA, 212, '08:10'], ['b', CHAI, 150, '08:15'], ['l', ROTI, 72, '13:20'], ['l', DAL, 200, '13:20'], ['l', BHURJI, 150, '13:20'], ['l', GREEK, 300, '13:25'], ['s', SPROUTS, 115, '17:05'], ['d', PANEER, 120, '20:30'], ['d', PALAK, 200, '20:30'], ['d', ROTI, 72, '20:30']],
-  [['b', IDLI, 100, '08:30'], ['b', SAMBAR, 257, '08:30'], ['b', GREEK, 300, '08:35'], ['l', RAJMA, 250, '13:10'], ['l', RICE, 120, '13:10'], ['l', PANEER, 120, '13:10'], ['s', CHAI, 150, '17:00'], ['d', MCHEELA, 227, '20:15'], ['d', BHURJI, 150, '20:15'], ['d', GREEK, 150, '20:20']],
-  [['b', PCHEELA, 212, '08:00'], ['b', GREEK, 200, '08:05'], ['l', ROTI, 72, '13:30'], ['l', DAL, 200, '13:30'], ['l', PANEER, 150, '13:30'], ['l', GREEK, 250, '13:35'], ['s', SPROUTS, 115, '16:45'], ['d', PALAK, 200, '20:40'], ['d', ROTI, 72, '20:40'], ['d', BHURJI, 150, '20:40']],
-  [['b', POHA, 200, '08:00'], ['b', GREEK, 300, '08:05'], ['b', CHAI, 150, '08:05'], ['l', ROTI, 72, '13:30'], ['l', MOONG, 200, '13:30'], ['l', PANEER, 150, '13:30'], ['s', SPROUTS, 115, '16:45'], ['d', DAL, 200, '20:40'], ['d', RICE, 100, '20:40'], ['d', BHURJI, 150, '20:40']],
-];
-// Today, at 7:40 pm: breakfast, lunch and a snack logged, dinner still to come.
-const TODAY = [['b', PCHEELA, 212, '08:10'], ['b', CHAI, 150, '08:15'], ['l', ROTI, 72, '13:20'], ['l', DAL, 200, '13:20'], ['l', BHURJI, 100, '13:20'], ['l', GREEK, 300, '13:25'], ['s', CHAI, 150, '17:00'], ['s', SPROUTS, 115, '17:00']];
+// [meal, food id, grams, time] for four days that repeat, and for today at 7:40 pm: breakfast, lunch and a snack
+// logged, dinner still to come. Every id must be in public/foods.json.
+const ACCOUNTS = {
+  // A non-veg cut at about 2,050 to 2,150 kcal and 150 to 170 g protein, from foods people know everywhere.
+  world: (() => {
+    const OATS = 2708489, MILK = 2705387, BLUEB = 2709275, STRAWB = 2709283, GREEK = 2705424, BANANA = 2709224, EGG = 2707154,
+      SCRAMBLED = 2707205, TOAST = 2707710, AVOCADO = 2709223, CHICKEN = 2705968, RICE = 2708408, BROCCOLI = 2709645,
+      SALMON = 2706286, POTATO = 2709524, APPLE = 2709215, ALMONDS = 2707489, PB = 172470, LATTE = 2710386, WRAP = 2707825,
+      GREENS = 2709792, HUMMUS = 2707402, PASTA = 2708357, MEATSAUCE = 2706470, TUNA = 2706311, OLIVE = 2710186;
+    return {
+      out: 'docs/screenshots',
+      tz: 'Australia/Sydney',
+      lang: 'en-AU',
+      who: 'a 29-year-old five weeks into a cut, eating everyday foods',
+      diet: 'nonveg',
+      currency: 'AUD',
+      days: [
+        [['b', OATS, 60, '07:40'], ['b', MILK, 250, '07:40'], ['b', BLUEB, 75, '07:40'], ['b', EGG, 100, '07:45'], ['b', LATTE, 240, '08:10'],
+          ['l', CHICKEN, 150, '12:50'], ['l', RICE, 200, '12:50'], ['l', BROCCOLI, 155, '12:50'],
+          ['s', GREEK, 170, '16:15'], ['s', BANANA, 126, '16:15'], ['s', ALMONDS, 20, '16:15'],
+          ['d', SALMON, 140, '19:30'], ['d', POTATO, 230, '19:30'], ['d', GREENS, 70, '19:30']],
+        [['b', SCRAMBLED, 150, '08:00'], ['b', TOAST, 66, '08:00'], ['b', AVOCADO, 75, '08:00'], ['b', LATTE, 240, '08:05'],
+          ['l', WRAP, 71, '13:00'], ['l', CHICKEN, 180, '13:00'], ['l', GREENS, 35, '13:00'], ['l', HUMMUS, 30, '13:00'],
+          ['s', GREEK, 245, '16:30'], ['s', APPLE, 200, '16:30'],
+          ['d', PASTA, 220, '19:45'], ['d', MEATSAUCE, 260, '19:45'], ['d', GREENS, 35, '19:45']],
+        [['b', GREEK, 245, '07:45'], ['b', OATS, 40, '07:45'], ['b', BLUEB, 150, '07:45'], ['b', BANANA, 126, '07:45'], ['b', LATTE, 240, '08:00'],
+          ['l', TUNA, 150, '12:45'], ['l', TOAST, 66, '12:45'], ['l', AVOCADO, 50, '12:45'], ['l', GREENS, 35, '12:45'],
+          ['s', APPLE, 200, '16:00'], ['s', PB, 32, '16:00'],
+          ['d', CHICKEN, 180, '19:30'], ['d', POTATO, 285, '19:30'], ['d', OLIVE, 10, '19:30'], ['d', BROCCOLI, 155, '19:30']],
+        [['b', EGG, 150, '07:50'], ['b', TOAST, 66, '07:50'], ['b', BANANA, 126, '07:55'], ['b', LATTE, 240, '07:55'],
+          ['l', CHICKEN, 150, '13:10'], ['l', RICE, 200, '13:10'], ['l', BROCCOLI, 155, '13:10'],
+          ['s', GREEK, 170, '16:20'], ['s', STRAWB, 150, '16:20'], ['s', ALMONDS, 20, '16:20'],
+          ['d', SALMON, 140, '19:40'], ['d', RICE, 150, '19:40'], ['d', GREENS, 70, '19:40']],
+      ],
+      today: [['b', OATS, 60, '07:40'], ['b', MILK, 250, '07:40'], ['b', BLUEB, 75, '07:40'], ['b', EGG, 100, '07:45'], ['b', LATTE, 240, '08:10'],
+        ['l', CHICKEN, 150, '12:50'], ['l', RICE, 200, '12:50'], ['l', BROCCOLI, 155, '12:50'],
+        ['s', GREEK, 170, '16:15'], ['s', STRAWB, 150, '16:15'], ['s', ALMONDS, 20, '16:15']],
+      search: 'salmon', // every row a plain USDA food; the salmon logged before is first, at last time's amount
+      detail: ['salmon', 'Fish, salmon, baked'], // all 29 nutrients known
+      captions: {
+        '03-log-food': 'Search over 13,000 foods; what you ate before comes first, and the + logs your usual amount in one tap',
+        '06-nutrients': 'Vitamins and minerals for the day, each against a daily target',
+        '08-meals': 'A week of meal ideas, as suggestions',
+        '13-shop': 'A weekly grocery list with prices, in dollars or rupees',
+      },
+    };
+  })(),
+  // A veg cut at about 2,200 kcal and 120 to 160 g protein, mostly from paneer, Greek yogurt, dal and sprouts.
+  india: (() => {
+    const POHA = 9000002, CHAI = 9000009, ROTI = 'i-ASC096', DAL = 9000012, MOONG = 9000013, RAJMA = 9000000, RICE = 2708402, BHURJI = 9000017,
+      PALAK = 2709631, IDLI = 'i-ASC144', SAMBAR = 'i-ASC167', PANEER = 'n-L003', GREEK = 2705423, PCHEELA = 'i-BFP047', MCHEELA = 'i-BFP046', SPROUTS = 2709871;
+    return {
+      out: 'docs/screenshots/india',
+      tz: 'Asia/Kolkata',
+      lang: 'en-IN', // dates as an Indian phone shows them (09/12/2026): the date box follows the browser's language
+      who: 'a 29-year-old veg user five weeks into a cut',
+      diet: 'veg',
+      currency: 'INR',
+      days: [
+        [['b', PCHEELA, 212, '08:10'], ['b', CHAI, 150, '08:15'], ['l', ROTI, 72, '13:20'], ['l', DAL, 200, '13:20'], ['l', BHURJI, 150, '13:20'], ['l', GREEK, 300, '13:25'], ['s', SPROUTS, 115, '17:05'], ['d', PANEER, 120, '20:30'], ['d', PALAK, 200, '20:30'], ['d', ROTI, 72, '20:30']],
+        [['b', IDLI, 100, '08:30'], ['b', SAMBAR, 257, '08:30'], ['b', GREEK, 300, '08:35'], ['l', RAJMA, 250, '13:10'], ['l', RICE, 120, '13:10'], ['l', PANEER, 120, '13:10'], ['s', CHAI, 150, '17:00'], ['d', MCHEELA, 227, '20:15'], ['d', BHURJI, 150, '20:15'], ['d', GREEK, 150, '20:20']],
+        [['b', PCHEELA, 212, '08:00'], ['b', GREEK, 200, '08:05'], ['l', ROTI, 72, '13:30'], ['l', DAL, 200, '13:30'], ['l', PANEER, 150, '13:30'], ['l', GREEK, 250, '13:35'], ['s', SPROUTS, 115, '16:45'], ['d', PALAK, 200, '20:40'], ['d', ROTI, 72, '20:40'], ['d', BHURJI, 150, '20:40']],
+        [['b', POHA, 200, '08:00'], ['b', GREEK, 300, '08:05'], ['b', CHAI, 150, '08:05'], ['l', ROTI, 72, '13:30'], ['l', MOONG, 200, '13:30'], ['l', PANEER, 150, '13:30'], ['s', SPROUTS, 115, '16:45'], ['d', DAL, 200, '20:40'], ['d', RICE, 100, '20:40'], ['d', BHURJI, 150, '20:40']],
+      ],
+      today: [['b', PCHEELA, 212, '08:10'], ['b', CHAI, 150, '08:15'], ['l', ROTI, 72, '13:20'], ['l', DAL, 200, '13:20'], ['l', BHURJI, 100, '13:20'], ['l', GREEK, 300, '13:25'], ['s', CHAI, 150, '17:00'], ['s', SPROUTS, 115, '17:00']],
+      search: 'paneer', // IFCT paneer first, then Indian dishes
+      detail: ['dal tadka', 'Dal tadka'],
+      captions: {
+        '03-log-food': 'Search over 13,000 foods, Indian dishes first; the + logs your usual amount in one tap',
+        '06-nutrients': 'Vitamins and minerals for the day against Indian (ICMR-NIN) targets',
+        '08-meals': 'A veg meal plan scaled to your calories, as suggestions',
+        '13-shop': 'A weekly grocery list from your meal plan, in rupees',
+      },
+    };
+  })(),
+};
+const P = ACCOUNTS[SET];
+const OUT = P.out;
+const TZ = P.tz;
+const today = new Date().toLocaleDateString('en-CA', { timeZone: TZ });
+// The time zone's offset from UTC on a day, in ms (daylight saving included).
+function offset(d) {
+  const t = Date.parse(`${d}T12:00:00Z`);
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+      .formatToParts(new Date(t))
+      .map((x) => [x.type, x.value]),
+  );
+  return Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute) - t;
+}
+const at = (d, hm) => Date.parse(`${d}T${hm}:00Z`) - offset(d);
 
 let nextBench = 0; // the bench press weight to type in the workout: last time's plus 2.5 kg
 function sampleState() {
@@ -76,8 +158,8 @@ function sampleState() {
       recent.unshift(f);
     }
   };
-  for (let k = -13; k <= -1; k++) if (k !== -5) log(addDays(today, k), DAYS[(k + 13) % DAYS.length]);
-  log(today, TODAY);
+  for (let k = -13; k <= -1; k++) if (k !== -5) log(addDays(today, k), P.days[(k + 13) % P.days.length]);
+  log(today, P.today);
   for (let k = -13; k <= 0; k++) {
     const d = addDays(today, k);
     days[d] ??= { e: [] };
@@ -114,11 +196,11 @@ function sampleState() {
   nextBench = KG.bench + STEP.bench * benches;
   return {
     v: 2,
-    profile: { sex: 'm', age: 29, heightCm: 175, startKg: 88, goalKg: 78, activity: 1.55, pace: 0.5, diet: 'veg' },
+    profile: { sex: 'm', age: 29, heightCm: 175, startKg: 88, goalKg: 78, activity: 1.55, pace: 0.5, diet: P.diet },
     targets: { kcal: 2240, protein: 156, carbs: 264, fat: 62, fibre: 30 },
-    prefs: { plan: true, gymDays: [0, 1, 3, 4], haptics: true, currency: 'INR', stepGoal: 10000, waterGoal: 2500 },
+    prefs: { plan: true, gymDays: [0, 1, 3, 4], haptics: true, currency: P.currency, stepGoal: 10000, waterGoal: 2500 },
     days, weights, myFoods: [], recent: recent.slice(0, 30), used,
-    shop: { items: [], have: {}, trim: false, checked: today },
+    shop: { items: [], have: {}, trim: false, checked: '2026-11-24' }, // the date the starter list prices were checked
     lifts, active: null, prep: {},
   };
 }
@@ -157,25 +239,25 @@ const SHOTS = [
     await p.locator('#view li:has([data-act="logslot"][data-k="d"])').first().evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 260));
     await pause(p);
   }],
-  ['03-log-food', 'Search 12,000 foods, Indian dishes first; the + logs your usual amount in one tap', async (p) => {
+  ['03-log-food', P.captions['03-log-food'], async (p) => {
     await go(p, '#today');
     await sheet(p, '[data-act="logslot"][data-k="d"]');
-    await p.fill('#fq', 'paneer');
+    await p.fill('#fq', P.search);
     await pause(p, 900);
   }],
   ['04-food-detail', 'Any food with its calories, macros and more than 20 vitamins and minerals', async (p) => {
     await go(p, '#today');
     await sheet(p, '[data-act="logslot"][data-k="d"]');
-    await p.fill('#fq', 'dal tadka');
+    await p.fill('#fq', P.detail[0]);
     await pause(p, 900);
-    await p.locator('#fres .ri:has-text("Dal tadka")').first().click();
+    await p.locator(`#fres .ri:has-text("${P.detail[1]}")`).first().click();
     await pause(p, 600);
   }],
   ['05-edit-food', 'Change anything you logged: amount, nutrition, meal, day or time', async (p) => {
     await go(p, '#today');
     await sheet(p, '#view [data-act="entry"]');
   }],
-  ['06-nutrients', 'Vitamins and minerals for the day against Indian (ICMR-NIN) targets', async (p) => {
+  ['06-nutrients', P.captions['06-nutrients'], async (p) => {
     await go(p, '#today');
     await sheet(p, '[data-act="nutri"][data-k="n"]');
     await p.locator('#sheet .micros').first().evaluate((el) => el.closest('.sheet-b').scrollTo(0, el.offsetTop - 140));
@@ -185,7 +267,7 @@ const SHOTS = [
     await go(p, '#today');
     await sheet(p, '.hero[data-act="foodlog"]');
   }],
-  ['08-meals', 'A veg meal plan scaled to your calories, as suggestions', async (p) => go(p, '#meals')],
+  ['08-meals', P.captions['08-meals'], async (p) => go(p, '#meals')],
   ['09-train', 'A 4-day strength programme you can change, and sets per muscle this week', async (p) => go(p, '#train')],
   ['10-workout', 'In a workout: last time, plates for each side, warm-ups and the rest timer', workout],
   ['11-progress', 'A weekly check-in and your trends', async (p) => go(p, '#progress')],
@@ -194,16 +276,16 @@ const SHOTS = [
     await p.locator('#view .trend').first().evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 70));
     await pause(p, 700);
   }],
-  ['13-shop', 'A weekly grocery list from your meal plan, in rupees', async (p) => {
+  ['13-shop', P.captions['13-shop'], async (p) => {
     await go(p, '#shop');
+    // Rupees: build the list from the meal plan. Dollars: the starter list (tap Reset twice).
     const build = p.locator('[data-act="splan"]');
-    if (await build.count()) {
-      await build.first().click();
-      await pause(p, 600);
-      for (let i = 0; i < 3; i++) await p.locator('#view .si .chk').nth(i).click();
-      await p.evaluate(() => scrollTo(0, 0));
-      await pause(p, 3600); // let the toast go
-    }
+    if (await build.count()) await build.first().click();
+    else for (let i = 0; i < 2; i++) await p.locator('[data-act="sreset"]').first().click();
+    await pause(p, 600);
+    for (let i = 0; i < 3; i++) await p.locator('#view .si .chk').nth(i).click();
+    await p.evaluate(() => scrollTo(0, 0));
+    await pause(p, 3600); // let the toast go
   }],
   ['14-today-dark', 'Today in dark mode', async (p) => go(p, '#today'), 'dark'],
   ['15-workout-dark', 'A workout in dark mode', workout, 'dark'],
@@ -211,13 +293,14 @@ const SHOTS = [
 
 mkdirSync(OUT, { recursive: true });
 const seed = JSON.stringify(sampleState());
-const fixed = new Date(`${today}T19:40:00+05:30`);
-// Dates as an Indian phone shows them (09/12/2026): the date box follows the browser's own language setting.
-const browser = await chromium.launch({ args: ['--lang=en-IN'], env: { ...process.env, LANG: 'en_IN.UTF-8', LANGUAGE: 'en_IN' } });
+const fixed = new Date(at(today, '19:40'));
+// The date box follows the browser's own language setting.
+const loc = P.lang.replace('-', '_');
+const browser = await chromium.launch({ args: [`--lang=${P.lang}`], env: { ...process.env, LANG: `${loc}.UTF-8`, LANGUAGE: loc } });
 const errors = [];
 for (const [file, , run, theme = 'light'] of SHOTS) {
   // A fresh phone for every screen, so one screen's taps never show in the next.
-  const ctx = await browser.newContext({ viewport: { width: 393, height: 786 }, deviceScaleFactor: 1080 / 393, isMobile: true, hasTouch: true, colorScheme: theme, timezoneId: TZ, locale: 'en-IN' });
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 786 }, deviceScaleFactor: 1080 / 393, isMobile: true, hasTouch: true, colorScheme: theme, timezoneId: TZ, locale: P.lang });
   await ctx.addInitScript(
     ([s, theme]) => {
       if (!localStorage.getItem('cutto90.state')) localStorage.setItem('cutto90.state', s);
@@ -242,7 +325,7 @@ await browser.close();
 const gallery = SHOTS.map(([file, caption]) => `| <img src="${file}.png" width="240" alt="${caption}"> | ${caption} |`).join('\n');
 writeFileSync(
   `${OUT}/README.md`,
-  `# Screenshots\n\nThe current app with a sample account (a 29-year-old veg user five weeks into a cut), at phone size, 1080 x 2160. Made by \`scripts/screenshots.mjs\`; retake them after any visible design change.\n\n| Screen | What it shows |\n|---|---|\n${gallery}\n`,
+  `# Screenshots\n\nThe current app with a sample account (${P.who}), at phone size, 1080 x 2160. Made by \`scripts/screenshots.mjs${SET === 'india' ? ' --india' : ''}\`; retake them after any visible design change.${SET === 'world' ? ' The same screens with Indian food, for the Play Store listing, are in [india/](india/).' : ''}\n\n| Screen | What it shows |\n|---|---|\n${gallery}\n`,
 );
 if (errors.length) {
   console.log(`\nPage errors:\n${errors.join('\n')}`);

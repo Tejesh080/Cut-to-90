@@ -36,7 +36,7 @@ The longest wait is the closed test: 12 testers opted in for 14 days in a row, t
 - [ ] App name (up to 30 characters), short description (up to 80), full description (up to 4,000). No medical claims.
 - [ ] App icon 512 x 512 (exists: `public/icons/icon-512.png`).
 - [ ] Feature graphic 1024 x 500.
-- [ ] At least 2 phone screenshots of the current app (`docs/screenshots/`, retaken with `scripts/screenshots.mjs` after any visible design change).
+- [ ] At least 2 phone screenshots of the current app (`docs/screenshots/india/`, retaken with `scripts/screenshots.mjs --india` after any visible design change).
 - [ ] Category: Health and Fitness. Countries: India only. Price: free.
 - [ ] Privacy policy URL (today: `https://cut-to-90.vercel.app/privacy.html`).
 

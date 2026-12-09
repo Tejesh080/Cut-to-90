@@ -39,7 +39,7 @@ bubblewrap build
 
 - **Developer account:** one-time US$25 registration. A personal account needs identity verification.
 - **Create app:** free app, category Health & Fitness.
-- **Store listing:** 512 x 512 icon (`public/icons/icon-512.png`), a 1024 x 500 feature graphic, at least 2 phone screenshots (`docs/screenshots/` is a start), short and full descriptions. Keep the wording to general wellness: no medical claims.
+- **Store listing:** 512 x 512 icon (`public/icons/icon-512.png`), a 1024 x 500 feature graphic, at least 2 phone screenshots (`docs/screenshots/india/` is a start), short and full descriptions. Keep the wording to general wellness: no medical claims.
 - **Privacy policy URL:** `https://YOUR-DOMAIN/privacy.html` (source in `docs/PRIVACY.md`). Add your support email to the store listing; the policy points people there.
 - **App content, Health apps declaration:** every app must complete it. Choose Health and fitness: *Nutrition and weight management* and *Activity and fitness*. The app reads no Health Connect data.
 - **App content, Data safety:** the app sends no personal data to the developer. It stores data only on the device and has no accounts, analytics or ads. Barcode numbers go to Open Food Facts and videos load from YouTube when the user taps them. Answer the form to match, and re-check it whenever you add features such as cloud sync or AI.

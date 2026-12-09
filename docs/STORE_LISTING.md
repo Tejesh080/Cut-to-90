@@ -52,7 +52,7 @@ First set made on 26 November 2026: 1080 x 1920 PNGs, caption above a framed scr
 
 Once Pro is live, add "Snap or describe a meal" (the AI check screen) as the second screenshot. Retake the set after any visible design change.
 
-Current screens, taken on 9 December 2026 with a sample account, are in `docs/screenshots/` (1080 x 2160, made by `scripts/screenshots.mjs`), including editing logged food and the food log. The captioned store set above still needs remaking from them before upload.
+Current screens for the store, taken on 10 December 2026 with a sample veg account on Indian food, are in `docs/screenshots/india/` (1080 x 2160, made by `scripts/screenshots.mjs --india`), including editing logged food and the food log. The captioned store set above still needs remaking from them before upload. The set in `docs/screenshots/` uses everyday foods known everywhere and is for the README.
 
 ## Data safety form (current build)
 | Question | Answer |
