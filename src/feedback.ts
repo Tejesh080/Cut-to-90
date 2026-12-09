@@ -20,7 +20,8 @@ export function logged(date: string, fn: () => void, msg: string) {
     document.querySelector('.fadded'),
     ...added.map((id) => {
       const el = document.querySelector(`#view [data-act="entry"][data-k="${CSS.escape(id)}"]`);
-      return el?.classList.contains('entry') ? el : el?.closest('li');
+      // One food among several lights up on its own; a meal's only food lights up the whole meal.
+      return el && el.parentElement && el.parentElement.querySelectorAll('.mfood').length > 1 ? el : el?.closest('li');
     }),
   ]);
   const after = val(dayTotals(date), 'protein');

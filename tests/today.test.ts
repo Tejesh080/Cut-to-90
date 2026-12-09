@@ -177,6 +177,33 @@ describe('dashboard tiles', () => {
   });
 });
 
+describe('the calorie card', () => {
+  it('splits its ring into what was eaten and what is left, with a small gap where the two meet', async () => {
+    const { calArcs, CAL_C } = await import('../src/views/todaybits');
+    expect(CAL_C).toBeCloseTo(2 * Math.PI * 46, 1);
+    // 1,430 of 2,240 kcal: the eaten arc covers 64%, the rest of the circle is left, less an 8-unit gap.
+    const a = calArcs(1430, 2240);
+    expect(+a.eaten).toBeCloseTo(CAL_C * (1 - 1430 / 2240), 1);
+    expect(+a.left).toBeCloseTo(8, 1);
+    expect(a.over).toBe(false);
+    // Nothing eaten: the whole ring is what is left.
+    expect(calArcs(0, 2240)).toMatchObject({ eaten: CAL_C.toFixed(2), left: '8.00', over: false });
+    // Over the target: the eaten arc closes the circle and nothing is left.
+    expect(calArcs(2500, 2240)).toMatchObject({ eaten: '0.00', left: CAL_C.toFixed(2), over: true });
+    // A target of zero (an unreadable save) draws an empty ring rather than dividing by zero.
+    expect(calArcs(100, 0)).toMatchObject({ eaten: CAL_C.toFixed(2), over: false });
+  });
+  it('names the nutrients in full for the rows under the macros, and counts vitamins at target', async () => {
+    const { nutrientRings } = await import('../src/views/todaybits');
+    const { I, zero } = await import('../src/nutrients');
+    const v = zero();
+    v[I.vitC] = 80;
+    const r = nutrientRings(v);
+    expect(r.map((x) => x.name)).toEqual(['Fibre', 'Saturated fat', 'Sodium', 'Vitamins and minerals']);
+    expect(r[3]).toMatchObject({ on: 1, of: 20 });
+  });
+});
+
 describe('adding several foods in one go', () => {
   it('sums up the foods added since the sheet opened, skipping any deleted since', async () => {
     const { S } = await import('../src/app');
