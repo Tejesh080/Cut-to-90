@@ -1,6 +1,6 @@
 # Where the build stands and what comes next
 
-Read this first in a new session, then `AGENTS.md`. Updated 29 November 2026, after PR #104.
+Read this first in a new session, then `AGENTS.md`. Updated 9 December 2026, after PR #126.
 
 ## Done
 
@@ -16,12 +16,16 @@ Each feature is described under "Built" in `AGENTS.md`.
 
 Then the polish list ("Next, in this order" below), items 2 to 7: motion under 300 ms (#106), exercise figures and empty-state drawings (#107), accessibility audit (#108), speed on a cheap phone (#109), backups from older versions (#110) and the full design check (#111). Item 1, the real-phone checks, is with the owner.
 
+Since then: estimated vitamins and minerals for foods from labels, product pages and the AI (#112); test builds that update themselves on the phone through Obtainium (#113, #114); screenshots of the current app and a script to retake them (#121).
+
+Then the Warm Paper restyle the owner asked for on 9 December, from one Juice design of Today: the design system across the app (#122), Today in the Juice page's layout (#123), every other screen in the same system (#124), the last glass parts flattened (#125) and one Log it per plan meal on Today (#126). Spec: `docs/superpowers/specs/2026-12-09-warm-paper-theme-design.md`. Screenshots in `docs/screenshots/` show the new look.
+
 ## Next, in this order
 
 Do one item per pull request.
 
 1. **Real-phone checks the emulator can't do.** The owner installs the latest debug APK (artifact `cut-to-90-debug-apk` from the "Build installable test app" run on `main`). Check: the home screen widget updates after logging food and water, and switches to an empty day after midnight; the rest alert shows with the phone locked; importing a real Strong, Hevy or MyFitnessPal export works. Fix whatever he reports.
-2. **Animation and transition polish.** Done (see Motion in `AGENTS.md`). Use the Porcelain Glass theme (`docs/superpowers/specs/2026-11-26-porcelain-glass-theme-design.md`) and `src/motion.ts`. Cover tab changes, sheets opening and closing, ticking a set, logging food, the rings and bars filling, and the toasts. Respect reduced motion. Keep everything under 300 ms and never block a tap.
+2. **Animation and transition polish.** Done (see Motion in `AGENTS.md`). The theme is now Warm Paper (`docs/superpowers/specs/2026-12-09-warm-paper-theme-design.md`); motion lives in `src/motion.ts`. Cover tab changes, sheets opening and closing, ticking a set, logging food, the rings and bars filling, and the toasts. Respect reduced motion. Keep everything under 300 ms and never block a tap.
 3. **Images.** Done (see Pictures in `AGENTS.md`). Exercise visuals for exercises without a demo photo (`public/demos/`), and simple empty-state illustrations (no food yet, no workouts yet, no weigh-ins yet). Draw them as original SVG in the app's style, with no stock or copyrighted art.
 4. **Accessibility audit.** Done (see Accessibility in `AGENTS.md`; `scripts/axe.mjs`). Labels on every button, contrast in light and dark mode, screen reader order, and focus after a sheet closes. There are helper scripts from earlier sessions (`axe.mjs`); recreate them if they are missing.
 5. **Speed on a cheap phone.** Done (see Speed in `AGENTS.md`). Check startup time, the food database load and long lists. Lazy-load anything that isn't needed on the first screen.
