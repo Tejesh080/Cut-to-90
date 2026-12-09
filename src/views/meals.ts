@@ -3,7 +3,7 @@ import { activePlan, logPlanMeal, planDayFor, scaledPlanDay } from '../logic';
 import { DIETS, add, dietOf, nutrientGaps, val, zero } from '../nutrients';
 import { SLOTS, SLOT_NAME } from '../state';
 import { DAYS, esc, fmt, today } from '../util';
-import { plate, prepCard } from './today';
+import { prepCard, thumb } from './today';
 import { microCard } from './micro';
 import { logged } from '../feedback';
 
@@ -34,7 +34,7 @@ function vMeals() {
   <div class="card mstats"><div><b class="num">${fmt(val(tot, 'kcal'))}</b><small>kcal</small></div><div><b class="num">${Math.round(val(tot, 'protein'))}<span>g</span></b><small>protein</small></div><div><b class="num">${Math.round(val(tot, 'fibre'))}<span>g</span></b><small>fibre</small></div><div><b class="num">${fmt(val(tot, 'sodium'))}<span>mg</span></b><small>sodium</small></div></div>
   <div class="slots">${plan
     .map(
-      (m, i) => `<div class="meal"><div class="mt">${plate(SLOTS[i], true)}<div><small>${SLOT_NAME[SLOTS[i]]}</small><br><b>${esc(m.name)}</b></div></div>
+      (m, i) => `<div class="meal"><div class="mt">${thumb(SLOTS[i])}<div><small>${SLOT_NAME[SLOTS[i]]}</small><br><b>${esc(m.name)}</b></div></div>
     <div class="mn"><b>${Math.round(val(m.v, 'protein'))} g</b><br><small>${fmt(val(m.v, 'kcal'))} kcal</small></div><p>${esc(m.text)}</p>
     <div><button class="ghost sm" data-act="mlog" data-k="${i}">Log to today</button></div></div>`,
     )

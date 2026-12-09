@@ -72,3 +72,30 @@ describe('Today in the warm paper layout', () => {
   });
 });
 
+describe('the other screens in the warm paper system', () => {
+  // Each starts at a newline, so `.x` never matches a longer selector that ends in it.
+  const at = (sel: string) => css.match(new RegExp(`\\n${sel.replace(/[.[\]()]/g, '\\$&')}\\{([^}]*)\\}`))?.[1] ?? '';
+  it('draws lists and boxes like cards: flat, no border, the card corner', () => {
+    for (const sel of ['.meal', '.res', '.rlist', '.qt', '.ailist', '.skel']) {
+      expect(at(sel), sel).toMatch(/border:0/);
+      expect(at(sel), sel).toMatch(/border-radius:var\(--r\)/);
+      expect(at(sel), sel).not.toMatch(/box-shadow:(?!none)/);
+    }
+    expect(at('.ghost'), '.ghost').not.toMatch(/box-shadow:(?!none)/);
+  });
+  it('colours data the same everywhere: calories amber, steps and progress sage, other nutrients grey', () => {
+    expect(css).toMatch(/\.tbar\{fill:var\(--eaten\)\}/);
+    expect(css).toMatch(/\.tbar\.st\{fill:var\(--pro\)\}/);
+    expect(at('.tline')).toMatch(/stroke:var\(--pro\)/);
+    expect(at('.stbars i')).toMatch(/background:var\(--pro\)/);
+    expect(at('.musc .mbar i.ok')).toMatch(/background:var\(--pro\)/);
+    const today = readFileSync('src/views/today.ts', 'utf8');
+    const rings = today.match(/const RING_COLOR = \{[^}]*\}/)![0];
+    expect(rings).not.toMatch(/--amber|--mute|--okc/);
+    expect(readFileSync('src/views/progress.ts', 'utf8')).not.toMatch(/class="lift"[^\n]*color:var\(--ink\)/);
+  });
+  it('shows meal plan meals with the same square plate picture as Today', () => {
+    expect(readFileSync('src/views/meals.ts', 'utf8')).toMatch(/thumb\(SLOTS\[i\]\)/);
+  });
+});
+

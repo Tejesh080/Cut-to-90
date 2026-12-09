@@ -27,6 +27,14 @@ Built in the Juice page's layout, top to bottom:
 - **Meals:** one card, the meals divided by hairlines. Each has its name and the time it was logged, the calories on the right, then its plate picture on a small square beside its foods, each food its own button (one tap from being changed; with several foods each shows its calories), and the protein with a sage check. Under it the "Add food" pill and, for several foods, the quieter "Time and day" and "Save as meal". An empty meal has a "Log dinner" pill on its header and the plan meal as a soft suggestion ("From your meal plan", Log it, Swap, Hide).
 - **Body and habits:** weight and steps side by side, water across. Small grey labels, a bold number, a sage line for good news ("On pace for ...", "Goal reached"), sage bars. Weight has its 14-day sparkline in sage next to the log button. The steps tile no longer repeats the week as dots; the steps sheet has the week.
 
+## Other screens
+
+Every other screen uses the same parts as Today, so nothing looks like it came from an older version:
+
+- **Lists and cards:** the food search results, the AI check list, the plan meals on Meals, the quick add form and the loading shimmers are flat white cards with the 28 px corner, no border and no shadow, like every other card. Ghost buttons have no shadow either.
+- **Meal pictures:** Meals shows each plan meal's plate on the same small square as Today (`thumb()` in `src/views/today.ts`), and a plan suggestion on Today uses the full-colour plate, not a faded one.
+- **Data colours:** the calories chart on Progress is amber (eaten), steps and the weight line are sage, the steps week bars are sage (faint on days below the goal), the sets per muscle bars on Train are sage when a muscle has enough sets and a paler sage before that, and the strength sparklines are sage. The nutrient rings in the Nutrients sheet follow Today: grey for fibre, saturated fat and sodium, sage for vitamins, red only past a limit.
+
 ## Android
 
 The window background, navigation bar (now white like the tab bar), status bar colour and the home screen widget (white card, warm ink, amber calorie bar) follow the same palette.
