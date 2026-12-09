@@ -18,7 +18,7 @@ Then the polish list ("Next, in this order" below), items 2 to 7: motion under 3
 
 Since then: estimated vitamins and minerals for foods from labels, product pages and the AI (#112); test builds that update themselves on the phone through Obtainium (#113, #114); screenshots of the current app and a script to retake them (#121).
 
-Then the Warm Paper restyle the owner asked for on 9 December, from one Juice design of Today: the design system across the app (#122), Today in the Juice page's layout (#123), every other screen in the same system (#124), the last glass parts flattened (#125) and one Log it per plan meal on Today (#126). Spec: `docs/superpowers/specs/2026-12-09-warm-paper-theme-design.md`. Screenshots in `docs/screenshots/` show the new look.
+Then the Warm Paper restyle the owner asked for on 9 December, from one Juice design of Today: the design system across the app (#122), Today in the Juice page's layout (#123), every other screen in the same system (#124), the last glass parts flattened (#125) and one Log it per plan meal on Today (#126). Spec: `docs/superpowers/specs/2026-12-09-warm-paper-theme-design.md`. Screenshots in `docs/screenshots/` (everyday foods, for the README) and `docs/screenshots/india/` (Indian food, for the store) show the new look.
 
 ## Next, in this order
 
