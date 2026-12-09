@@ -233,7 +233,7 @@ function foodSheet(): { title: string; body: string } {
     default:
       return {
         title: `Add to ${where}`,
-        body: `${addedHtml()}${dayChips()}${slotChips()}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search 12,000+ foods" aria-label="Search foods" value="${esc(F.q)}">
+        body: `${addedHtml()}${dayChips()}${slotChips()}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search 13,000+ foods" aria-label="Search foods" value="${esc(F.q)}">
         <div class="row" style="margin-top:10px;gap:8px"><button class="ghost sm" data-act="fmode" data-k="scan">Scan barcode</button><button class="ghost sm" data-act="fmode" data-k="custom">From label</button><button class="ghost sm" data-act="fmode" data-k="quick">Quick add</button><button class="ghost sm" data-act="recipe">Home recipe</button></div>
         <div id="fres">${resultsHtml()}</div>`,
       };
