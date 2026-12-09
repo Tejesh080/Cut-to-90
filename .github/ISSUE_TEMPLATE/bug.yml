@@ -1,0 +1,49 @@
+name: Bug report
+description: Something in the app does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. Please leave out anything personal, such as your weight log or health details.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. Open Today
+        2. Tap ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Settings shows it at the bottom.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Android app
+        - Website in a phone browser
+        - Website on a computer
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Redmi Note 13, Android 14
+  - type: textarea
+    id: shots
+    attributes:
+      label: Screenshots
+      description: Optional. Drag them in here.

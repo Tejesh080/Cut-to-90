@@ -1,119 +1,341 @@
-# Daily AI Calorie & Workout Tracker
+<div align="center">
 
-A free, private, offline-first fat-loss app. Log any food and see its calories, macros and 20+ vitamins and minerals, follow a 4-day strength program with technique videos, and track your weight trend. No account, no ads, no cookies: your data stays on your phone.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
+  <img src="docs/readme/hero-light.png" width="100%" alt="Cut to 90: three phone screens showing Today's calories and protein, a food search for salmon, and a bench press workout">
+</picture>
 
-<p>
-<img src="docs/screenshots/01-today.png" width="260" alt="Today: calories left, protein ring, the week strip, macros and nutrients">
-<img src="docs/screenshots/03-log-food.png" width="260" alt="Logging dinner: searching paneer, with Indian dishes and a one-tap add">
-<img src="docs/screenshots/10-workout.png" width="260" alt="A workout: last time, plates for each side, reps left and the rest timer">
-</p>
+**A free food, training and weight tracker for a fat-loss phase.**<br>
+Log any food with its vitamins and minerals, follow a strength programme you can change,<br>
+and see your weight trend. Your log stays on your phone, and it works offline.
 
-More screens, in light and dark mode: [docs/screenshots](docs/screenshots/README.md).
+[![CI](https://github.com/Tejesh080/Daily-AI-Calorie-Workout-Tracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Tejesh080/Daily-AI-Calorie-Workout-Tracker/actions/workflows/ci.yml)
+[![Android build](https://github.com/Tejesh080/Daily-AI-Calorie-Workout-Tracker/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/Tejesh080/Daily-AI-Calorie-Workout-Tracker/actions/workflows/android.yml)
+![Android 8 and up](https://img.shields.io/badge/Android-8%2B-568876?logo=android&logoColor=white)
+![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-29281E?logo=typescript&logoColor=white)
+![Capacitor 8](https://img.shields.io/badge/Capacitor-8-29281E?logo=capacitor&logoColor=white)
+![Vite 8](https://img.shields.io/badge/Vite-8-29281E?logo=vite&logoColor=white)
+![Foods](https://img.shields.io/badge/foods-13%2C000%2B-E0A575)
+![Nutrients](https://img.shields.io/badge/nutrients-29-568876)
+![Works offline](https://img.shields.io/badge/works-offline-C17E58)
+
+[**Open the web app**](https://cut-to-90.vercel.app) · [Screens](#screens) · [Features](#features) · [Foods](#foods-the-whole-world-knows) · [Get started](#get-started) · [Roadmap](#roadmap)
+
+</div>
+
+---
+
+## At a glance
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/readme/icons/food.svg" width="40" alt=""><br><b>Log food fast</b><br>Over 13,000 foods, from oats and salmon to dal and dosa. The foods you eat most come first, at the amount you had last time, and one tap logs them.</td>
+<td width="50%" valign="top"><img src="docs/readme/icons/nutrients.svg" width="40" alt=""><br><b>Every nutrient</b><br>Energy, protein, carbs and fat, plus 11 vitamins, 8 minerals, fibre, sugars, saturated fat, cholesterol and omega-3. 29 in all, with the day's totals against daily targets.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/readme/icons/train.svg" width="40" alt=""><br><b>Train with a plan</b><br>A 4-day strength programme with a photo, a technique video and cues for every exercise. Plates for each side, warm-ups, a rest timer and advice for next time.</td>
+<td width="50%" valign="top"><img src="docs/readme/icons/progress.svg" width="40" alt=""><br><b>See the trend</b><br>A 7-day average that smooths out daily ups and downs, the date you are on pace for, and trends for calories, protein, steps and water.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/readme/icons/privacy.svg" width="40" alt=""><br><b>Private by design</b><br>No account, no sign-in and no ads. Your log lives in the app's own storage on your phone, not on a server.</td>
+<td width="50%" valign="top"><img src="docs/readme/icons/phone.svg" width="40" alt=""><br><b>Made for budget phones</b><br>Built to stay quick on a cheap Android phone. Works offline, follows dark mode and the phone's text size, and has a home screen widget.</td>
+</tr>
+</table>
+
+## Screens
+
+<table>
+<tr>
+<td align="center"><img src="docs/screenshots/01-today.png" width="190" alt="Today: 750 kcal left of 2,240, protein 112 of 156 g, macros and nutrients"><br><sub>Today at a glance</sub></td>
+<td align="center"><img src="docs/screenshots/03-log-food.png" width="190" alt="Adding to dinner: a search for salmon, baked salmon first at 140 g as last time"><br><sub>Search and log in one tap</sub></td>
+<td align="center"><img src="docs/screenshots/04-food-detail.png" width="190" alt="Baked salmon, 140 g: 384 kcal, 36 g protein, and its vitamins and minerals"><br><sub>Any food in detail</sub></td>
+<td align="center"><img src="docs/screenshots/06-nutrients.png" width="190" alt="The day's vitamins and minerals, each against a daily target"><br><sub>Vitamins and minerals</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/10-workout.png" width="190" alt="Barbell bench press: last time's sets, plates for each side, reps left and the rest timer"><br><sub>In a workout</sub></td>
+<td align="center"><img src="docs/screenshots/12-weight.png" width="190" alt="Weight chart: daily weigh-ins as dots and the 7-day average as a line"><br><sub>Weight trend</sub></td>
+<td align="center"><img src="docs/screenshots/08-meals.png" width="190" alt="A week of meal ideas, with eggs and protein oats for breakfast"><br><sub>Meal ideas</sub></td>
+<td align="center"><img src="docs/screenshots/14-today-dark.png" width="190" alt="Today in dark mode"><br><sub>Dark mode</sub></td>
+</tr>
+</table>
+
+<p align="center"><sub>All 15 screens are in <a href="docs/screenshots/README.md">docs/screenshots</a>, and the same screens with Indian food in <a href="docs/screenshots/india/README.md">docs/screenshots/india</a>.</sub></p>
 
 ## Features
 
-**Eat your way, not the plan's way**
-- Search 12,318 foods from USDA FoodData Central, including dishes like dal, roti, biryani, dosa and idli, plus 12 home-style Indian recipes worked out from USDA ingredients (rajma, chole, poha, khichdi, butter chicken and more).
-- Enter any amount in grams or tap a portion ("1 medium roti", "1 cup"). Calories, protein, carbs, fat and 25 micronutrients update as you type.
-- Scan a barcode (Chrome on Android) or type it in, and nutrition comes from Open Food Facts.
-- Add your own foods from a nutrition label (per 100 g or per serving), or quick-add calories.
-- Australian, British and Indian words work: yoghurt, capsicum, mince, chapati, dahl, curd, atta.
-- The built-in high-protein meal plan is optional: each meal can be ticked off, swapped for another, skipped, or switched off entirely.
+### <img src="docs/readme/icons/today.svg" width="28" align="top" alt=""> Today
 
-**Targets that fit you**
-- Daily calories from Mifflin-St Jeor and your activity, with a deficit for 0.25 to 1 kg a week; protein at 2 g per kg of goal weight.
-- Vitamins and minerals measured against the Australian and New Zealand Nutrient Reference Values for your age and sex, with sodium and saturated fat as ceilings.
+- Calories eaten and left, with protein right under them, then macros, nutrients and your meals.
+- Every number opens the food behind it, one tap from changing it.
+- Look at any day from the week strip and log straight into it.
+- Weight, steps and water on the same screen: + Glass (250 ml) and + Bottle (500 ml), and a steps goal you choose.
+- No streaks that reset. The header counts days with food logged in the last 7, so one missed day costs one day.
 
-**Train**
-- Upper/lower 4-day rotation (Upper A, Lower A, Upper B, Lower B) with weight and rep logging, last-session prefill, progression hints and a rest timer.
-- Technique videos play inside the app; start and end position photos work offline.
+### <img src="docs/readme/icons/food.svg" width="28" align="top" alt=""> Food logging
 
-**Progress and budget**
-- Daily weigh-ins with a 7-day average trend line, weekly rate, projected goal date and a stall alert.
-- 14-day calorie and protein history; estimated 1 rep max for the main lifts.
-- Weekly shopping list (Adelaide ALDI, Coles and Woolworths starter list) with editable prices and a live weekly total.
+- **Search over 13,000 foods**, with everyday names that work: chapati, dahi, capsicum, fries, donut, flat white.
+- **One tap** on the + logs your usual amount. "Add and pick another" keeps the sheet open for the next food.
+- **Copy** yesterday's breakfast, or all of yesterday.
+- **Scan a barcode** (product data from Open Food Facts), **read a nutrition label**, or **quick add** calories and macros.
+- **Home recipes** from raw ingredients, and **save a meal** you eat often as one food.
+- **Change anything** you logged: name, amount, nutrition, meal, day and time. Move a whole meal in one go.
+- A **food log** of every day, and a spreadsheet export of it.
 
-**App quality**
-- Installable PWA that works offline after the first visit (service worker caches the app and food database).
-- Data stored in IndexedDB on the device; backup to a file and restore; delete everything from Settings.
-- Anonymous, cookie-free page-view counts with Vercel Web Analytics (screen names only).
-- Security headers and a strict content security policy (`vercel.json`).
-- Light and dark themes, 44 px touch targets, keyboard and screen reader labels.
+### <img src="docs/readme/icons/nutrients.svg" width="28" align="top" alt=""> Nutrients and targets
 
-## Do I need an AI API for nutrition?
+- 29 nutrients per food: energy, protein, carbs, fat, saturated fat, sugars, fibre, 8 minerals (sodium, potassium, calcium, iron, magnesium, zinc, phosphorus, selenium), 11 vitamins (A, C, D, E, K, B1, B2, B3, B6, folate, B12), cholesterol and omega-3 (EPA and DHA).
+- The day's vitamins and minerals against 20 daily targets, with limits for sodium and saturated fat.
+- Targets follow ICMR-NIN 2020 for adults of your age and sex, with general adult values where it gives none.
+- Calories from the Mifflin-St Jeor equation, your activity and a weekly pace you pick. Targets never go below 1,500 kcal for men or 1,200 kcal for women, custom targets included.
+- A food from a label or a quick add carries only a few numbers. The rest are estimated from the closest database food and clearly marked "about".
 
-No. The numbers come from a nutrient database, which is free, accurate, instant and works offline. An LLM is only worth adding for messy free text like "a bowl of biryani and two rotis", and then it should only split the meal into foods and grams while the database supplies the numbers, never invent them. That would need a small server function to keep the API key private. See the roadmap.
+### <img src="docs/readme/icons/train.svg" width="28" align="top" alt=""> Training
 
-## Getting started
+- A 4-day upper and lower programme (Upper A, Lower A, Upper B, Lower B) with 22 exercises, each with a photo, a YouTube technique video and three coaching cues.
+- **Your programme, your way:** rename sessions, swap, add, remove or reorder exercises, change sets, reps and rest, and pair exercises as supersets.
+- **Change a workout on the day** (swap a machine that is busy, add your own exercise) without touching the programme, or keep the change for next time.
+- **Plates for each side** of a 20 kg bar and **warm-up sets** under every barbell lift.
+- **Reps left in the tank** after each set, and **advice for next time**: add 2.5 kg, add 5 kg, or beat it by one rep.
+- A **rest timer** that, in the Android app, still tells you when rest is over with the phone locked.
+- **Sets per muscle** this week, personal bests, and an estimated one-rep max chart for the main lifts.
+- Log a walk, run or sport too. Import past workouts from **Strong** or **Hevy**, and food from **MyFitnessPal**.
+
+### <img src="docs/readme/icons/progress.svg" width="28" align="top" alt=""> Progress
+
+- Weight with a 7-day average and, once there are about 2 weeks of weigh-ins, the date you are on pace for at your rate over the last 4 weeks.
+- Trends for weight, calories, protein, steps and water over 7, 30 or 90 days. Days with nothing logged are gaps, never zero.
+- A weekly check-in that suggests at most one calorie change, never below the calorie floor.
+- Past workouts to look back on, fix or delete.
+
+### <img src="docs/readme/icons/shop.svg" width="28" align="top" alt=""> Meals and shopping
+
+- Meal plans as suggestions, never rules: four Indian 7-day plans (veg, veg with egg, non-veg and Jain) scaled to your calories, or a high-protein week of meal ideas when you shop in dollars.
+- A plan meal logs with its items, and each item can be changed.
+- A weekly grocery list from the meal plan with prices you can edit, grouped by shop: in rupees (local kirana, DMart, BigBasket, Blinkit and more) or in dollars (ALDI, Coles, Woolworths).
+
+### <img src="docs/readme/icons/phone.svg" width="28" align="top" alt=""> On Android
+
+- A **home screen widget** with calories left, protein and water.
+- **Steps from Health Connect.** The app asks to read steps only, and never writes anything.
+- Optional **reminders** to weigh in, log food and train.
+- Follows the phone's **dark mode** and **text size**, with haptics and the back button working as you expect.
+- **Backups** and the food log spreadsheet saved through the share sheet, and **delete all my data** in Settings.
+
+### <img src="docs/readme/icons/privacy.svg" width="28" align="top" alt=""> Privacy
+
+Your food, weight, workouts and profile stay on your phone. The app only talks to a service when you use a feature that needs it:
+
+| Service | When | What it gets |
+|---|---|---|
+| Open Food Facts | You scan or type a barcode | The barcode number |
+| YouTube (privacy-enhanced mode) | You play a technique video | The video request |
+| Sentry | The app crashes (you can turn this off) | A crash report with personal data removed |
+| AI meal logging (testers only today) | You describe or photograph a meal | The text or photo, through the app's server (Supabase) to DeepSeek |
+| Vercel Web Analytics | You use the website (not the Android app) | Page views: the screen name, page address and browser details, with no cookies |
+
+The website is hosted on Vercel, which, like any web host, sees standard request details. The full privacy policy is in [docs/PRIVACY.md](docs/PRIVACY.md), and [SECURITY.md](SECURITY.md) explains how to report a security problem.
+
+## Foods the whole world knows
+
+The food database has 13,287 foods from USDA FoodData Central, the Indian Nutrient Databank and IFCT 2017, each with up to 29 nutrients per 100 g. Here is what some favourites come to per portion, worked out from `public/foods.json` exactly as the app does it.
+
+**Everyday staples**
+
+| | Food | Portion | kcal | Protein |
+|---|---|---|--:|--:|
+| 🥣 | Rolled oats | 1 serving, 40 g | 152 | 5 g |
+| 🥚 | Boiled egg | 1 egg, 50 g | 72 | 6 g |
+| 🍌 | Banana | 1 banana, 126 g | 122 | 1 g |
+| 🍎 | Apple | 1 medium, 200 g | 122 | <1 g |
+| 🥛 | Greek yogurt, nonfat | 1 pot, 170 g | 100 | 18 g |
+| 🍞 | Wholemeal toast | 1 slice, 33 g | 92 | 4 g |
+| 🥑 | Avocado | 1 fruit, 150 g | 240 | 3 g |
+| 🥜 | Peanut butter | 2 tbsp, 32 g | 191 | 7 g |
+| 🍗 | Chicken breast, grilled | 1 breast, 120 g | 211 | 36 g |
+| 🐟 | Salmon, baked | 1 fillet, 140 g | 384 | 36 g |
+| 🍚 | White rice, cooked | 1 cup, 158 g | 204 | 4 g |
+| 🍝 | Pasta, cooked | 1 cup, 140 g | 220 | 8 g |
+| 🥦 | Broccoli, cooked | 1 cup, 155 g | 64 | 4 g |
+| 🥔 | Baked potato | 1 medium, 285 g | 265 | 7 g |
+| ☕ | Latte | 1 cup, 240 ml | 103 | 7 g |
+
+**From around the world**
+
+| | Food | Portion | kcal | Protein |
+|---|---|---|--:|--:|
+| 🍕 | Cheese pizza | 1 large slice, 119 g | 317 | 14 g |
+| 🍔 | Hamburger | 1 burger, 145 g | 418 | 25 g |
+| 🍟 | French fries | 1 medium serve, 145 g | 452 | 5 g |
+| 🥐 | Croissant | 1 medium, 57 g | 231 | 5 g |
+| 🥯 | Bagel | 1 regular, 105 g | 277 | 11 g |
+| 🥞 | Pancakes | 2 medium, 100 g | 282 | 7 g |
+| 🍣 | California roll | 6 pieces, 180 g | 169 | 5 g |
+| 🍜 | Chicken ramen | 1 cup, 245 g | 309 | 17 g |
+| 🍲 | Pho | 1 cup, 245 g | 189 | 14 g |
+| 🥢 | Pad Thai with chicken | 1 cup, 200 g | 308 | 16 g |
+| 🥘 | Seafood paella | 1 cup, 240 g | 343 | 19 g |
+| 🧆 | Falafel | 3 patties, 51 g | 262 | 4 g |
+| 🫘 | Hummus | 2 tbsp, 30 g | 73 | 2 g |
+| 🥬 | Kimchi | 1 cup, 150 g | 22 | 2 g |
+| 🧀 | Mac and cheese | 1 cup, 230 g | 513 | 20 g |
+| 🍩 | Doughnut | 1 doughnut, 60 g | 260 | 3 g |
+| 🍦 | Vanilla ice cream | 1 small cup, 120 g | 248 | 4 g |
+| 🍰 | Tiramisu | 1 piece, 175 g | 618 | 10 g |
+
+**And Indian favourites**, where the app is strongest: over 950 Indian dishes, marked veg, egg or non-veg the way Indian food labels are, with Jain-friendly dishes noted.
+
+| | Food | Portion | kcal | Protein | Source |
+|---|---|---|--:|--:|---|
+| 🫓 | Roti or chapati | 1 chapati, 36 g | 73 | 2 g | INDB |
+| 🍲 | Dal tadka | 1 bowl, 150 g | 137 | 6 g | Home recipe |
+| 🧀 | Paneer | 50 g | 153 | 9 g | IFCT 2017 |
+| 🍚 | Idli | 2 idlis, 50 g | 69 | 2 g | INDB |
+| 🥞 | Masala dosa | 1 dosa, 210 g | 347 | 7 g | INDB |
+| 🍛 | Chicken biryani | 1 cup, 196 g | 204 | 14 g | USDA |
+| 🥟 | Samosa | 1 samosa, 74 g | 214 | 2 g | INDB |
+| 🍗 | Butter chicken | 200 g | 274 | 22 g | INDB |
+| 🫓 | Naan | 1 naan, 53 g | 152 | 4 g | INDB |
+| ☕ | Chai with milk and sugar | 1 cup, 150 g | 55 | 2 g | Home recipe |
+
+<sub>The staples and world dishes all come from USDA FoodData Central. INDB dishes are estimates of standard recipes; deep-fried ones count only the oil they absorb. "Home recipe" dishes are worked out from USDA ingredients for a typical home version. Numbers are rounded the way the app rounds them.</sub>
+
+<details>
+<summary><b>Where the 13,287 foods come from</b></summary>
+
+| Source | Foods | What it adds |
+|---|--:|---|
+| USDA FoodData Central, SR Legacy | 7,026 | Raw and basic foods with detailed nutrients |
+| USDA FoodData Central, FNDDS 2021 to 2023 | 5,279 | Foods and dishes as people eat them, with household portions |
+| Indian Nutrient Databank (INDB) | 959 | Indian dishes as standard recipes, tagged veg, egg, non-veg and Jain |
+| Home recipes | 22 | Everyday Indian dishes built from USDA ingredients, such as dal tadka, poha and rajma |
+| IFCT 2017 (ICMR-NIN) | 1 | Paneer, where the USDA figure was wrong |
+
+Barcodes add any packaged food from Open Food Facts, and your own foods and recipes sit alongside. The database is built by scripts in [scripts/](scripts/) and never edited by hand.
+
+</details>
+
+<details>
+<summary><b>AI meal logging (built, in testing)</b></summary>
+
+Describe a meal in words, or take a photo of the plate or of a nutrition label, and check every item before anything is saved: rename it, set exact grams or change any number. Numbers read off a label are used as printed. It runs through a server function so no key is ever in the app, and it is tested against a set of real meals with known answers (`npm run eval`).
+
+It works today for testers only. It will come with an optional ₹30 a month tier after launch; food search, meal plans, workouts, progress and the shopping list stay free.
+
+</details>
+
+## How it is built
+
+- **Vanilla TypeScript** (strict) with **Vite 8**. No UI framework: each screen is a function that returns HTML, with one delegated click handler.
+- **Capacitor 8** wraps the same build as the Android app (target API 36, Android 8 and up).
+- **IndexedDB** on the device, with old saves always migrated forward.
+- **Inter** for type, in the Warm Paper look: a warm off-white page, flat white cards, and colour only for data.
+- **Vitest**, with over 550 tests, including guards for design tokens, animation length, accessibility, start-up speed, the content security policy and loading old backups.
+- **CI** on every pull request: lint, tests, type check, build, dependency audit and an Android build.
+- An **Android device check** drives every screen on Android 15 and 16 emulators in light, dark and large text.
+- An **axe-core** accessibility audit script for every tab and the main sheets, in light and dark mode.
+
+```mermaid
+flowchart LR
+  subgraph phone["On your phone"]
+    views["Screens<br/>src/views"] --> state["State and routes<br/>src/app.ts"]
+    state --> idb[("IndexedDB<br/>your log")]
+    views --> search["Food search<br/>src/foods.ts"]
+    search --> foods[("foods.json<br/>13,287 foods")]
+  end
+  search -. "barcode number" .-> off["Open Food Facts"]
+  views -. "technique videos" .-> yt["YouTube, privacy-enhanced"]
+  state -. "crash reports, can be turned off" .-> sentry["Sentry"]
+```
+
+## Get started
+
+You need **Node 22**. Python 3 with `openpyxl` is only needed to rebuild the food database.
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173
-npm test           # unit tests (targets, search, nutrient maths, weight trend)
-npm run build      # production build in dist/
-npm run preview    # serve the build, service worker included
+npm ci
+npm run dev
 ```
 
-Node 20 or newer.
+Open the address Vite prints. Everything you log is stored in that browser, so try anything.
 
-## Project structure
+| Command | What it does |
+|---|---|
+| `npm run dev` | Local dev server |
+| `npm run lint` | ESLint |
+| `npm test` | All Vitest tests (they must pass before any commit) |
+| `npm run build` | Type check, then a production build into `dist/` |
+| `npm run preview` | Serve `dist/`, used by the screenshot and accessibility scripts |
+| `npm run android` | Build, then copy into `android/` to open in Android Studio |
+| `npm run data` | Rebuild `public/foods.json` and the meal plans (download the source data first with `scripts/fetch_usda.sh` and `scripts/fetch_indb.sh`) |
+
+**Android:** install Android Studio, run `npm run android`, open the `android/` folder, turn on USB debugging on your phone and press Run. Signing and release steps are in [docs/ANDROID.md](docs/ANDROID.md) and [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
+
+**Screenshots:** `node scripts/screenshots.mjs` retakes the set in `docs/screenshots/` against `npm run preview`; add `--india` for the Indian set.
+
+<details>
+<summary><b>Project structure</b></summary>
 
 ```
-index.html            app shell
-public/
-  foods.json          generated food database (12,318 foods x 29 nutrients per 100 g)
-  sw.js               offline cache
-  manifest.webmanifest, icons/, demos/ (exercise photos), privacy.html
 src/
-  main.ts             boot, event delegation
-  app.ts              state holder, router, render, sheet, toast
-  state.ts            types, IndexedDB storage, migrations
-  foods.ts            database loading, search ranking, Open Food Facts mapping
-  nutrients.ts        nutrient list, energy and macro targets, NRV micronutrient targets
-  logic.ts, trend.ts  food log and weight-trend logic
-  data/               meal plan (generated), workouts, shopping list
-  views/              today, food (log sheet), meals, train, progress, shop, settings and onboarding
-scripts/
-  fetch_usda.sh       downloads the USDA source data
-  build_foods.py      builds public/foods.json (adds the home recipes)
-  build_plan.py       builds src/data/plan.json with nutrients for every planned meal
-tests/core.test.ts
-docs/                 Play Store guide, privacy policy, screenshots
+  main.ts            start-up and the delegated click, submit and keydown handlers
+  app.ts             shared state, hash routes, render(), sheets, toasts, save()
+  views/             one file per screen or sheet (today, food, train, progress, shop, settings and more)
+  foods.ts           food database loading, search and barcode lookup
+  nutrients.ts       energy and macro targets, vitamin and mineral targets, the calorie floor
+  logic.ts           daily log, totals, copying meals, activities, programme editing
+  session.ts         workouts: swaps, supersets, reps left, next-time advice, rest alerts
+  trend.ts           weight trend, goal date and the trend charts
+  state.ts           the saved State, migrate() for old saves, IndexedDB
+  data/              built-in programme, meal plans and shopping data
+  styles.css         the Warm Paper theme tokens and all styles
+public/
+  foods.json         the generated food database
+  demos/             a photo for each built-in exercise
+scripts/             data builders, screenshots, accessibility audit, Android device check
+tests/               Vitest tests
+android/             the Capacitor Android project, with the home screen widget
+supabase/            database migrations and the AI server function
+evals/               the AI test set
+docs/                plans, specs, the privacy policy, store listing and release checklist
 ```
 
-## Rebuilding the food data
-
-```bash
-./scripts/fetch_usda.sh   # into data/usda/ (git-ignored)
-npm run data              # regenerates public/foods.json and src/data/plan.json
-```
-
-To change the meal plan, edit `PLAN` in `scripts/build_plan.py` and run `npm run data`.
-
-## Deploying
-
-The `Deploy to GitHub Pages` workflow builds and publishes `dist/` on every push to `main` once Pages is set up: in the repo settings, set Pages source to **GitHub Actions**, then add a repository variable `DEPLOY_PAGES` = `true`. GitHub Pages needs a public repo or a paid plan for private repos; Cloudflare Pages, Netlify and Vercel host private repos for free. Any static host works because all paths are relative.
-
-## Publishing on Google Play
-
-See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full checklist (hosting, Trusted Web Activity with Bubblewrap, Digital Asset Links, Health apps declaration, Data safety, the 12-tester closed test).
+</details>
 
 ## Roadmap
 
-- AI meal parsing ("2 rotis and dal") through a server function, using the database for the numbers.
-- Optional cloud sync and accounts (for example Supabase) so data follows you between phones.
-- Health Connect steps and weight import via a Capacitor build.
-- Australian Food Composition Database (FSANZ) for Australian staples and brands.
-- Reminders to log meals and weigh in.
+Before the first launch, a free app on Google Play in India:
 
-## Data and credits
+- [ ] Google sign-in and cloud sync, with account deletion in the app and on the web (the database and sync engine are built and tested)
+- [ ] Google Play release: final name, icon and feature graphic, then a 14-day closed test with at least 12 testers
 
-- Food data: [USDA FoodData Central](https://fdc.nal.usda.gov/) SR Legacy and FNDDS 2021 to 2023 (public domain, CC0).
-- Indian dishes: [Indian Nutrient Databank](https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-) (Vijayakumar A, Dubasi HB, Awasthi A, Jaacks LM. Curr Dev Nutr 2024;8(7):103790). 848 of its 1,014 recipes; deep-fried dishes that count all the frying oil and dishes whose energy does not match their macros are left out. Permission for commercial use is being requested from the authors.
-- Barcode data: [Open Food Facts](https://world.openfoodfacts.org/) (Open Database Licence).
-- Exercise photos: [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) (public domain).
-- Technique videos are embedded from YouTube and belong to their creators.
-- Nutrient targets: ICMR-NIN 2020 Nutrient Requirements for Indians (RDA and EAR); general adult values where ICMR-NIN gives none.
-- Fonts: Barlow and Barlow Condensed (SIL Open Font Licence), self-hosted.
+After the launch:
 
-Cut to 90 gives general fitness and wellness information. It is not a medical device and not medical advice.
+- [ ] An optional ₹30 a month tier through Google Play Billing, which switches on AI meal logging
+- [ ] Australia
+
+Recently shipped: the Warm Paper redesign, steps from Health Connect, a home screen widget, reminders, an editable programme with supersets, plate maths and warm-ups, imports from Strong, Hevy and MyFitnessPal, and estimated vitamins and minerals for label and quick-add foods.
+
+Where the build stands in detail: [docs/NEXT.md](docs/NEXT.md).
+
+## Contributing
+
+Ideas and bug reports are welcome as issues. Before a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md); the full rules for people and coding agents are in [AGENTS.md](AGENTS.md).
+
+## Credits
+
+- **Food data:** [USDA FoodData Central](https://fdc.nal.usda.gov/) (SR Legacy and FNDDS 2021 to 2023, public domain).
+- **Indian dishes:** [Indian Nutrient Databank](https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-) (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024).
+- **Paneer:** Indian Food Composition Tables 2017 (ICMR-NIN).
+- **Barcode data:** [Open Food Facts](https://world.openfoodfacts.org/) (Open Database Licence).
+- **Nutrient targets:** ICMR-NIN Nutrient Requirements for Indians, 2020.
+- **Exercise photos:** [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) (public domain). Technique videos play from YouTube and belong to their creators.
+- **Type:** [Inter](https://rsms.me/inter/) (SIL Open Font Licence).
+- Exercise figures, empty-state drawings and the icons in this README are original drawings.
+
+## Licence
+
+There is no licence file yet, so the code is shared to read and all rights are reserved for now. Please ask before reusing it.
+
+---
+
+<sub>Cut to 90 provides general fitness and wellness information. It is not a medical device and does not provide medical advice, diagnosis or treatment. It is meant for adults 18 and over.</sub>
