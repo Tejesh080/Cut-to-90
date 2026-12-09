@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { setState } from '../src/app';
 import { defaultState, type Entry } from '../src/state';
 import { weekLogged } from '../src/logic';
-import { greeting, pendingPlan, ringOff, weekStrip } from '../src/views/todaybits';
+import { greeting, nudgeMeals, pendingPlan, ringOff, weekStrip } from '../src/views/todaybits';
 import { resetTweens, rollDigits, settle, tw } from '../src/motion';
 
 const NV = (kcal: number, protein: number) => [kcal, protein, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -69,6 +69,16 @@ describe('plan nudge', () => {
     expect(pendingPlan('2026-11-26')).toEqual(['l', 'd']);
     S.prefs.plan = false;
     expect(pendingPlan('2026-11-26')).toEqual([]);
+  });
+  it('offers "Log both" only for two waiting meals: one already has its own Log it button', async () => {
+    const { S } = await import('../src/app');
+    S.prefs.plan = true;
+    S.days['2026-11-26'] = { e: [entry('b', 600, 40)], hide: { s: 1 } };
+    expect(nudgeMeals('2026-11-26')).toEqual(['l', 'd']);
+    S.days['2026-11-26'] = { e: [entry('b', 600, 40), entry('l', 700, 40)], hide: { s: 1 } };
+    expect(nudgeMeals('2026-11-26')).toEqual([]);
+    S.days['2026-11-26'] = { e: [] };
+    expect(nudgeMeals('2026-11-26')).toEqual([]);
   });
 });
 
