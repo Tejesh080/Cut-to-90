@@ -97,5 +97,17 @@ describe('the other screens in the warm paper system', () => {
   it('shows meal plan meals with the same square plate picture as Today', () => {
     expect(readFileSync('src/views/meals.ts', 'utf8')).toMatch(/thumb\(SLOTS\[i\]\)/);
   });
+  it('keeps drop shadows only on what floats over the page, rings and the switch knob', () => {
+    const FLOATS = ['.fab', '.rest', '.toast', '.sheet-p', '.pb svg', '.switch i::after', 'input:focus,select:focus,textarea:focus', '.ex.cur'];
+    const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const shadowed = [...bare.matchAll(/(?:^|\})\s*([^{}@]+)\{[^}]*box-shadow:(?!none)[^;}]+/g)].map((m) => m[1].trim());
+    expect(shadowed.filter((s) => !FLOATS.includes(s))).toEqual([]);
+  });
+  it('draws workout cards and the training week like Today: flat cards, today on a hairline card', () => {
+    expect(at('.ex')).toMatch(/background:var\(--card\)/);
+    expect(at('.ex')).toMatch(/border:0/);
+    expect(at('.tw>div.now')).toMatch(/background:var\(--card\)/);
+    expect(at('.tw>div.now')).toMatch(/border-color:var\(--line\)/);
+  });
 });
 
