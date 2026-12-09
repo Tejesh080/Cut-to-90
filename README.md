@@ -1,4 +1,4 @@
-# Cut to 90
+# Daily AI Calorie & Workout Tracker
 
 A free, private, offline-first fat-loss app. Log any food and see its calories, macros and 20+ vitamins and minerals, follow a 4-day strength program with technique videos, and track your weight trend. No account, no ads, no cookies: your data stays on your phone.
 
