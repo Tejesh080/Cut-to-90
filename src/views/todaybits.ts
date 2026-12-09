@@ -69,6 +69,12 @@ export function pendingPlan(d: string): Slot[] {
   return SLOTS.filter((s) => !L?.hide?.[s] && !(L?.e ?? []).some((e) => e.slot === s));
 }
 
+/** The meals the "Log both" card offers: only when exactly two are waiting. One alone already has its own Log it button. */
+export function nudgeMeals(d: string): Slot[] {
+  const pend = pendingPlan(d);
+  return pend.length === 2 ? pend : [];
+}
+
 // ---------- dashboard tiles ----------
 
 export interface Ring {

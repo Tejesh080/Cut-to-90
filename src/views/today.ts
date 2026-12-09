@@ -13,7 +13,7 @@ import { microRows } from './micro';
 import { logged } from '../feedback';
 import { haptic } from '../native';
 import { rollDigits, tw, twAttr } from '../motion';
-import { CAL_C, calArcs, clampDay, dayButtonLabel, greeting, latestWeight, nutrientRings, pendingPlan, ringOff, sparkPath, stripEnd, weekStrip } from './todaybits';
+import { CAL_C, calArcs, clampDay, dayButtonLabel, greeting, latestWeight, nudgeMeals, nutrientRings, ringOff, sparkPath, stripEnd, weekStrip } from './todaybits';
 import { stepGoal, stepsDone, stepsOf, stepsShown } from '../steps';
 import { openMealMove } from './mealmove';
 import { openSteps } from './steps';
@@ -288,14 +288,12 @@ function mealRow(d: string, slot: Slot, i: number) {
 const checkSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></svg>';
 
 function nudgeHtml(d: string, p: number) {
-  const pend = pendingPlan(d);
-  if (!pend.length || pend.length > 2) return '';
+  const pend = nudgeMeals(d);
+  if (!pend.length) return '';
   const add = pend.reduce((a, s) => a + val(planMeal(d, SLOTS.indexOf(s)).v, 'protein'), 0);
   const T = S.targets.protein;
-  const names = pend.map((s) => SLOT_NAME[s]);
-  const who = names.length === 2 ? `${names[0]} and ${names[1].toLowerCase()}` : names[0];
   const reach = p < T && p + add >= T ? `, enough to reach ${T} g today` : '';
-  return `<div class="card nudge"><span>${who} from your plan add${names.length === 1 ? 's' : ''} ${Math.round(add)} g protein${reach}.</span><button class="btn" data-act="logrest">${names.length === 2 ? 'Log both' : 'Log it'}</button></div>`;
+  return `<div class="card nudge"><span>${SLOT_NAME[pend[0]]} and ${SLOT_NAME[pend[1]].toLowerCase()} from your plan add ${Math.round(add)} g protein${reach}.</span><button class="btn" data-act="logrest">Log both</button></div>`;
 }
 
 function vToday() {
@@ -380,9 +378,9 @@ act({
   },
   logrest() {
     const d = viewDay(),
-      pend = pendingPlan(d);
+      pend = nudgeMeals(d);
     if (!pend.length) return;
-    logged(d, () => pend.forEach(logPlan), pend.length === 1 ? `${SLOT_NAME[pend[0]]} logged` : 'Both logged');
+    logged(d, () => pend.forEach(logPlan), 'Both logged');
     save();
     render(true);
   },
