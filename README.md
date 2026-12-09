@@ -3,10 +3,12 @@
 A free, private, offline-first fat-loss app. Log any food and see its calories, macros and 20+ vitamins and minerals, follow a 4-day strength program with technique videos, and track your weight trend. No account, no ads, no cookies: your data stays on your phone.
 
 <p>
-<img src="docs/screenshots/today.png" width="260" alt="Today screen: protein shown as plates on a barbell, meals logged by slot">
-<img src="docs/screenshots/log-food.png" width="260" alt="Logging 40 g of roti with its nutrition">
-<img src="docs/screenshots/train.png" width="260" alt="Workout logging with an exercise demo">
+<img src="docs/screenshots/01-today.png" width="260" alt="Today: calories left, protein ring, the week strip, macros and nutrients">
+<img src="docs/screenshots/03-log-food.png" width="260" alt="Logging dinner: searching paneer, with Indian dishes and a one-tap add">
+<img src="docs/screenshots/10-workout.png" width="260" alt="A workout: last time, plates for each side, reps left and the rest timer">
 </p>
+
+More screens, in light and dark mode: [docs/screenshots](docs/screenshots/README.md).
 
 ## Features
 
