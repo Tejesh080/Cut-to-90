@@ -586,13 +586,14 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .prs li{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:10px 12px;border-radius:12px;background:var(--panel)}
 .prs li b{white-space:nowrap}
 .donenote{margin:12px 2px 14px}
-.toast{pointer-events:none;position:fixed;left:50%;bottom:calc(150px + var(--safe-b));transform:translateX(-50%);z-index:80;background:var(--ink);color:var(--onink);padding:11px 18px;border-radius:22px;font-weight:500;font-size:14px;max-width:min(90vw,440px);text-align:center;box-shadow:0 14px 32px -12px rgba(0,0,0,.5);animation:toastIn 260ms var(--bouncy) both}
+/* Held 16px in from both edges and centred with auto margins: left:50% would leave it half the screen to wrap in */
+.toast{pointer-events:none;position:fixed;left:16px;right:16px;margin-inline:auto;width:fit-content;bottom:calc(150px + var(--safe-b));z-index:80;background:var(--ink);color:var(--onink);padding:11px 18px;border-radius:22px;font-weight:500;font-size:14px;max-width:min(440px,calc(100vw - 32px));text-align:center;box-shadow:0 14px 32px -12px rgba(0,0,0,.5);animation:toastIn 260ms var(--bouncy) both}
 body.resting .toast{bottom:calc(152px + var(--safe-b))}
 /* With a sheet open the toast would sit over it (the search box, the buttons): show it at the top instead */
 body.locked .toast{bottom:auto;top:calc(12px + var(--safe-t))}
-@keyframes toastIn{from{opacity:0;transform:translate(-50%,14px) scale(.96)}}
+@keyframes toastIn{from{opacity:0;transform:translateY(14px) scale(.96)}}
 .toast.out{animation:toastOut 180ms var(--out) both}
-@keyframes toastOut{to{opacity:0;transform:translate(-50%,8px) scale(.98)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(8px) scale(.98)}}
 
 /* ---------- charts ---------- */
 .fig{position:relative;min-height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}

@@ -147,6 +147,12 @@ export function go(t: Tab) {
 
 // ---------- toast ----------
 let toastTimer: number | undefined;
+/** How long a toast stays: 3.2 s, longer for a long message (about 4 words a second), at most 8 s. */
+export function toastMs(msg: string): number {
+  const words = msg.trim().split(/\s+/).filter(Boolean).length;
+  return Math.min(8000, Math.max(3200, 1500 + words * 250));
+}
+
 export function toast(msg: string) {
   const b = $('#toastbox')!;
   b.innerHTML = `<div class="toast" role="status">${esc(msg)}</div>`;
@@ -157,7 +163,7 @@ export function toast(msg: string) {
     // Fade out, then clear, unless a new toast took its place meanwhile.
     t.classList.add('out');
     toastTimer = window.setTimeout(() => b.firstElementChild === t && (b.innerHTML = ''), 180);
-  }, 3200);
+  }, toastMs(msg));
 }
 
 // ---------- bottom sheet ----------

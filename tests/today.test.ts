@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { setState } from '../src/app';
+import { setState, toastMs } from '../src/app';
 import { defaultState, type Entry } from '../src/state';
 import { weekLogged } from '../src/logic';
 import { greeting, nudgeMeals, pendingPlan, ringOff, weekStrip } from '../src/views/todaybits';
@@ -223,5 +223,15 @@ describe('adding several foods in one go', () => {
     S.days['2026-11-26'] = { e: [a, b] };
     expect(addedSummary(['a', 'b', 'gone'])).toEqual({ n: 2, kcal: 364, protein: 18, names: 'Dal, Chapati/Roti' });
     expect(addedSummary([])).toEqual({ n: 0, kcal: 0, protein: 0, names: '' });
+  });
+});
+
+describe('toast time', () => {
+  it('stays 3.2 s for a short message and longer for a long one, never past 8 s', () => {
+    expect(toastMs('Saved')).toBe(3200);
+    expect(toastMs('Added 250 ml. 2 L today')).toBe(3200);
+    const long = 'Food logged on 6 of the last 7 days. Missed days drop off after a week, so there is no streak to lose.';
+    expect(toastMs(long)).toBeGreaterThanOrEqual(6000);
+    expect(toastMs('word '.repeat(100))).toBe(8000);
   });
 });

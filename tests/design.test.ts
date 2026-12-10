@@ -34,6 +34,20 @@ describe('toasts', () => {
   it('show at the top while a sheet is open, so they never cover the sheet', () => {
     expect(rule('body.locked .toast')).toMatch(/top:calc\(12px \+ var\(--safe-t\)\)/);
   });
+  it('use the width of the screen, not half of it: "250 ml" never breaks between the number and its unit', () => {
+    // left:50% leaves a fixed box only the right half of the screen to wrap in
+    expect(rule('.toast')).not.toMatch(/left:50%/);
+    expect(rule('.toast')).toMatch(/left:16px;right:16px/);
+    expect(rule('.toast')).toMatch(/margin-inline:auto/);
+    expect(rule('.toast')).toMatch(/width:fit-content/);
+    expect(rule('.toast')).toMatch(/max-width:min\(440px,calc\(100vw - 32px\)\)/);
+    expect(css).not.toMatch(/toast(In|Out)\{[^}]*translate\(-50%/);
+  });
+  it('explain the days logged in the last 7 plainly', () => {
+    const today = readFileSync('src/views/today.ts', 'utf8');
+    expect(today).toContain("'Food logged on each of the last 7 days'");
+    expect(today).toContain('`Food logged on ${k} of the last 7 days. Missed days drop off after a week, so there is no streak to lose.`');
+  });
 });
 
 describe('the warm paper design system (Juice direction, December 2026)', () => {
