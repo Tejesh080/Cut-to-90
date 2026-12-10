@@ -4,7 +4,8 @@ import { val } from './nutrients';
 import { haptic } from './native';
 import { flashLater } from './motion';
 
-const HIT = 'Protein target hit for today. Nice work.';
+// The same word as the note under Today's calorie card ("Protein target reached for today").
+const HIT = 'Protein target reached for today. Nice work.';
 
 /**
  * Runs a logging action and gives feedback: a firm tap normally, a celebration when this log takes the day's

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { S, setState } from '../src/app';
 import { defaultState, migrate } from '../src/state';
-import { I, NKEYS, val, type NVec } from '../src/nutrients';
+import { I, NKEYS, fmtAmount, val, type NVec } from '../src/nutrients';
 import { setDB, search, type Food } from '../src/foods';
 import { estimatedIn, fillFrom } from '../src/estimate';
 import { aiRow, rowFood, type AiItem } from '../src/ai';
@@ -130,6 +130,38 @@ describe('the vitamins and minerals list', () => {
     const m = microRows(vec({ kcal: 1 }), new Set(['phosphorus'] as const), new Set(['iron'] as const))!;
     expect(m.note).toMatch(/About/);
     expect(m.note).toMatch(/Not known/);
+  });
+  it('counts a vitamin as at target when the amount shown has reached the target shown', () => {
+    S.profile!.age = 29;
+    // 2.47 mg of riboflavin shows as "2.5 / 2.5 mg": at target, in green, and counted.
+    const m = microRows(vec({ kcal: 2000, riboflavin: 2.47, vitB6: 2.34 }))!;
+    expect(m.rows).toMatch(/<div class="mi ok"><span>Riboflavin \(B2\)<\/span><small>2\.5 \/ 2\.5 mg<\/small>/);
+    // 2.34 mg of vitamin B6 shows as "2.3 / 2.4 mg": still short.
+    expect(m.rows).toMatch(/<div class="mi "><span>Vitamin B6<\/span><small>2\.3 \/ 2\.4 mg<\/small>/);
+    expect(m).toMatchObject({ onTarget: 1, counted: 20 });
+    expect(microRows(vec({ kcal: 2000, riboflavin: 2.44 }))!.onTarget).toBe(0);
+  });
+  it('marks a limit as passed only when the amount shown is past it', () => {
+    expect(microRows(vec({ kcal: 2000, sodium: 2000.4 }))!.rows).toMatch(/<div class="mi "><span>Sodium<\/span><small>2,000 of max 2,000 mg<\/small>/);
+    expect(microRows(vec({ kcal: 2000, sodium: 2000.6 }))!.rows).toMatch(/<div class="mi over"><span>Sodium<\/span><small>2,001 of max 2,000 mg<\/small>/);
+  });
+  it('writes thousands the same way for every unit', () => {
+    expect(fmtAmount(1026, 'µg')).toBe('1,026');
+    expect(fmtAmount(1000, 'µg')).toBe('1,000');
+    expect(fmtAmount(1794, 'mg')).toBe('1,794');
+    expect(fmtAmount(999.6, 'g')).toBe('1,000');
+    expect(fmtAmount(2240, 'kcal')).toBe('2,240');
+    // Smaller amounts read as before.
+    expect(fmtAmount(999.4, 'µg')).toBe('999');
+    expect(fmtAmount(160, 'mg')).toBe('160');
+    expect(fmtAmount(15, 'µg')).toBe('15');
+    expect(fmtAmount(2.47, 'mg')).toBe('2.5');
+    expect(fmtAmount(0.42, 'mg')).toBe('0.42');
+    expect(fmtAmount(0, 'mg')).toBe('0');
+    // In the list: vitamin A beside potassium.
+    const rows = microRows(vec({ kcal: 2000, vitA: 1000, potassium: 1794 }))!.rows;
+    expect(rows).toContain('<small>1,000 / 1,000 µg</small>');
+    expect(rows).toContain('<small>1,794 / 3,800 mg</small>');
   });
   it('wraps a long amount under its name instead of running into it', () => {
     const css = readFileSync('src/styles.css', 'utf8');

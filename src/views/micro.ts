@@ -1,5 +1,5 @@
 import { S } from '../app';
-import { META, fmtAmount, hasGap, microAmount, microTargets, type NKey, type NVec } from '../nutrients';
+import { META, fmtAmount, hasGap, microAmount, microTargets, shownAmount, type NKey, type NVec } from '../nutrients';
 import { clamp } from '../util';
 
 // Page-free building blocks for nutrient totals, shared by Today and Meals (and testable without a DOM).
@@ -13,7 +13,7 @@ export const mbar = (label: string, x: number, t: number, gap = false) =>
 /**
  * The micronutrient rows with how many are at target, shared by the card here and Today's macro card. A total no
  * food has data for says "not known", not "at least 0"; one that is partly estimated from similar foods says
- * "about" (src/estimate.ts).
+ * "about" (src/estimate.ts). The count matches Today's "8 of 20 at target" (nutrientRings() in todaybits.ts).
  */
 export function microRows(tot: NVec, gaps: ReadonlySet<NKey> = new Set(), est: ReadonlySet<NKey> = new Set()) {
   const p = S.profile;
@@ -40,7 +40,8 @@ export function microRows(tot: NVec, gaps: ReadonlySet<NKey> = new Set(), est: R
         if (m.kind === 'min') counted++;
         return `<div class="mi unk"><span>${meta.label}</span><small>not known</small><i></i></div>`;
       }
-      const pct = (x / m.v) * 100;
+      // Green, amber and red go by the rounded numbers in the row: "2.5 / 2.5 mg" is at target.
+      const pct = (shownAmount(x, meta.unit) / shownAmount(m.v, meta.unit)) * 100;
       let cls = '';
       if (m.kind === 'min') {
         counted++;

@@ -1,6 +1,6 @@
 import { S } from '../app';
 import { dayTotals, peekDay, planDayFor } from '../logic';
-import { hasGap, microAmount, microTargets, val, type NKey, type NVec } from '../nutrients';
+import { META, hasGap, microAmount, microTargets, shownAmount, val, type NKey, type NVec } from '../nutrients';
 import { SLOTS, type Entry, type Slot } from '../state';
 import { DAYS, addDays, clamp, fmt, nice, parseDate } from '../util';
 
@@ -98,6 +98,12 @@ export function nudgeMeals(d: string): Slot[] {
 
 // ---------- dashboard tiles ----------
 
+/**
+ * Whether a macro is past its target in a way worth a warning. Never for protein, which is a minimum: more than
+ * the target is the aim. Carbs and fat go by the whole grams on screen, so "62 / 62 g" is not over.
+ */
+export const macroOver = (key: NKey, x: number, max: number) => key !== 'protein' && Math.round(x) > max;
+
 export interface Ring {
   key: 'fibre' | 'satfat' | 'sodium' | 'vitamins';
   label: string;
@@ -124,10 +130,11 @@ export function nutrientRings(tot: NVec, gaps: ReadonlySet<NKey> = new Set()): R
   const ring = (key: 'fibre' | 'satfat' | 'sodium', label: string, name: string, unit: string, limit: boolean): Ring => {
     const x = val(tot, key),
       t = list.find((m) => m.key === key)?.v ?? 0;
-    return { key, label, name, text: fmt(x), unit, frac: clamp(t ? x / t : 0, 0, 1), over: limit && x > t, gap: hasGap(gaps, key) };
+    return { key, label, name, text: fmt(x), unit, frac: clamp(t ? x / t : 0, 0, 1), over: limit && shownAmount(x, unit) > shownAmount(t, unit), gap: hasGap(gaps, key) };
   };
   const mins = list.filter((m) => m.kind === 'min');
-  const on = mins.filter((m) => microAmount(tot, m.key) >= m.v).length;
+  // At target by the rounded numbers the list shows, so this count and the list's (microRows()) are the same.
+  const on = mins.filter((m) => shownAmount(microAmount(tot, m.key), META[m.key].unit) >= shownAmount(m.v, META[m.key].unit)).length;
   return [
     ring('fibre', 'Fibre', 'Fibre', 'g', false),
     ring('satfat', 'Sat fat', 'Saturated fat', 'g', true),
