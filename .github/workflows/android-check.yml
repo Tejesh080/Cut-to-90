@@ -3,6 +3,10 @@ name: Android device check
 # Boots Android emulators, installs the test app and drives every screen in light mode, dark mode and large text,
 # with the on-screen keyboard and the back button. Saves full-screen screenshots and the app's errors as an
 # artifact. Run it by hand from the Actions tab, or push a branch named audit/<anything>.
+# Each Android version runs two jobs on their own emulators: the light and dark screens, and the large text screens.
+# When large text came last in the same run, the emulator froze a few seconds into its third app start (after
+# 9 to 13 minutes of drawing in software) and then quit, with no crash report and plenty of memory left. Large text
+# now gets a freshly booted emulator of its own, with the text size set while the app is stopped.
 on:
   workflow_dispatch:
   push:
@@ -14,13 +18,14 @@ concurrency:
 
 jobs:
   device:
-    name: Device check (Android ${{ matrix.api }})
+    name: Device check (Android ${{ matrix.api }}, ${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         api: [35, 36]
+        part: [main, bigtext]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -62,20 +67,36 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           OUT: emu-out
+          PART: ${{ matrix.part }}
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          # The Android 35 emulator froze with "frozen process" warnings right after the app began loading its food
+          # database at large text (10 December), with the test machine itself fine; give the emulator room.
+          ram-size: 4096M
+          heap-size: 512M
+          cores: 3
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # Android 14 and later freeze background processes. On 10 December the Android 35 emulator logged
+          # "freezing ... webview:sandboxed_process" and then "Sending oneway calls to frozen process" before it
+          # stopped answering, in several runs. The large-text part switches the freezer off (it needs a
+          # restart); with that, it passed on both Android versions twice in a row. The normal-size part keeps
+          # the freezer: after the same restart it died part-way in every run (4 of 4), and it passed without.
+          # The check never fills a form from autofill, so autofill is switched off on both.
+          # Each line runs on its own, so the large-text steps sit on one line.
           script: |
+            if [ "$PART" = "bigtext" ]; then adb shell settings put global cached_apps_freezer disabled && adb reboot && adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done; fi
+            adb shell settings put secure autofill_service null
+            echo "autofill service: $(adb shell settings get secure autofill_service)"
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             node scripts/android-check.mjs || sh scripts/device-check-failed.sh
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: device-check-android-${{ matrix.api }}
+          name: device-check-android-${{ matrix.api }}-${{ matrix.part }}
           path: emu-out/
           retention-days: 7

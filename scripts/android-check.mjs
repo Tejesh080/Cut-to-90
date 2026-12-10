@@ -7,6 +7,10 @@ import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
 
 const OUT = process.env.OUT || 'emu-out';
 const PKG = 'com.calsandreps.app';
+// The check runs as two parts, each on its own freshly booted emulator (see .github/workflows/android-check.yml):
+// 'main' is light and dark mode, 'bigtext' is large text. The second part does only the setup it needs (the
+// onboarding and the seeded history), so an emulator that has run for 10 minutes never has to take the text size.
+const main = process.env.PART !== 'bigtext';
 mkdirSync(OUT, { recursive: true });
 const lines = [];
 const note = (s) => {
@@ -39,6 +43,7 @@ const sh = async (c) => {
 note(`device ${device.model()} sdk ${(await sh('getprop ro.build.version.sdk')).trim()} webview ${(await sh("dumpsys webviewupdate | grep -m1 'Current WebView package'")).trim()}`);
 
 async function shot(name, fast = false) {
+  if (!main && name.startsWith('light-')) return; // setup for large text, already shown by the main part
   const f = `${OUT}/${String(++n).padStart(2, '0')}-${name}.png`;
   // The emulator draws in software and lags behind the page; wait for the page to paint a fresh frame first.
   if (page && !fast) await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50))))).catch(() => {});
@@ -331,6 +336,7 @@ await step('today bottom', async () => {
   await shot('light-today-empty-bottom');
 });
 
+if (main) {
 // ---------- 2. Food search and the keyboard ----------
 await step('food search', async () => {
   await go('today');
@@ -370,6 +376,7 @@ await step('weigh-in on Today', async () => {
 });
 
 await seen('light onboarding, search, quick add');
+}
 
 // ---------- 4. Seed a realistic 6 weeks of history ----------
 await step('seed', async () => {
@@ -409,6 +416,7 @@ await step('seed', async () => {
   await sleep(1500);
 });
 
+if (main) {
 // ---------- 5. Every tab, top and bottom ----------
 for (const t of ['today', 'meals', 'train', 'progress', 'shop', 'settings']) {
   await step(`tab ${t}`, async () => {
@@ -572,6 +580,9 @@ await step('backup share sheet', async () => {
 await seen('light tabs, session, settings');
 
 // ---------- 9. Dark mode: switched while open, then a fresh start ----------
+// On 10 December the Android 35 emulator froze at this switch, straight after the backup share sheet. Let it
+// settle first; the switch itself still happens with the app open, because that is what people do.
+await settle('before the dark mode switch');
 await step('dark live switch', async () => {
   await go('today');
   await sh('cmd uimode night yes');
@@ -606,8 +617,12 @@ await step('dark search keyboard', async () => {
 });
 
 await seen('dark');
+}
 
 // ---------- 10. Large text, as many people set it ----------
+if (!main) {
+// The app is stopped first, so it does not have to redraw while the size changes.
+await sh(`am force-stop ${PKG}`);
 await sh('cmd uimode night no');
 await sh('settings put system font_scale 1.3');
 await settle('after the text size change');
@@ -667,6 +682,7 @@ await step('bigtext onboarding', async () => {
   await shot('bigtext-welcome-3');
 });
 await sh('settings put system font_scale 1.0');
+}
 
 // ---------- 11. The device log ----------
 await seen('end');
@@ -678,10 +694,10 @@ writeFileSync(
     .filter((l) => /Capacitor|chromium|AndroidRuntime|calsandreps|SplashScreen|WebView|^E\//.test(l))
     .join('\n'),
 );
+note(failedSteps.length ? `${failedSteps.length} step(s) failed: ${failedSteps.join(', ')}` : 'every step passed');
 writeFileSync(`${OUT}/run.txt`, lines.join('\n') + '\n');
-await device.close();
+await Promise.race([device.close(), sleep(15000)]);
 // Steps keep going after a failure so one run shows everything, but the run as a whole must not pass.
-if (failedSteps.length) {
-  console.log(`${failedSteps.length} step(s) failed: ${failedSteps.join(', ')}`);
-  process.exit(1);
-}
+// Exit explicitly either way: the device log recorder (live) holds a pipe open, so the script would
+// otherwise wait until the job's time limit cancels it, even after every step passed (10 December).
+process.exit(failedSteps.length ? 1 : 0);
