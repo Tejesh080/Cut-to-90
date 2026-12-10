@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { S, setState } from '../src/app';
-import { migrate, type State } from '../src/state';
+import { backupSummary, isValidBackup, migrate, type State } from '../src/state';
 import { NKEYS } from '../src/nutrients';
 import { dayTotals, sessionName, isGymSession, trainedDays, weekLogged } from '../src/logic';
 import { planOf, programme, rirOf } from '../src/session';
@@ -202,5 +203,61 @@ describe('estimated nutrients (Entry.est, added 29 November)', () => {
     expect(b.est).toBeUndefined();
     const back = [...toRecords(s).values()].find((r) => r.id === 'e10')!;
     expect(back.data.est).toEqual({ from: 'Butter chicken', k: ['iron', 'zinc'] });
+  });
+});
+
+describe('what a backup holds, shown before it is restored', () => {
+  it('counts the food days, finished workouts and weigh-ins of a backup from 25 November, and its last day', () => {
+    expect(backupSummary(migrate(nov25()))).toEqual({ foodDays: 2, lastDay: '2026-11-25', workouts: 1, weighIns: 2 });
+  });
+
+  it('takes the last day from whatever was logged last, a weigh-in included', () => {
+    const b = nov25() as Record<string, any>;
+    b.weights['2026-11-27'] = 98.8;
+    expect(backupSummary(migrate(b)).lastDay).toBe('2026-11-27');
+  });
+
+  it('counts only what a damaged backup still has that can be read', () => {
+    const b = nov25() as Record<string, any>;
+    b.days['2026-11-26'] = { e: null };
+    b.days.bad = { e: [{ name: 'x' }] };
+    b.weights.later = 80;
+    b.lifts.junk = 'x';
+    b.lifts.odd = { id: 'odd', day: 'UB', date: 'soon', ex: {}, t0: 1, t1: 2, done: 1 };
+    expect(() => backupSummary(migrate(b))).not.toThrow();
+    expect(backupSummary(migrate(b))).toEqual({ foodDays: 2, lastDay: '2026-11-25', workouts: 2, weighIns: 2 });
+  });
+
+  it('is all zeros, without throwing, for a backup with nothing that can be read', () => {
+    const b = { days: { bad: 'x', '2026-11-30': { e: null } }, weights: { '2026-11-30': 'heavy' }, lifts: { a: 'x' }, targets: null };
+    expect(isValidBackup(b)).toBe(true);
+    expect(backupSummary(migrate(b))).toEqual({ foodDays: 0, lastDay: null, workouts: 0, weighIns: 0 });
+    expect(backupSummary({} as State)).toEqual({ foodDays: 0, lastDay: null, workouts: 0, weighIns: 0 });
+  });
+
+  it('only reads the backup it summarises, and changes nothing in it', () => {
+    const s = migrate(nov25());
+    const before = JSON.stringify(s);
+    backupSummary(s);
+    expect(JSON.stringify(s)).toBe(before);
+  });
+});
+
+describe('restoring a backup asks first', () => {
+  // The views have no DOM tests, so these read the handlers: going back to replacing the data on pick fails here.
+  const src = readFileSync('src/views/settings.ts', 'utf8');
+  const from = (start: string, end: string) => {
+    const i = src.indexOf(start);
+    expect(i, start).toBeGreaterThan(-1);
+    return src.slice(i, src.indexOf(end, i));
+  };
+  it('runs a picked file through migrate() into a waiting copy and asks, changing nothing yet', () => {
+    const pick = from("if (t.id !== 'importf'", '\n});');
+    expect(pick).toContain('restoring = migrate(d);');
+    expect(pick).toContain("openSheet('restore')");
+    expect(pick).not.toContain('setState(');
+  });
+  it('replaces the data only from Restore backup in the sheet, with the copy that was shown', () => {
+    expect(from('async restoreok()', '\n  },')).toMatch(/const next = restoring;[\s\S]*setState\(next\)/);
   });
 });

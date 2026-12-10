@@ -1,10 +1,10 @@
 import { remindCard } from './remind';
-import { S, act, flushSave, forms, go, render, reportError, save, setState, toast, view } from '../app';
+import { S, act, closeSheet, flushSave, forms, go, openSheet, render, reportError, save, setState, sheetClosers, sheetView, toast, view } from '../app';
 import { ACTIVITY, DIETS, PACES, calcTargets, calculatedTargets, checkCustomTargets, dietOf, kcalFloor, profileTargets, slowAtFloor, type Diet, type Profile, type Sex, type Targets } from '../nutrients';
-import { defaultState, isValidBackup, migrate } from '../state';
+import { backupSummary, defaultState, isValidBackup, migrate, type BackupSummary, type State } from '../state';
 import { haptic, isNative, saveText, setHaptics } from '../native';
 import { setCrashReports } from '../crash';
-import { $, DAYS, esc, fmt, num, setCurrency, today } from '../util';
+import { $, DAYS, esc, fmt, nice, num, setCurrency, today } from '../util';
 
 declare const __APP_VERSION__: string;
 const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
@@ -158,10 +158,10 @@ function vSettings() {
   ${remindCard()}
   <div class="card" style="margin-top:16px"><h3>Your data</h3>
   <p class="note">Your log, weights and workouts are stored on this device only and never sent to a server. ${isNative() ? 'Back up before changing phones or uninstalling the app.' : 'The website counts anonymous page views (no cookies, nothing from your log). Back up before changing phones or clearing browser data.'}</p>
-  <div class="row"><button class="ghost" data-act="export">${isNative() ? 'Save backup' : 'Download backup'}</button><label class="ghost" style="cursor:pointer;flex-direction:row;color:var(--ink);font-size:14px;font-weight:600">Restore backup<input id="importf" type="file" accept="application/json,.json" hidden></label></div>
+  <div class="row"><button class="ghost" data-act="export">${isNative() ? 'Save backup' : 'Download backup'}</button><button class="ghost" data-act="pickfile" data-k="importf">Restore backup</button><input id="importf" type="file" accept="application/json,.json" hidden></div>
   <div class="row" style="margin-top:10px"><button class="ghost" data-act="exportcsv">Food log as a spreadsheet</button></div>
   <p class="note" style="margin-top:6px">Every logged food with its date, meal, grams, calories and macros, as a CSV file for Excel, Google Sheets or your dietitian.</p>
-  <div class="row" style="margin-top:10px"><label class="ghost" style="cursor:pointer;flex-direction:row;color:var(--ink);font-size:14px;font-weight:600">Import from another app<input id="importcsv" type="file" accept=".csv,text/csv,text/comma-separated-values,text/plain" hidden></label></div>
+  <div class="row" style="margin-top:10px"><button class="ghost" data-act="pickfile" data-k="importcsv">Import from another app</button><input id="importcsv" type="file" accept=".csv,text/csv,text/comma-separated-values,text/plain" hidden></div>
   <p class="note" style="margin-top:6px">Workouts from a Strong or Hevy export, or meals by day from a MyFitnessPal nutrition export. Importing the same file twice adds nothing new.</p>
   <div class="row" style="margin-top:10px"><button class="ghost danger" data-act="wipe">${wipeArm ? 'Tap again to delete everything' : 'Delete all my data'}</button></div></div>
   <div class="card" style="margin-top:16px"><h3>About</h3>
@@ -169,6 +169,31 @@ function vSettings() {
   <p class="note">General fitness and wellness information only. Not a medical device and not medical advice. <a href="privacy.html">Privacy policy</a></p></div></section>`;
 }
 view('settings', vSettings, undefined, () => ({ sub: 'Your targets, plan and data', title: 'Settings' }));
+
+// ---------- restore a backup ----------
+/** The backup just picked, already through migrate(), kept until the person says yes or closes the sheet. */
+let restoring: State | null = null;
+sheetClosers.push(() => (restoring = null));
+
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** "It has food on 62 days, 18 workouts and 35 weigh-ins, logged up to 3 Dec." */
+function backupLine(b: BackupSummary) {
+  const food = b.foodDays ? `food on ${count(b.foodDays, 'day')}` : 'no food';
+  const lifts = b.workouts ? count(b.workouts, 'workout') : 'no workouts';
+  // A non-breaking hyphen keeps "weigh-ins" on one line.
+  const kg = b.weighIns ? count(b.weighIns, 'weigh\u2011in') : 'no weigh\u2011ins';
+  const upTo = b.lastDay ? `, logged up to ${nice(b.lastDay, b.lastDay.slice(0, 4) !== today().slice(0, 4))}` : '';
+  return `It has ${food}, ${lifts} and ${kg}${upTo}.`;
+}
+
+sheetView('restore', () => {
+  const b = backupSummary(restoring ?? defaultState());
+  return {
+    title: 'Restore this backup?',
+    body: `<p>${esc(backupLine(b))} Restoring it replaces everything on this phone${b.lastDay ? ', including anything logged since then' : ''}.</p>
+    <div class="row" style="margin-top:16px"><button class="btn" data-act="restoreok">Restore backup</button><button class="ghost" data-act="closesheet">Keep what I have</button></div>`,
+  };
+});
 
 // ---------- live target preview ----------
 document.addEventListener('input', (e) => {
@@ -280,6 +305,22 @@ act({
       toast('Could not save the food log. Try again.');
     }
   },
+  /** Opens a file picker from a real button: a label around a hidden input cannot be reached with a keyboard or a switch. */
+  pickfile(k) {
+    const i = document.getElementById(k);
+    if (i instanceof HTMLInputElement && i.type === 'file') i.click();
+  },
+  /** "Restore backup" in the sheet: the backup the person was shown replaces this phone's data, as before. */
+  async restoreok() {
+    const next = restoring;
+    closeSheet();
+    if (!next) return;
+    setState(next);
+    setCurrency(S.prefs.currency);
+    await flushSave();
+    toast('Backup restored');
+    go('today');
+  },
   wipe() {
     if (!wipeArm) {
       wipeArm = true;
@@ -324,18 +365,17 @@ document.addEventListener('change', async (e) => {
     return;
   }
   if (t.id !== 'importf' || !t.files?.[0]) return;
-  try {
-    const d = JSON.parse(await t.files[0].text());
-    if (!isValidBackup(d)) throw new Error('bad');
-    setState(migrate(d));
-    setCurrency(S.prefs.currency);
-    await flushSave();
-    toast('Backup restored');
-    go('today');
-  } catch {
-    toast('That file is not a Cals and Reps backup');
-  }
+  const file = t.files[0];
   t.value = '';
+  try {
+    const d = JSON.parse(await file.text());
+    if (!isValidBackup(d)) throw new Error('bad');
+    restoring = migrate(d);
+  } catch {
+    return toast('That file is not a Cals and Reps backup');
+  }
+  // Nothing changes until the person has seen what the file holds and said yes (restoreok).
+  openSheet('restore');
 });
 
 forms({

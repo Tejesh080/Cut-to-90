@@ -303,3 +303,20 @@ export function isValidBackup(d: unknown): d is State {
   const x = d as Record<string, unknown>;
   return typeof x.days === 'object' && typeof x.weights === 'object' && 'targets' in x;
 }
+
+export interface BackupSummary { foodDays: number; lastDay: string | null; workouts: number; weighIns: number }
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * What a backup holds, said before it replaces this phone's data: days with food, finished workouts and activities,
+ * weigh-ins, and the last day any of them was logged (null when there is none). Read from the backup after
+ * migrate(), so it counts what the restore will bring. Only reads; zeros for anything it cannot read.
+ */
+export function backupSummary(s: Pick<State, 'days' | 'weights' | 'lifts'>): BackupSummary {
+  const food = Object.entries(isObj(s.days) ? s.days : {})
+    .filter(([d, L]) => DATE.test(d) && Array.isArray(L?.e) && L.e.length > 0)
+    .map(([d]) => d);
+  const weighIns = Object.keys(isObj(s.weights) ? s.weights : {}).filter((d) => DATE.test(d));
+  const done = Object.values(isObj(s.lifts) ? s.lifts : {}).filter((w) => isObj(w) && w.done);
+  const dates = [...food, ...weighIns, ...done.map((w) => w.date).filter((d) => typeof d === 'string' && DATE.test(d))].sort();
+  return { foodDays: food.length, lastDay: dates[dates.length - 1] ?? null, workouts: done.length, weighIns: weighIns.length };
+}

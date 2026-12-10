@@ -40,6 +40,17 @@ describe('named groups', () => {
   });
 });
 
+describe('file pickers on Settings', () => {
+  // A label around a hidden file input cannot be reached with a keyboard or a switch; a real button can.
+  it('opens each file picker from a button', () => {
+    const src = readFileSync('src/views/settings.ts', 'utf8');
+    expect(src).not.toContain('<label class="ghost"');
+    const ids = [...src.matchAll(/<input id="([^"]+)" type="file"/g)].map((m) => m[1]);
+    expect(ids.sort()).toEqual(['importcsv', 'importf']);
+    for (const id of ids) expect(src).toMatch(new RegExp(`<button [^>]*data-act="pickfile" data-k="${id}"[^>]*>[A-Z][^<]+</button>`));
+  });
+});
+
 describe('week strip', () => {
   beforeEach(() => setState(defaultState()));
   it('reads each day by the number shown on it, then what was eaten', () => {
