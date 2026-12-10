@@ -40,3 +40,25 @@ describe('Shop text', () => {
     expect(html).not.toContain('Build this week');
   });
 });
+
+describe('Best protein per dollar table', () => {
+  it('labels every number in every row so it reads at phone width', async () => {
+    const s = defaultState();
+    s.prefs.currency = 'AUD';
+    setState(s);
+    const { vShop } = await import('../src/views/shop');
+    const html = vShop();
+    const body = html.slice(html.indexOf('<table class="stack">'), html.indexOf('</table>'));
+    const rows = body.split('<tbody>')[1].split('</tr>').filter((r) => r.includes('<td'));
+    expect(rows.length).toBeGreaterThan(3);
+    for (const r of rows) {
+      const cells = r.split('<td').slice(1);
+      expect(cells).toHaveLength(5);
+      expect(cells[1]).toContain('data-l="g per $1"');
+      expect(cells[2]).toContain('data-l="$ per 30 g"');
+      expect(cells[3]).toContain('data-l="% kcal protein"');
+      expect(cells[4]).toContain('data-l="Why"');
+      expect(cells[0]).toContain('class="h"');
+    }
+  });
+});
