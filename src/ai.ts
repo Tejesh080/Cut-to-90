@@ -300,8 +300,7 @@ export const siteOf = (url?: string) => {
   }
 };
 
-/** Step size for the portion buttons: about a tenth of the portion, in round grams. */
-export const gramStep = (g: number) => (g <= 30 ? 5 : g <= 120 ? 10 : g <= 400 ? 25 : 50);
+export { gramStep } from './foods';
 
 // ---------- photos ----------
 /** Shrinks a photo to at most `max` px on the long side as a JPEG data URL, so uploads stay small and fast. */

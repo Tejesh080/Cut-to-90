@@ -398,6 +398,38 @@ export function chipLabel(label: string, grams: number) {
   return m && Math.abs(parseFloat(m[1].replace(/,/g, '')) - grams) < 0.6 ? label.slice(0, m.index) : label;
 }
 
+/** A portion that `g` is a whole number of (within half a gram, or a tenth of a small piece), with how many. */
+function wholePortion(f: Pick<Food, 'portions'>, g: number, min: number): { n: number; label: string; grams: number } | null {
+  for (const [l, pg] of f.portions) {
+    if (!(pg > 0)) continue;
+    const n = Math.round(g / pg);
+    if (n >= min && n <= 20 && Math.abs(g - n * pg) <= Math.min(0.5, pg / 10)) return { n, label: chipLabel(l, pg).replace(/^1\s+/, ''), grams: pg };
+  }
+  return null;
+}
+
+/** "2 × chapati" for 72 g of a food with a 36 g chapati: only for two or more, a single portion stays a chip. */
+export function portionCount(f: Pick<Food, 'portions'>, g: number): { n: number; label: string } | null {
+  const m = wholePortion(f, g, 2);
+  return m && { n: m.n, label: m.label };
+}
+
+/** An amount as a person says it: "2 × chapati (72 g)" when it is whole portions, else "80 g". */
+export function amountSaid(f: Pick<Food, 'portions'>, g: number): string {
+  const p = portionCount(f, g);
+  const grams = `${Math.round(g * 10) / 10} g`;
+  return p ? `${p.n} × ${p.label} (${grams})` : grams;
+}
+
+/** What the + and − on the amount screen change by: one portion while the amount is whole portions, else a round step. */
+export function amountStep(f: Pick<Food, 'portions'>, g: number): number {
+  const m = wholePortion(f, g, 1);
+  return m ? m.grams : gramStep(g);
+}
+
+/** Step size for the amount buttons when no portion fits: about a tenth of the amount, in round grams. */
+export const gramStep = (g: number) => (g <= 30 ? 5 : g <= 120 ? 10 : g <= 400 ? 25 : 50);
+
 export function defaultGrams(f: Food) {
   return f.portions[0]?.[1] ?? 100;
 }
