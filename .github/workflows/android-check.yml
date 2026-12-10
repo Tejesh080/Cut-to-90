@@ -80,7 +80,14 @@ jobs:
           cores: 3
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # Android 14 and later freeze background processes. On 10 December the Android 35 emulator logged
+          # "freezing ... webview:sandboxed_process" and then "Sending oneway calls to frozen process" before it
+          # stopped answering, in several runs. Switch the freezer off for the check (it needs a restart).
           script: |
+            adb shell settings put global cached_apps_freezer disabled
+            adb reboot
+            adb wait-for-device
+            until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             node scripts/android-check.mjs || sh scripts/device-check-failed.sh
       - name: Upload screenshots and logs
