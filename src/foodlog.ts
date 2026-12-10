@@ -76,6 +76,14 @@ export function whereLabel(slot: Slot, date: string, todayIso: string): string {
   return c === 'today' ? meal : c === 'yesterday' ? `yesterday's ${meal}` : `${meal} on ${dayLabel(date, todayIso)}`;
 }
 
+/**
+ * Where a logged food or meal was moved to, for the message after: as whereLabel(), but "today's lunch" when it came
+ * from another day, because the meal alone would read as the meal it was already in.
+ */
+export function movedLabel(slot: Slot, date: string, from: string, todayIso: string): string {
+  return date !== from && date === todayIso ? `today's ${SLOT_NAME[slot].toLowerCase()}` : whereLabel(slot, date, todayIso);
+}
+
 /** Fibre, sugar, saturated fat and sodium of one food as short chip texts. A nutrient with no data is left out. */
 export function nutrientChips(v: NVec): { k: 'fi' | 'su' | 'sf' | 'na'; text: string }[] {
   const g = (x: number) => (x < 10 ? String(Math.round(x * 10) / 10) : fmt(Math.round(x)));

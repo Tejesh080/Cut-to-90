@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayChoice, nutrientChips, pickedDay, whereLabel } from '../src/foodlog';
+import { dayChoice, movedLabel, nutrientChips, pickedDay, whereLabel } from '../src/foodlog';
 import { I, NKEYS, type NVec } from '../src/nutrients';
 
 const T = '2026-11-26'; // a Thursday
@@ -31,6 +31,12 @@ describe('saying where a food went', () => {
   });
   it('names the day for anything older', () => {
     expect(whereLabel('b', '2026-11-23', T)).toBe('breakfast on Mon 23 Nov');
+  });
+  it("says today's meal for a food or meal moved to today from another day", () => {
+    expect(movedLabel('b', T, '2026-11-25', T)).toBe("today's breakfast");
+    expect(movedLabel('l', T, T, T)).toBe('lunch');
+    expect(movedLabel('b', '2026-11-25', T, T)).toBe("yesterday's breakfast");
+    expect(movedLabel('d', '2026-11-23', '2026-11-25', T)).toBe('dinner on Mon 23 Nov');
   });
 });
 

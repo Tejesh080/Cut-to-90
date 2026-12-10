@@ -25,7 +25,7 @@ export const dayGaps = (d: string): Set<NKey> => nutrientGaps(S.days[d]?.e ?? []
 export const dayEst = (d: string): Set<NKey> => estimatedIn(S.days[d]?.e ?? []);
 
 /** A usual clock time for each meal, used when food is logged for a day other than today. */
-const SLOT_TIME: Record<Slot, [number, number]> = { b: [8, 0], l: [13, 0], s: [17, 0], d: [20, 0] };
+export const SLOT_TIME: Record<Slot, [number, number]> = { b: [8, 0], l: [13, 0], s: [17, 0], d: [20, 0] };
 /** When a newly logged food was eaten: now if it is for today, otherwise a usual time for that meal on its day. */
 export function logTime(date: string, slot: Slot, now = Date.now()): number {
   if (date === iso(new Date(now))) return now;

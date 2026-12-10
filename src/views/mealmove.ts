@@ -1,6 +1,6 @@
 import { act, closeSheet, forms, openSheet, render, renderSheet, save, sheetView, toast } from '../app';
-import { EDIT_DAYS_BACK, clockOf, moveMeal } from '../entryedit';
-import { dayChoice, pickedDay, whereLabel } from '../foodlog';
+import { EDIT_DAYS_BACK, clockOf, moveMeal, slotClock } from '../entryedit';
+import { dayChoice, movedLabel, pickedDay } from '../foodlog';
 import { peekDay } from '../logic';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
 import { addDays, esc, fmt, timeLabel, today } from '../util';
@@ -9,21 +9,34 @@ import { haptic } from '../native';
 // One sheet to move a whole meal: every food in it goes to another meal, day or time together, instead of
 // opening each food in turn.
 
-const M = { date: '', slot: 'l' as Slot, toDate: '', toSlot: 'l' as Slot, time: '' };
+/** from: the meal's own time. typed: the Time box was typed in, so changing the meal keeps that time. */
+const M = { date: '', slot: 'l' as Slot, toDate: '', toSlot: 'l' as Slot, time: '', from: '', typed: false };
 const entries = () => (peekDay(M.date)?.e ?? []).filter((e) => e.slot === M.slot);
 
 export function openMealMove(date: string, slot: Slot) {
   const es = (peekDay(date)?.e ?? []).filter((e) => e.slot === slot);
   if (!es.length) return;
-  Object.assign(M, { date, slot, toDate: date, toSlot: slot, time: clockOf(Math.min(...es.map((e) => e.t))) });
+  const time = clockOf(Math.min(...es.map((e) => e.t)));
+  Object.assign(M, { date, slot, toDate: date, toSlot: slot, time, from: time, typed: false });
   openSheet('mealmove');
 }
 
-/** What is typed in the sheet, kept when a chip redraws it. */
+/** The meal's time where it is going: that meal's time on that day, or its own back in its own meal and day. */
+const mealTime = () => (M.toSlot === M.slot && M.toDate === M.date ? M.from : slotClock(M.toDate, M.toSlot, entries().map((e) => e.id)));
+
+/** Change the day. A meal going to another meal takes that meal's time on the new day, until a time is typed. */
+function toDay(date: string) {
+  M.toDate = date;
+  if (!M.typed && (M.toSlot !== M.slot || M.toDate === M.date)) M.time = mealTime();
+}
+
+/** What is typed in the sheet (the time and the date), kept when a chip redraws it. */
 function keepTyped(el: HTMLElement) {
   const f = el.closest('form');
   const time = f?.querySelector<HTMLInputElement>('input[name=time]')?.value;
-  if (time) M.time = time;
+  if (time && time !== M.time) Object.assign(M, { time, typed: true });
+  const date = pickedDay(f?.querySelector<HTMLInputElement>('input[name=date]')?.value ?? '', today());
+  if (date && date !== M.toDate) toDay(date);
 }
 
 sheetView('mealmove', () => {
@@ -47,14 +60,26 @@ act({
   mmslot(k, el) {
     keepTyped(el);
     M.toSlot = k as Slot;
+    // The meal takes the time of the meal it goes to, or its own again when it goes back, until a time is typed.
+    if (!M.typed) M.time = mealTime();
     renderSheet();
   },
   mmday(k, el) {
     keepTyped(el);
-    M.toDate = k;
+    toDay(k);
     renderSheet();
   },
 });
+
+// A date picked in the Date box moves the time with it as the day chips do, without redrawing the box.
+if (typeof document !== 'undefined')
+  document.addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.name !== 'date' || !t.closest?.('form[data-form=mealmove]')) return;
+    keepTyped(t);
+    const box = t.form?.querySelector<HTMLInputElement>('input[name=time]');
+    if (box && box.value !== M.time) box.value = M.time;
+  });
 
 forms({
   mealmove(f) {
@@ -70,6 +95,6 @@ forms({
     closeSheet();
     render(true);
     haptic('press');
-    toast(same ? `${SLOT_NAME[M.slot]} is now at ${timeLabel(time)}` : `Moved ${fmt(moved)} food${moved === 1 ? '' : 's'} to ${whereLabel(M.toSlot, date, t)}`);
+    toast(same ? `${SLOT_NAME[M.slot]} is now at ${timeLabel(time)}` : `Moved ${fmt(moved)} food${moved === 1 ? '' : 's'} to ${movedLabel(M.toSlot, date, M.date, t)}`);
   },
 });

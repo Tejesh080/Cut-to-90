@@ -4,7 +4,7 @@ import { defaultState, migrate, type Entry } from '../src/state';
 import { logPlanMeal, logQuick, logTime, scaledPlanDay } from '../src/logic';
 import { mealNutrients } from '../src/data/plan';
 import { val } from '../src/nutrients';
-import { applyDraft, clockOf, draftOf, itemsOf, scaleDraft, setGrams, setItem, setValue, stampOf } from '../src/entryedit';
+import { againFrom, applyDraft, clockOf, draftOf, itemsOf, scaleDraft, setDate, setGrams, setItem, setSlot, setValue, slotClock, stampOf } from '../src/entryedit';
 
 const NV = (kcal: number, protein: number, carbs = 0, fat = 0) => [kcal, protein, carbs, fat, ...new Array<number>(25).fill(0)];
 const food = (over: Partial<Entry> = {}): Entry => ({ id: 'e1', slot: 'b', name: 'Dal', fid: 172421, g: 100, v: NV(200, 10, 30, 4), t: stampOf('2026-11-26', '09:49'), ...over });
@@ -233,6 +233,13 @@ describe('moving a whole meal in one go', () => {
     expect(moveMeal({ date: Y, slot: 'l' }, { date: Y, slot: 'd' }, T)).toBe(3);
     expect(names(Y, 'd')).toEqual(['Roti', 'Dal tadka', 'Raita', 'Khichdi']);
   });
+  it('puts the meal after the foods already eaten at the time it is given, keeping its own order', async () => {
+    const { moveMeal } = await import('../src/entryedit');
+    lunch();
+    expect(moveMeal({ date: Y, slot: 'l' }, { date: Y, slot: 'd', time: '20:00' }, T)).toBe(3);
+    expect(names(Y, 'd')).toEqual(['Khichdi', 'Roti', 'Dal tadka', 'Raita']);
+    expect(S.days[Y].e.map((e) => clockOf(e.t))).toEqual(['20:00', '20:00', '20:00', '20:00']);
+  });
   it('moves nothing and says why for a future day, a day too far back or an empty meal', async () => {
     const { moveMeal } = await import('../src/entryedit');
     lunch();
@@ -240,5 +247,178 @@ describe('moving a whole meal in one go', () => {
     expect(moveMeal({ date: Y, slot: 'l' }, { date: '2024-01-01', slot: 'l' }, T)).toBe('Pick a day in the last year');
     expect(moveMeal({ date: Y, slot: 's' }, { date: T, slot: 's' }, T)).toBe('There is nothing in that meal to move');
     expect(names(Y, 'l')).toEqual(['Roti', 'Dal tadka', 'Raita']);
+  });
+});
+
+describe('logging a changed food again today', () => {
+  const T = '2026-11-26';
+  const Y = '2026-11-25';
+  const oats = () => food({ id: 'oats', name: 'Oats', fid: 173904, g: 60, v: NV(120, 6, 20, 2), t: stampOf(Y, '07:40') });
+
+  it('logs what is on screen, not what was saved, and leaves the saved food alone', () => {
+    const e = oats();
+    S.days[Y] = { e: [e] };
+    const d = draftOf(Y, e);
+    setGrams(d, 80);
+    d.name = 'Oats with milk';
+    const now = stampOf(T, '10:15');
+    const copy = againFrom(d, T, now)!;
+    expect(S.days[T].e).toEqual([copy]);
+    expect(copy).toMatchObject({ name: 'Oats with milk', slot: 'b', fid: 173904, g: 80, t: now });
+    expect(copy.id).not.toBe('oats');
+    expect(val(copy.v, 'kcal')).toBe(160);
+    expect(S.days[Y].e).toEqual([e]);
+    expect(e).toMatchObject({ name: 'Oats', g: 60 });
+    expect(val(e.v, 'kcal')).toBe(120);
+  });
+  it('goes into the meal on screen, at that meal\'s usual time when today is not the clock\'s day', () => {
+    const e = oats();
+    S.days[Y] = { e: [e] };
+    const d = draftOf(Y, e);
+    d.slot = 'l';
+    const copy = againFrom(d, T)!;
+    expect(copy.slot).toBe('l');
+    expect(clockOf(copy.t)).toBe('13:00');
+    expect(new Date(copy.t).getDate()).toBe(26);
+  });
+  it('copies a plan meal\'s changed items and an estimate, never sharing them with the draft', () => {
+    const e = logPlanMeal(Y, 'l', 0, 1);
+    const d = draftOf(Y, e);
+    setItem(d, 0, d.items![0][1] + 50);
+    const copy = againFrom(d, T)!;
+    expect(copy.items).toEqual(d.items);
+    expect(copy.items).not.toBe(d.items);
+    expect(copy.v).toEqual(mealNutrients(d.items!));
+    expect(e.items).not.toEqual(d.items);
+    const q = logQuick(Y, 'd', 'Dinner out', 800, 30, 90, 30);
+    q.est = { from: 'Thali', k: ['fibre'] };
+    const qd = draftOf(Y, q);
+    const qc = againFrom(qd, T)!;
+    expect(qc.est).toEqual({ from: 'Thali', k: ['fibre'] });
+    expect(qc.est).not.toBe(qd.est);
+  });
+  it('does nothing when the food was deleted in the meantime', () => {
+    const d = draftOf(Y, oats());
+    expect(againFrom(d, T)).toBeNull();
+    expect(S.days[T]).toBeUndefined();
+  });
+});
+
+describe('changing the meal of a logged food', () => {
+  const T = '2026-11-26';
+  const Y = '2026-11-25';
+  const day = () => {
+    S.days[Y] = {
+      e: [
+        food({ id: 'milk', slot: 'b', name: 'Milk', t: stampOf(Y, '07:40') }),
+        food({ id: 'chicken', slot: 'l', name: 'Chicken', t: stampOf(Y, '12:50') }),
+        food({ id: 'rice', slot: 'l', name: 'Rice', t: stampOf(Y, '13:10') }),
+      ],
+    };
+  };
+
+  it('finds the time of the earliest other food in that meal', () => {
+    day();
+    expect(slotClock(Y, 'l', ['milk'])).toBe('12:50');
+    expect(slotClock(Y, 'l', ['chicken'])).toBe('13:10');
+  });
+  it('uses the usual time for an empty meal, never later than now on today', () => {
+    day();
+    expect(slotClock(Y, 's', [])).toBe('17:00');
+    expect(slotClock(Y, 'b', ['milk'])).toBe('08:00');
+    const now = stampOf(T, '10:15');
+    expect(slotClock(T, 'b', [], now)).toBe('08:00');
+    expect(slotClock(T, 'd', [], now)).toBe('10:15');
+  });
+  it('saves a food moved to lunch at lunch\'s time, below breakfast', () => {
+    day();
+    const d = draftOf(Y, S.days[Y].e[0]);
+    setSlot(d, 'l');
+    expect(d.time).toBe('12:50');
+    expect(applyDraft(d, T)).toBeNull();
+    const milk = S.days[Y].e.find((e) => e.id === 'milk')!;
+    expect(milk.slot).toBe('l');
+    expect(clockOf(milk.t)).toBe('12:50');
+    // It joins the end of the foods already eaten at that minute, not the front.
+    expect(S.days[Y].e.map((e) => e.name)).toEqual(['Chicken', 'Milk', 'Rice']);
+  });
+  it('goes back to its own time when it goes back to its own meal', () => {
+    day();
+    const d = draftOf(Y, S.days[Y].e[0]);
+    setSlot(d, 'l');
+    setSlot(d, 'b');
+    expect(d.time).toBe('07:40');
+  });
+  it('keeps a time that was typed in', () => {
+    day();
+    const d = draftOf(Y, S.days[Y].e[0]);
+    d.time = '11:30';
+    setSlot(d, 'l', true);
+    expect(d).toMatchObject({ slot: 'l', time: '11:30' });
+  });
+  it('takes the meal\'s time on the day picked, when the date was changed first', () => {
+    day();
+    S.days[T] = { e: [food({ id: 'dal', slot: 'd', name: 'Dal', t: stampOf(T, '19:05') })] };
+    const d = draftOf(Y, S.days[Y].e[0]);
+    d.date = T;
+    setSlot(d, 'd');
+    expect(d.time).toBe('19:05');
+  });
+  it('takes the meal\'s time on the new day when the date is changed after the meal, never later than now', () => {
+    day();
+    S.days[Y].e.push(food({ id: 'paneer', slot: 'd', name: 'Paneer', t: stampOf(Y, '19:30') }));
+    const d = draftOf(Y, S.days[Y].e[0]);
+    setSlot(d, 'd');
+    expect(d.time).toBe('19:30');
+    const now = stampOf(T, '10:00');
+    setDate(d, T, false, now);
+    expect(d).toMatchObject({ date: T, slot: 'd', time: '10:00' });
+    setDate(d, Y, false, now);
+    expect(d.time).toBe('19:30');
+  });
+  it('keeps the time when only the day changes, and a typed time whatever changes', () => {
+    day();
+    const d = draftOf(Y, S.days[Y].e[0]);
+    setDate(d, T, false, stampOf(T, '10:00'));
+    expect(d).toMatchObject({ date: T, slot: 'b', time: '07:40' });
+    const typed = draftOf(Y, S.days[Y].e[0]);
+    typed.time = '11:30';
+    setSlot(typed, 'd', true);
+    setDate(typed, T, true, stampOf(T, '10:00'));
+    expect(typed).toMatchObject({ date: T, slot: 'd', time: '11:30' });
+    // A half-typed date changes nothing else.
+    setDate(d, '2026-11', false);
+    expect(d.time).toBe('07:40');
+  });
+  it('keeps a moved food in its place when it is saved again with a new amount', () => {
+    // Food logged for today carries the seconds of the moment it was logged, so it is not on the minute.
+    S.days[Y] = {
+      e: [
+        food({ id: 'milk', slot: 'b', name: 'Milk', t: stampOf(Y, '07:40') + 23000 }),
+        food({ id: 'chicken', slot: 'l', name: 'Chicken', t: stampOf(Y, '12:50') + 37000 }),
+        food({ id: 'rice', slot: 'l', name: 'Rice', t: stampOf(Y, '13:10') }),
+      ],
+    };
+    const d = draftOf(Y, S.days[Y].e[0]);
+    setSlot(d, 'l');
+    expect(applyDraft(d, T)).toBeNull();
+    const names = () => S.days[Y].e.map((e) => e.name);
+    expect(names()).toEqual(['Chicken', 'Milk', 'Rice']);
+    const milk = S.days[Y].e[1];
+    const t = milk.t;
+    const again = draftOf(Y, milk);
+    setGrams(again, 150);
+    expect(applyDraft(again, T)).toBeNull();
+    expect(names()).toEqual(['Chicken', 'Milk', 'Rice']);
+    expect(milk).toMatchObject({ g: 150, t });
+  });
+  it('keeps the exact time, seconds included, when the day and the clock time are not changed', () => {
+    const t = stampOf(Y, '07:40') + 23456;
+    S.days[Y] = { e: [food({ id: 'milk', name: 'Milk', t })] };
+    const d = draftOf(Y, S.days[Y].e[0]);
+    setGrams(d, 50);
+    setSlot(d, 's', true);
+    expect(applyDraft(d, T)).toBeNull();
+    expect(S.days[Y].e[0]).toMatchObject({ slot: 's', g: 50, t });
   });
 });
