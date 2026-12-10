@@ -25,7 +25,8 @@ const bodyFields = (p: Partial<Profile>) => `<label>Age<input name="age" type="n
 const goalField = (p: Partial<Profile>) =>
   `<label>Goal weight (kg)<input name="goal" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.goalKg ?? ''}" placeholder="80"></label>`;
 const planFields = (p: Partial<Profile>) => `<label class="full">Activity<select name="activity">${ACTIVITY.map((a) => `<option value="${a.v}" ${a.v === (p.activity ?? 1.55) ? 'selected' : ''}>${a.label}</option>`).join('')}</select></label>
-  <label class="full">Pace<select name="pace">${PACES.map((x) => `<option value="${x}" ${x === (p.pace ?? 0.5) ? 'selected' : ''}>Lose ${x} kg a week${x === 0.5 ? ' (recommended)' : x === 1 ? ' (aggressive)' : ''}</option>`).join('')}</select></label>`;
+  <label class="full">Pace<select name="pace" aria-describedby="pacenote">${PACES.map((x) => `<option value="${x}" ${x === (p.pace ?? 0.5) ? 'selected' : ''}>Lose ${x} kg a week</option>`).join('')}</select></label>
+  <p class="note full" id="pacenote">0.5 kg a week is recommended. 1 kg a week is aggressive.</p>`;
 
 /** The profile form in Settings. Diet is not in it: it is saved on tap, apart from the targets (`pdiet`). */
 function profileFields(p: Profile) {

@@ -73,7 +73,7 @@ function portionsOf(fid: number | string | null) {
 }
 
 function amountHtml(d: Draft, fid: number | string | null) {
-  const fractions = `<div class="chips" aria-label="Change the amount">${FRACTIONS.map(([f, l]) => `<button type="button" class="chip" data-act="escale" data-k="${f}">${l}</button>`).join('')}</div>`;
+  const fractions = `<div class="chips wrapc" aria-label="Change the amount">${FRACTIONS.map(([f, l]) => `<button type="button" class="chip" data-act="escale" data-k="${f}">${l}</button>`).join('')}</div>`;
   if (d.items) {
     const rows = d.items
       .map(([id, g], i) => {
@@ -121,7 +121,7 @@ function body() {
   ${d.items ? '<p class="note" style="margin-top:6px">Changing an item above recounts these from the food data.</p>' : ''}
   ${d.est ? `<p class="note" style="margin-top:6px">${esc(estNote(d.est))}</p>` : ''}
   <h3 class="eh">Meal</h3>
-  <div class="chips" role="group" aria-label="Meal">${SLOTS.map((s) => `<button type="button" class="chip" data-act="emeal" data-k="${s}" aria-pressed="${s === d.slot}">${SLOT_NAME[s]}</button>`).join('')}</div>
+  <div class="chips wrapc" role="group" aria-label="Meal">${SLOTS.map((s) => `<button type="button" class="chip" data-act="emeal" data-k="${s}" aria-pressed="${s === d.slot}">${SLOT_NAME[s]}</button>`).join('')}</div>
   <div class="ewhen"><label>Date<input name="date" type="date" value="${d.date}" min="${addDays(t, -EDIT_DAYS_BACK)}" max="${t}" required></label><label>Time<input name="time" type="time" value="${d.time}" required></label></div>
   <div class="esave"><button class="btn wide">Save changes</button></div>
   <div class="row eacts"><button type="button" class="ghost" data-act="eagain">Log again today</button><button type="button" class="ghost danger" data-act="edel">${delArm ? 'Tap again to delete' : 'Delete'}</button></div>

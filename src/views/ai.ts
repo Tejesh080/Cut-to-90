@@ -51,7 +51,7 @@ export function openAi(from: 'describe' | 'photo', slot: Slot, date = today()) {
 }
 
 const slotChips = () =>
-  `<div class="chips" role="group" aria-label="Meal">${SLOTS.map((s) => `<button class="chip" data-act="aislot" data-k="${s}" aria-pressed="${s === A.slot}">${SLOT_NAME[s]}</button>`).join('')}</div>`;
+  `<div class="chips wrapc" role="group" aria-label="Meal">${SLOTS.map((s) => `<button class="chip" data-act="aislot" data-k="${s}" aria-pressed="${s === A.slot}">${SLOT_NAME[s]}</button>`).join('')}</div>`;
 /** "For yesterday" and the like when the meal is going to a day other than today, with what follows it. */
 const withDay = (text: string) => {
   const day = A.date ? forDayLabel(A.date, today()) : '';

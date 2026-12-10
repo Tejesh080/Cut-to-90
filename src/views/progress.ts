@@ -72,7 +72,7 @@ function trendCard() {
   return `<section class="card trend" aria-label="Trends">
   <div class="seg tseg" role="group" aria-label="What to show">${segs}</div>
   <div class="thead">${head}</div>
-  <div class="chips" role="group" aria-label="Range" style="margin-top:6px">${chips}</div>
+  <div class="chips wrapc" role="group" aria-label="Range" style="margin-top:6px">${chips}</div>
   <div class="fig tfig"><svg id="tchart" tabindex="0" role="img" aria-label="${METRIC[metric]} for the last ${range} days. Use the arrow keys to move between days."></svg></div>
   <p id="tday" class="tday num" aria-live="polite">${dayLine(pts)}</p></section>`;
 }

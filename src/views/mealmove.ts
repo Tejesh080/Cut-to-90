@@ -48,7 +48,7 @@ sheetView('mealmove', () => {
     title: `Move ${meal}`,
     sub: `${fmt(n)} food${n === 1 ? '' : 's'} move together`,
     body: `<form data-form="mealmove" class="form">
-    <div class="chips full" role="group" aria-label="Meal">${SLOTS.map((s) => `<button type="button" class="chip" data-act="mmslot" data-k="${s}" aria-pressed="${s === M.toSlot}">${SLOT_NAME[s]}</button>`).join('')}</div>
+    <div class="chips wrapc full" role="group" aria-label="Meal">${SLOTS.map((s) => `<button type="button" class="chip" data-act="mmslot" data-k="${s}" aria-pressed="${s === M.toSlot}">${SLOT_NAME[s]}</button>`).join('')}</div>
     <div class="chips full" role="group" aria-label="Day"><button type="button" class="chip" data-act="mmday" data-k="${t}" aria-pressed="${c === 'today'}">Today</button><button type="button" class="chip" data-act="mmday" data-k="${addDays(t, -1)}" aria-pressed="${c === 'yesterday'}">Yesterday</button></div>
     <div class="ewhen full"><label>Date<input name="date" type="date" value="${esc(M.toDate)}" min="${addDays(t, -EDIT_DAYS_BACK)}" max="${t}" required></label><label>Time<input name="time" type="time" value="${esc(M.time)}" required></label></div>
     <button class="btn wide full">Save</button></form>
