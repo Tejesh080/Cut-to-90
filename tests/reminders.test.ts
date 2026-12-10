@@ -38,7 +38,7 @@ describe('reminder plan', () => {
   it('reminds about training only on planned gym days, naming the next session', () => {
     const p = planReminders(NOW, { gym: '18:00' }, GYM, 'Lower B', facts());
     expect(p.map((r) => iso(r.at))).toEqual(['2026-11-26', '2026-11-27', '2026-11-30', '2026-12-01']);
-    expect(p[0].title).toContain('Lower B');
+    expect(p[0].body).toContain('Lower B');
   });
   it("skips today's gym reminder after a workout", () => {
     const p = planReminders(NOW, { gym: '18:00' }, GYM, 'Lower B', facts({ '2026-11-26': { trained: true } }));

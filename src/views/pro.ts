@@ -17,7 +17,7 @@ const tick = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5
 const spark =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.6 8 18 9.5l-4.4 1.6L12 15.5l-1.6-4.4L6 9.5 10.4 8Z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"/></svg>';
 
-export const PRO_PERKS = ['Describe a meal in your own words', 'Snap a photo of your plate', 'Every item shown for you to edit before it is saved', `Up to ${PRO_DAILY_AI} AI logs a day`];
+export const PRO_PERKS = ['Describe a meal in your own words', 'Snap a photo of your plate', 'You check every item before it is saved', `Up to ${PRO_DAILY_AI} AI logs a day`];
 
 sheetView('pro', () => ({
   title: 'Cals and Reps Pro',
@@ -28,11 +28,10 @@ sheetView('pro', () => ({
     <div class="prorow"><span><b>Paneer curry</b><small>1 bowl, 202 g</small></span><span class="num">358 kcal</span></div>
     <div class="prosum"><span class="prospark">${spark}</span>Check it, then save<b class="num">503 kcal · 20 g protein</b></div>
   </div>
-  <p class="note" style="margin:14px 2px 10px">Say what you ate the way you'd tell a friend, or snap your plate. Pro matches it to Indian foods and portions from the food database, for you to check.</p>
-  <ul class="properks">${PRO_PERKS.map((p) => `<li>${tick}${p}</li>`).join('')}</ul>
+  <ul class="properks" style="margin-top:14px">${PRO_PERKS.map((p) => `<li>${tick}${p}</li>`).join('')}</ul>
   <div class="proprice"><b class="num">${PRO_PRICE}</b><small>a month</small></div>
   ${aiReady() ? `<button class="btn wide aigo" data-act="protry">${spark}Try AI logging</button>` : '<button class="btn wide" disabled>Coming soon</button>'}
-  <p class="note" style="text-align:center;margin-top:10px">Pro will be billed through Google Play, and you can cancel any time. Food search, meal plans, workouts, progress and the shopping list stay free.</p>
+  <p class="note" style="text-align:center;margin-top:10px">Billed through Google Play. Cancel any time. Everything else stays free.</p>
   ${testerHtml()}`,
 }));
 
