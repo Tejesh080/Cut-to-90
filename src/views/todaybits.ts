@@ -201,3 +201,12 @@ export function latestWeight(d: string): { date: string; kg: number } | null {
   return date ? { date, kg: S.weights[date] } : null;
 }
 
+
+/**
+ * What tapping a tab link does. Tapping the tab you are on scrolls to the top; on Today with another day shown it
+ * also goes back to today. A tap on any other tab is a normal move (the hash changes) and needs nothing here.
+ */
+export function tabTapPlan(k: string, current: string, pickedDay: string, todayDate: string): { scroll: boolean; resetDay: boolean } {
+  if (k !== current) return { scroll: false, resetDay: false };
+  return { scroll: true, resetDay: k === 'today' && pickedDay !== todayDate };
+}

@@ -12,8 +12,8 @@ import { openEntry } from './edit';
 import { microRows } from './micro';
 import { logged } from '../feedback';
 import { haptic } from '../native';
-import { rollDigits, tw, twAttr } from '../motion';
-import { CAL_C, amountText, calArcs, clampDay, dayButtonLabel, doneNote, firstWords, greeting, latestWeight, macroOver, nudgeMeals, nutrientRings, ringOff, sparkPath, stripEnd, trainToday, unhidePlan, weekStrip } from './todaybits';
+import { rollDigits, scrollBehavior, tw, twAttr } from '../motion';
+import { CAL_C, tabTapPlan, amountText, calArcs, clampDay, dayButtonLabel, doneNote, firstWords, greeting, latestWeight, macroOver, nudgeMeals, nutrientRings, ringOff, sparkPath, stripEnd, trainToday, unhidePlan, weekStrip } from './todaybits';
 import { aboutMinutes } from '../session';
 import { stepGoal, stepsDone, stepsOf, stepsShown } from '../steps';
 import { openMealMove } from './mealmove';
@@ -55,6 +55,16 @@ if (typeof window !== 'undefined')
     const h = location.hash.slice(1).split('?')[0];
     if (h && h !== 'today') picked = null;
   });
+
+/** A tap on a tab link or the Settings gear. On the tab you are already on it scrolls to the top (and Today goes back to today). */
+export function onTabTap(k: string) {
+  const plan = tabTapPlan(k, tab, viewDay(), today());
+  if (plan.resetDay) {
+    showDay(null);
+    render(true);
+  }
+  if (plan.scroll) window.scrollTo({ top: 0, behavior: scrollBehavior() });
+}
 
 function weekHtml(d: string) {
   const t = today(),
