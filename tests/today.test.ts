@@ -702,6 +702,36 @@ describe('Today copy', () => {
     expect(src).toContain("'Weight, steps and water'");
     expect(src).not.toContain('Body and habits');
   });
+  it('builds weight, steps and water on one pattern', async () => {
+    const { habitTiles } = await views();
+    const html = habitTiles(D, D);
+    const tiles = html.split('<div class="card tile').slice(1);
+    expect(tiles).toHaveLength(3);
+    // Each has its label, a round + that names the action, a big number and one line of context.
+    const labels = ['Weight', 'Steps', 'Water'];
+    tiles.forEach((t, i) => {
+      expect(t).toContain(`<b>${labels[i]}</b>`);
+      expect(t).toMatch(/class="tplus" data-act="\w+" aria-label="[A-Z]/);
+      expect(t).toContain('class="tbig num"');
+      expect(t).toContain('class="tctx');
+    });
+    expect(tiles[0]).toContain('aria-label="Log weight"');
+    expect(tiles[1]).toContain('aria-label="Add steps"');
+    expect(tiles[2]).toMatch(/aria-label="Water: open/);
+    expect(tiles[0]).toContain(' kg</small>');
+    expect(tiles[2]).toMatch(/ ml<\/small>|<small> L<\/small>/);
+    // Steps and water carry the thin bar; the percentage in the corner is gone.
+    expect(tiles[1]).toContain('class="prog"');
+    expect(tiles[2]).toContain('class="prog"');
+    expect(html).not.toContain('tpc');
+    // Water stays full width with its one-tap buttons.
+    expect(tiles[2]).toContain('wtile');
+    expect(tiles[2]).toContain('+ Glass');
+    expect(tiles[2]).toContain('+ Bottle');
+    const css = readFileSync('src/styles.css', 'utf8');
+    expect(css).toMatch(/\.tile \.tbig\{font-size:calc\(var\(--fs-tile\)/);
+    expect(css).toMatch(/\.tile \.prog\{margin:auto 0 0;height:4px\}/);
+  });
   it('says the 6 of 7 note in one line', () => {
     const src = readFileSync('src/views/today.ts', 'utf8');
     expect(src).toContain('${k} of the last 7 days logged. A missed day never resets it.');

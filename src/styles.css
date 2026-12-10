@@ -338,7 +338,7 @@ details.card>summary{margin:-4px 0}
 /* ---------- Today: body and habits ---------- */
 /* Two across; one across when large text would squeeze them. */
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(142px * var(--ts,1))),1fr));gap:10px}
-.tile{display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:16px;text-align:left;color:var(--ink);min-width:0}
+.tile{display:flex;flex-direction:column;justify-content:flex-start;gap:10px;padding:16px;text-align:left;color:var(--ink);min-width:0}
 button.tile{font:inherit;cursor:pointer;transition:transform 160ms var(--out)}
 button.tile:active{transform:scale(.98)}
 /* Older Android WebViews do not stretch a button's children, so the tile's rows are given their width. */
@@ -347,16 +347,18 @@ button.tile:active{transform:scale(.98)}
 .th b{flex:1;font-size:var(--fs-note);font-weight:500;color:var(--mute)}
 .tpc{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-label);font-weight:500;color:color-mix(in srgb,var(--pro) 75%,var(--ink))}
 .tpc svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.tplus{width:36px;height:36px;margin:-6px -6px -6px 0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none;transition:transform 160ms var(--out)}
+.tplus{position:relative;width:32px;height:32px;margin:-4px -4px -4px 0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none;transition:transform 160ms var(--out)}
+.tplus::after{content:"";position:absolute;inset:-6px}
 .tplus:active{transform:scale(.9)}
 .tplus svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 .tv{display:flex;flex-direction:column;gap:2px}
-.tile small{font-size:var(--fs-label);line-height:1.4}
-.tile .tbig{font-size:calc(var(--fs-screen) / var(--ts,1))}
-.tile .prog{margin:0;height:6px}
+.tile small{font-size:var(--fs-note);line-height:1.4;color:var(--mute)}
+.tile .tbig{font-size:calc(var(--fs-tile) / var(--ts,1))}
+.tile .prog{margin:auto 0 0;height:4px}
+.tsee{display:flex;flex-direction:column;gap:2px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0}
 .tile small.stdone,.tile small.tgoal{color:color-mix(in srgb,var(--pro) 75%,var(--ink));font-weight:500}
-.tspark{width:36px;height:14px;flex:none;overflow:visible}
-.tspark path{fill:none;stroke:var(--pro);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.tspark{display:block;width:100%;height:16px;flex:none;overflow:visible;margin-top:auto}
+.tspark path{fill:none;stroke:var(--pro);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .trings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 6px;margin:auto 0}
 .tring{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:var(--fs-label);line-height:1.2;color:var(--mute);text-align:center}
 .tring .r{position:relative;width:54px;height:54px;display:grid;place-items:center}
@@ -382,15 +384,17 @@ button.tile:active{transform:scale(.98)}
 .stgoal label{flex:1}
 /* Water: a full-width card on Today with one-tap glass and bottle buttons; the sheet reuses the steps layout. */
 .wtile{grid-column:1/-1}
-.wth{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.wrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.wth{flex:none;width:auto}
 .prog.wt{display:block}.prog.wt i{background:var(--water)}
-.wbtns{display:flex;gap:8px;flex-wrap:wrap}
+.wbtns{display:flex;gap:8px;flex:1 1 100%;justify-content:flex-end;flex-wrap:nowrap}
+.bigtext .wbtns{flex-wrap:wrap}
 .wbtns>button{flex:1 1 0;min-width:calc(64px * var(--ts,1));min-height:48px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.15}
 .wbtns>button:first-child{flex:0 0 auto;min-width:48px;font-size:var(--fs-screen)}
 .wbtns small{font-size:var(--fs-label);font-weight:500;color:inherit;opacity:.75}
-.wtile .wbtns>button{flex:1 1 auto;min-width:0;flex-direction:row;gap:4px;min-height:40px;padding:0 12px;font-size:var(--fs-note);font-weight:500;white-space:nowrap;box-shadow:none}
+.wtile .wbtns>button{flex:1 1 auto;min-width:0;flex-direction:row;gap:4px;min-height:40px;padding:0 8px;font-size:var(--fs-note);font-weight:500;white-space:nowrap;box-shadow:none}
 .wtile .wbtns>button:first-child{flex:0 0 auto;min-width:40px;padding:0;font-size:var(--fs-title)}
-.wtile .wbtns .ghost{background:var(--panel)}
+.wtile .wbtns .ghost{background:var(--card);border:1px solid var(--line)}
 .wtile .wbtns small{font-size:var(--fs-note);opacity:.7}
 .stbars.wt i{background:var(--water);opacity:.45}.stbars.wt i.on{opacity:1}
 
