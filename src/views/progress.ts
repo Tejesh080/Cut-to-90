@@ -13,6 +13,7 @@ import { val } from '../nutrients';
 import { $, DAYS, addDays, esc, fmt, nice, num, parseDate, signedKg, sum, today } from '../util';
 import { EX, MAIN_LIFTS, e1rm } from '../data/workouts';
 import { checkIn, checkinCard } from './checkin';
+import { openWeight } from './weight';
 
 /** `warnings` is off when the weekly check-in is showing, which gives the same advice. */
 function weightCard(warnings = true) {
@@ -33,10 +34,24 @@ function weightCard(warnings = true) {
     if (warnings && st) warn = `<div class="warn">Your 7-day average has barely moved in 3 weeks (${st.from.toFixed(1)} to ${st.to.toFixed(1)} kg). Check portions by weighing rice and oil for a few days, or trim about 150 kcal.</div>`;
   }
   return `<div class="card" style="margin-top:12px"><h3>Weigh-ins</h3>
-  <form data-form="weigh" class="wform"><label>Date<input name="date" type="date" value="${today()}" max="${today()}"></label><label>Weight (kg)<input name="kg" type="number" inputmode="decimal" step="any" min="30" max="300" placeholder="${p.startKg}"></label><button class="btn blue">Log</button></form>
+  <form data-form="weigh" class="wform"><label>Date<input name="date" type="date" value="${today()}" max="${today()}"></label><label>Weight (kg)<input name="kg" type="number" inputmode="decimal" step="any" min="30" max="300" placeholder="${es.length ? es[es.length - 1][1].toFixed(1) : p.startKg}"></label><button class="btn blue">Log</button></form>
   ${es.length ? '' : emptyState('weight', 'No weigh-ins yet. Log one above to start your trend.')}${stats}${warn}
   <p class="note">Weigh in each morning on the same scale and judge progress by the 7-day average, not single days.</p>
-  ${es.length ? `<details><summary>All weigh-ins (${es.length})</summary><ul class="list">${es.slice().reverse().slice(0, 90).map((e) => `<li class="row sb"><span>${nice(e[0], true)}</span><span><b>${e[1].toFixed(1)} kg</b> <button class="ghost sm" data-act="wdel" data-k="${e[0]}" aria-label="Delete ${e[0]}">Delete</button></span></li>`).join('')}</ul></details>` : ''}</div>`;
+  ${weighList()}</div>`;
+}
+
+const WSTEP = 14;
+let wShown = WSTEP;
+/** Set once a row or Show older was used, so the list stays open after a change and the person keeps their place. */
+let wOpen = false;
+const wchev = '<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+/** Every weigh-in, newest first, a page at a time. A row opens the weigh-in sheet, where it can be changed or removed. */
+export function weighList(open = wOpen) {
+  const es = wEntries(S.weights).reverse();
+  if (!es.length) return '';
+  const rows = es.slice(0, wShown).map((e) => `<li><button class="row sb pastw" data-act="wedit" data-k="${esc(e[0])}"><span>${nice(e[0], true)}</span><span><b>${e[1].toFixed(1)} kg</b>${wchev}<span class="sr">. Change or remove</span></span></button></li>`).join('');
+  const more = es.length > wShown ? `<button class="ghost wide" data-act="wmore" style="margin-top:10px">Show older weigh-ins (${es.length - wShown} more)</button>` : '';
+  return `<details${open ? ' open' : ''}><summary>All weigh-ins (${es.length})</summary><ul class="list">${rows}</ul>${more}</details>`;
 }
 
 // ---------- Trends: one chart for weight, calories or protein ----------
@@ -248,9 +263,13 @@ act({
 view('progress', vProgress, hookChart, () => ({ sub: 'Weight, eating and strength', title: 'Progress' }));
 
 act({
-  wdel(k) {
-    delete S.weights[k];
-    save();
+  wedit(k) {
+    wOpen = true;
+    openWeight(k);
+  },
+  wmore() {
+    wOpen = true;
+    wShown += WSTEP * 2;
     render(true);
   },
 });
