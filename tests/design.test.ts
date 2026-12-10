@@ -30,6 +30,18 @@ describe('large text', () => {
   });
 });
 
+describe('the hidden attribute', () => {
+  it('always hides, even on a label or other element the stylesheet gives its own display', () => {
+    // label{display:flex} beat the browser's own [hidden] rule, so "Serving size" showed with "Per 100 g" pressed.
+    expect(css).toMatch(/\[hidden\]\{display:none!important\}/);
+    const food = readFileSync('src/views/food.ts', 'utf8');
+    expect(food).toMatch(/<label id="servwrap" hidden>/);
+    // A box that is out of sight is also left out of the form, so a bad number in it cannot block Save food.
+    expect(food).toMatch(/<label id="servwrap" hidden>[^<]*<input name="serv"[^>]* disabled>/);
+    expect(food).toMatch(/inp\.disabled = k !== 'serv'/);
+  });
+});
+
 describe('toasts', () => {
   it('show at the top while a sheet is open, so they never cover the sheet', () => {
     expect(rule('body.locked .toast')).toMatch(/top:calc\(12px \+ var\(--safe-t\)\)/);
