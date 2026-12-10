@@ -56,6 +56,9 @@ describe('the warm paper design system (Juice direction, December 2026)', () => 
     expect(rule('.tabs')).toMatch(/left:0;right:0;bottom:0/);
     expect(css.match(/\n\.fab\{[^}]*/)![0]).toMatch(/bottom:calc\(78px \+ var\(--safe-b\)\)/);
   });
+  it('hides the + while a workout is open, so it never covers a set\'s tick', () => {
+    expect(rule('body.lifting .fab')).toContain('display:none');
+  });
 });
 
 describe('Today in the warm paper layout', () => {

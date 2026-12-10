@@ -99,6 +99,10 @@ function renderHead() {
   }
 }
 
+/** The round + is hidden on Train while a workout is open: it sits over the tick column, so a tap meant for a set
+ * opened Quick add instead. */
+export const fabHidden = (t: Tab, active: string | null | undefined) => t === 'train' && !!active;
+
 let pending = false;
 /** Re-render the current tab. Skipped while the user is typing in the view, unless forced. */
 export function render(force = false) {
@@ -109,6 +113,7 @@ export function render(force = false) {
   }
   pending = false;
   document.body.dataset.tab = tab;
+  document.body.classList.toggle('lifting', fabHidden(tab, S?.active && S.lifts[S.active] ? S.active : null));
   const v = $('#view')!;
   v.innerHTML = (views[tab] ?? views.today!)();
   renderHead();

@@ -47,6 +47,17 @@ describe('the workout screen', () => {
   });
 });
 
+describe('the round + during a workout', () => {
+  // It sits over the tick column, so a tap meant for a set opened Quick add instead.
+  it('is hidden on Train only while a workout is open', async () => {
+    const { fabHidden } = await import('../src/app');
+    expect(fabHidden('train', '2026-12-10-UA')).toBe(true);
+    expect(fabHidden('train', null)).toBe(false);
+    expect(fabHidden('today', 'x')).toBe(false);
+    expect(fabHidden('meals', '2026-12-10-UA')).toBe(false);
+  });
+});
+
 describe('the Train screen between workouts', () => {
   it('asks for the person’s own step goal on rest days', async () => {
     const { vTrain } = await import('../src/views/train');
