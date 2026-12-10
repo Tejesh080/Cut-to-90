@@ -29,13 +29,18 @@ export async function syncReminders() {
   }
 }
 
+/** A settings list row: label and note on the left, the switch on the right. */
+export function switchRow(act: string, on: boolean, label: string, note = '', extra = '') {
+  return `<button class="switch srow" data-act="${act}"${extra} aria-pressed="${on}"><span><b>${label}</b>${note ? `<small>${note}</small>` : ''}</span><i></i></button>`;
+}
+
 export function remindCard() {
   const on = S.prefs.remind ?? {};
   const native = isNative();
-  return `<div class="card" style="margin-top:16px"><h3>Reminders</h3>
+  return `<div class="sec"><h2>Reminders</h2></div><div class="card">
   <p class="note">${native ? "Off unless you turn them on. Each one is skipped once you have done it that day." : 'Reminders work in the Android app.'}</p>
   <div class="rmd">${ROWS.map(
-    (r) => `<div class="rmrow"><button class="switch" data-act="remind" data-k="${r.k}" aria-pressed="${!!on[r.k]}"${native ? '' : ' disabled'}><i></i><span><b>${r.label}</b>${r.hint ? `<br><small>${r.hint}</small>` : ''}</span></button>${
+    (r) => `<div class="rmrow">${switchRow('remind', !!on[r.k], r.label, r.hint, ` data-k="${r.k}"${native ? '' : ' disabled'}`)}${
       on[r.k] ? `<label class="rmat">At<input type="time" aria-label="${r.label} time" data-remind="${r.k}" value="${on[r.k]}"></label>` : ''
     }</div>`,
   ).join('')}</div></div>`;
