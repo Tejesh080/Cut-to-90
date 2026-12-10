@@ -24,6 +24,18 @@ describe('the repo front door', () => {
     expect(read('CONTRIBUTING.md')).toContain('(CODE_OF_CONDUCT.md)');
   });
 
+  it('is open source under the MIT licence, which the README and package.json say', () => {
+    const licence = read('LICENSE');
+    expect(licence.split('\n')[0]).toBe('MIT License');
+    expect(licence).toMatch(/^Copyright \(c\) 2026 /m);
+    expect(licence).toContain('Permission is hereby granted, free of charge');
+    expect(licence).toContain('THE SOFTWARE IS PROVIDED "AS IS"');
+    const readme = read('README.md');
+    expect(readme).toContain('(LICENSE)');
+    expect(readme).not.toMatch(/all rights are reserved/i);
+    expect((JSON.parse(read('package.json')) as { license?: string }).license).toBe('MIT');
+  });
+
   it('names the issue form for reports by the name GitHub shows', () => {
     const form = /^name: (.+)$/m.exec(read('.github/ISSUE_TEMPLATE/conduct.yml'))?.[1];
     expect(form).toBeTruthy();

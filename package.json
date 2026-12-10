@@ -1,6 +1,7 @@
 {
   "name": "cut-to-90",
   "private": true,
+  "license": "MIT",
   "version": "3.0.0",
   "description": "Free, offline-first fat-loss tracker: flexible food logging with full micronutrients, a strength program with video demos, weight trends and a budget shopping list.",
   "type": "module",
