@@ -228,6 +228,25 @@ export function lastText(last: SetRow[], timed: boolean): string {
   return parts.join(', ') + (n != null ? ` (${left(last[0])} ${n === 1 ? 'rep' : 'reps'} left)` : '');
 }
 
+/** One set as a chip: its words from `setText()`, the reps left when they were given, and whether it was the best set. */
+export interface SetChip { text: string; left: string; best: boolean }
+
+/**
+ * Sets as chips, one each, for last time and for a past workout. The best set (most weight moved, or the longest
+ * hold) is marked when there is more than one set; the first of equals wins.
+ */
+export function setChips(sets: SetRow[], timed: boolean): SetChip[] {
+  const score = (x: SetRow) => (timed ? +x.r || 0 : (+x.kg || 0) * (+x.r || 0));
+  let bi = -1;
+  sets.forEach((x, i) => {
+    if (bi < 0 || score(x) > score(sets[bi])) bi = i;
+  });
+  return sets.map((x, i) => {
+    const r = rirOf(x);
+    return { text: setText(x, timed), left: timed || r == null ? '' : `${r === 3 ? '3+' : r} left`, best: sets.length > 1 && i === bi && score(x) > 0 };
+  });
+}
+
 /** A done set as words: "62.5 kg × 8", or for a hold "40 s", with the weight only when some was added ("10 kg × 40 s"). */
 export function setText(x: SetRow, timed: boolean): string {
   return timed ? `${+x.kg > 0 ? `${x.kg} kg × ` : ''}${x.r || 0} s` : `${x.kg || 0} kg × ${x.r || 0}`;

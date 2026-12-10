@@ -39,6 +39,7 @@ import {
   fillWeight,
   nextStep,
   lastText,
+  setChips,
   nextWeight,
   planOf,
   pairedNext,
@@ -203,12 +204,36 @@ function ssLine(s: Session, k: string) {
   return '';
 }
 
+/** Set chips: each set its own chip, the best in bold, reps left small and grey inside it. Hidden from screen readers, which get the sentence. */
+export function chipRow(sets: SetRow[], timed: boolean) {
+  return `<span class="schs" aria-hidden="true">${setChips(sets, timed)
+    .map((c) => `<span class="sch${c.best ? ' best' : ''}">${esc(c.text)}${c.left ? ` <small>${c.left}</small>` : ''}</span>`)
+    .join('')}</span>`;
+}
+
 /** The plates line for a barbell lift: for the next set not yet done, or the last set with a weight. */
 function plateLine(k: string, sets: SetRow[]) {
   if (!isBarbell(k, exOf(k).n)) return '';
   const w = sets.find((x) => !x.ok && +x.kg > 0) ?? [...sets].reverse().find((x) => +x.kg > 0);
   return w ? plateText(+w.kg) : '';
 }
+
+/** A quiet row's small label and its words: the "Plates each side: " and "Warm up: " the text starts with move to the label. */
+function lineParts(text: string, prefix: string, label: string): [string, string] {
+  return text.startsWith(prefix) ? [label, text.slice(prefix.length)] : ['', text];
+}
+/** Puts a plates or warm-up line in its row, with the label drawn from `data-l`, so a line typed over keeps its label. */
+function paintLine(el: Element, text: string, prefix: string, label: string) {
+  const [l, v] = lineParts(text, prefix, label);
+  (el as HTMLElement).dataset.l = l;
+  el.textContent = v;
+}
+const paintPlates = (el: Element, text: string) => paintLine(el, text, 'Plates each side: ', 'Each side');
+const paintWarm = (el: Element, text: string) => paintLine(el, text, 'Warm up: ', 'Warm up');
+const lineRow = (cls: string, text: string, prefix: string, label: string, live = false) => {
+  const [l, v] = lineParts(text, prefix, label);
+  return `<p class="plates ${cls} num"${live ? ' aria-live="polite"' : ''} data-l="${l}">${esc(v)}</p>`;
+};
 
 /**
  * The set just ticked, whose "reps left" question shows under it until answered or the next set is ticked. `wait`:
@@ -255,7 +280,7 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
   if (last) {
     // A hold reads in seconds, with the weight only when some was added: "40 s" or "10 kg × 40 s".
     const ls = lastText(last, sec);
-    hint = `Last: ${ls}<br>${nextStep(last, n, tp, sec)}`;
+    hint = `<span class="lastl" aria-hidden="true">Last time</span>${chipRow(last, sec)}<span class="sr">Last: ${esc(ls)}.</span><span class="aim">${nextStep(last, n, tp, sec)}</span>`;
     // When the advice is to add weight, one tap puts it in every set still to do.
     const kg = nextWeight(last, n, tp, sec);
     if (kg != null && sets.some((x) => !x.ok && (+x.kg || 0) < kg))
@@ -265,7 +290,7 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
     fin = sets.length > 0 && sets.every((x) => x.ok);
   return `<div class="ex${isCur ? ' cur' : ''}${fin ? ' fin' : ''}" id="${exDomId(k)}"><span class="exn">${isCur ? 'Now · ' : ''}${i + 1} of ${count}</span><div class="exh"><h3>${esc(e.n)}</h3>${fin ? `<span class="tgt ok">${tickSvg}Done</span>` : `<span class="tgt">${setsReps(n, range)}</span>`}</div>
   <small>${e.m} · rest ${rest >= 120 ? rest / 60 + ' min' : rest + ' s'}</small>${ssLine(s, k)}
-  ${exVisual(k, e.n, e.m)}<p class="hint">${hint}</p>${!sec && isBarbell(k, e.n) ? `<p class="plates num" aria-live="polite">${plateLine(k, sets)}</p><p class="plates warm num">${warmLine(k, sets)}</p>` : ''}
+  ${exVisual(k, e.n, e.m)}<div class="hint${last ? ' lastt' : ''}">${hint}</div>${!sec && isBarbell(k, e.n) ? `${lineRow('', plateLine(k, sets), 'Plates each side: ', 'Each side', true)}${lineRow('warm', warmLine(k, sets), 'Warm up: ', 'Warm up')}` : ''}
   <div class="sets"><div class="set seth"><span></span><span>${sec ? 'Added kg' : 'kg'}</span><span>${sec ? 'Seconds' : 'Reps'}</span><span></span></div>
   ${sets.map((x, i) => `<div class="set ${x.ok ? 'done' : ''}">${setNo(x, i, ek, sec)}<input aria-label="Set ${i + 1} weight" type="number" inputmode="decimal" step="0.5" min="0" value="${x.kg ?? ''}" data-set="${ek}|${i}|kg" placeholder="kg"><input aria-label="Set ${i + 1} reps" type="number" inputmode="numeric" min="0" value="${x.r ?? ''}" data-set="${ek}|${i}|r" placeholder="${tp ?? ''}"><button class="chk" data-act="tickset" data-k="${ek}|${i}" aria-pressed="${!!x.ok}" aria-label="Set ${i + 1} done">${tickSvg}</button></div>${askRir?.ex === k && askRir.i === i ? rirAsk(ek, i, x) : ''}`).join('')}</div>
   <div class="row exacts" style="margin-top:10px">${e.c.length ? `<button class="ghost" data-act="form" data-k="${ek}" aria-expanded="${open}">${open ? 'Hide how to' : 'How to'}</button>` : ''}<button class="ghost" data-act="addset" data-k="${ek}">Add set</button><button class="ghost" data-act="exchg" data-k="${ek}" aria-label="Change ${esc(e.n)}: swap or remove it">Change</button></div>
@@ -933,9 +958,9 @@ if (typeof document !== 'undefined') {
     // Keep the plates line in step with the weight being typed.
     const k = t.dataset.set.slice(0, t.dataset.set.lastIndexOf('|', t.dataset.set.lastIndexOf('|') - 1));
     const pl = s ? document.querySelector(`#${CSS.escape(exDomId(k))} .plates`) : null;
-    if (pl && s) pl.textContent = plateLine(k, s.ex[k] ?? []);
+    if (pl && s) paintPlates(pl, plateLine(k, s.ex[k] ?? []));
     const wl = s ? document.querySelector(`#${CSS.escape(exDomId(k))} .warm`) : null;
-    if (wl && s) wl.textContent = warmLine(k, s.ex[k] ?? []);
+    if (wl && s) paintWarm(wl, warmLine(k, s.ex[k] ?? []));
   });
   // The weight a set had when its box took focus. Typing changes the set as it goes, so this is what tells the
   // later sets that still had the old weight from one changed on purpose.
@@ -965,7 +990,7 @@ if (typeof document !== 'undefined') {
       }
       // The plates line follows the next set to do, which may be one that just took the new weight.
       const pl = moved.length ? document.querySelector(`#${CSS.escape(exDomId(ex))} .plates`) : null;
-      if (pl) pl.textContent = plateLine(ex, rows);
+      if (pl) paintPlates(pl, plateLine(ex, rows));
       kgWas = { key: t.dataset.set, kg: rows[+i].kg }; // a second change in the same box carries from here
     }
     save();

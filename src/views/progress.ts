@@ -4,7 +4,7 @@ import { avg7, dayTotals, deleteSession, isGymSession, reopenSession, sessionNam
 import { EDIT_DAYS_BACK } from '../entryedit';
 import { pickedDay } from '../foodlog';
 import type { Session } from '../state';
-import { exOf, planOf, setText } from '../session';
+import { exOf, planOf, sessionSummary, setText, tookMinutes } from '../session';
 import { stepGoal, stepsShown } from '../steps';
 import { waterGoal, waterOf } from '../water';
 import { axisLeft, axisNum, goalDate, niceStep, trendSeries, trendSummary, type Metric, type TrendPt } from '../trend';
@@ -14,6 +14,7 @@ import { $, DAYS, addDays, esc, fmt, nice, num, parseDate, signedKg, sum, today 
 import { EX, MAIN_LIFTS, e1rm } from '../data/workouts';
 import { checkIn, checkinCard } from './checkin';
 import { statBlock, statGrid } from './statblock';
+import { chipRow } from './train';
 import { openWeight } from './weight';
 
 /** `warnings` is off when the weekly check-in is showing, which gives the same advice. */
@@ -323,22 +324,34 @@ function activityForm(s: Session) {
   <button class="btn wide full">Save changes</button></form>`;
 }
 
+/** A past gym workout's sets: three stats on top, then each exercise's name and its sets as chips. */
+export function pastSets(s: Session) {
+  const out = sessionSummary(s, [], planOf(s), s.t1 ?? Date.now()),
+    mins = tookMinutes(s);
+  const stats = [
+    ['sets', String(out.sets), out.sets === 1 ? 'set' : 'sets'],
+    ...(mins != null ? [['min', String(mins), mins === 1 ? 'minute' : 'minutes']] : []),
+    ['kg', fmt(out.volume), 'kg moved'],
+  ];
+  const rows = planOf(s)
+    .map(([k, , range]) => {
+      const done = (s.ex[k] ?? []).filter((x) => x.ok);
+      const timed = /s$/.test(String(range));
+      return done.length ? `<li class="pwx"><b>${esc(exOf(k).n)}</b>${chipRow(done, timed)}<span class="sr">${esc(done.map((x) => setText(x, timed)).join(', '))}</span></li>` : '';
+    })
+    .join('');
+  return `<div class="card dstats" style="--n:${stats.length}">${stats.map(([, v, l]) => `<div><b class="num">${v}</b><small>${l}</small></div>`).join('')}</div>
+    <div class="card"><ul class="list pwl">${rows || '<li class="empty">No sets were ticked.</li>'}</ul></div>`;
+}
+
 sheetView('pastw', () => {
   const s = past ? S.lifts[past] : null;
   if (!s) return { title: 'Workout', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
   const gym = isGymSession(s);
-  const rows = gym
-    ? planOf(s)
-        .map(([k, , range]) => {
-          const done = (s.ex[k] ?? []).filter((x) => x.ok);
-          return done.length ? `<li class="row sb"><span>${esc(exOf(k).n)}</span><span class="num">${done.map((x) => setText(x, /s$/.test(String(range)))).join(', ')}</span></li>` : '';
-        })
-        .join('')
-    : '';
   return {
     title: esc(sessionName(s)),
     sub: `${nice(s.date, true)}${gym ? '' : ` · ${s.min ?? 0} min`}`,
-    body: `${gym ? `<div class="card"><ul class="list">${rows || '<li class="empty">No sets were ticked.</li>'}</ul></div>` : activityForm(s)}
+    body: `${gym ? pastSets(s) : activityForm(s)}
     <div class="row" style="margin-top:14px">${gym ? `<button class="btn" data-act="pastfix">Edit workout</button>` : ''}<button class="ghost danger" data-act="pastdel">${isArmed('pastdel') ? 'Tap again to delete' : 'Delete'}</button></div>
     ${gym && S.active && S.active !== s.id ? '<p class="note" style="margin-top:10px">Finish the workout in progress before opening this one.</p>' : ''}`,
   };
