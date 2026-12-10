@@ -4,7 +4,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 // because the phone stores the user's log per address and a change would hide their data.
 const config: CapacitorConfig = {
   // Placeholder until the final app name is chosen. It can change only before the first Play Store upload.
-  appId: 'com.cutto90.app',
+  appId: 'com.calsandreps.app',
   appName: 'Cals and Reps',
   webDir: 'dist',
   android: {

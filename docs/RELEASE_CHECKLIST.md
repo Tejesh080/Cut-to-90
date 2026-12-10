@@ -9,7 +9,7 @@ The longest wait is the closed test: 12 testers opted in for 14 days in a row, t
 ## 1. Decisions (Owner)
 
 - [x] Public app name: **Cals and Reps**, "Daily AI calories and workouts tracker" (owner, 9 December 2026). It is in `src/brand.ts`, the Android strings, the manifest and the listing.
-- [ ] Final application id (for example `in.<yourname>.<appname>`). It can never change after the first upload. Today's `com.cutto90.app` is a placeholder.
+- [x] Final application id: **`com.calsandreps.app`** (decided 10 December 2026). It can never change after the first upload.
 - [ ] Play Console account type: **personal** (needs the 12 tester, 14 day closed test) or **organisation** (needs a D-U-N-S number; no tester rule).
 - [ ] Support email address shown on the store listing.
 - [ ] Hosting plan for the privacy policy and video relay page. Vercel's free Hobby plan is for non-commercial use only; fine while the app is free, but move to Vercel Pro or another host before charging.
@@ -23,7 +23,7 @@ The longest wait is the closed test: 12 testers opted in for 14 days in a row, t
 ## 3. Build and signing
 
 - [x] Targets Android 16 (API level 36). Required for new apps from 31 August 2026. (`android/variables.gradle`)
-- [ ] Change the application id once decided: `capacitor.config.ts` (`appId`), `android/app/build.gradle` (`namespace`, `applicationId`) and move `android/app/src/main/java/com/cutto90/app/MainActivity.java` to the new package path. (Claude)
+- [x] Application id changed to `com.calsandreps.app` in `capacitor.config.ts`, `android/app/build.gradle` and the Java package (`android/app/src/main/java/com/calsandreps/app/`). (Claude)
 - [ ] Create the upload key on your own PC and add the four GitHub secrets, following `docs/ANDROID.md`. (Owner)
 - [ ] Confirm the next push to `main` produces the signed `cals-and-reps-release-aab` artifact. (Claude)
 - [ ] Use Play App Signing (the default for new apps).

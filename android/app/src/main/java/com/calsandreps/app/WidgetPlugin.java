@@ -1,4 +1,4 @@
-package com.cutto90.app;
+package com.calsandreps.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;

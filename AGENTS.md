@@ -1,6 +1,6 @@
 # Cals and Reps: notes for coding agents
 
-Cals and Reps, "Daily AI calories and workouts tracker". The name and tagline live in `src/brand.ts`; the repo folder, the app id `com.cutto90.app`, the on-device database names and `cut-to-90.vercel.app` keep the old project name (`cutto90`, `cut-to-90`) on purpose, because changing them would lose data or break links.
+Cals and Reps, "Daily AI calories and workouts tracker". The name, tagline and app id (`com.calsandreps.app`) live in `src/brand.ts`; the repo folder, the on-device database names and `cut-to-90.vercel.app` keep the old project name (`cutto90`, `cut-to-90`) on purpose, because changing them would lose data or break links.
 
 Fat-loss tracker for Indian users: food logging with full micronutrients, a strength program with technique videos, weight trend, and a weekly grocery list. Launching as a free Android app on the Indian Google Play Store, with an optional ₹30 a month tier later.
 
@@ -48,7 +48,7 @@ Vanilla TypeScript (strict) with Vite 8. No UI framework. Capacitor 8 wraps the 
 
 - Keep the existing style: template strings, `esc()` on every user or database string put into HTML, `data-act` delegation. No new frameworks or state libraries without asking.
 - Never set `server.hostname` or `server.url` in `capacitor.config.ts`. The app's internal address must stay `https://localhost`, or users lose their on-device data.
-- `appId` `com.cutto90.app` is a placeholder. Do not change it without the owner's say-so; it becomes permanent at the first Play upload.
+- The app id is `com.calsandreps.app` (chosen by the owner on 10 December 2026, replacing the placeholder `com.cutto90.app`). Never change it: it becomes permanent at the first Play upload, and a new id is a new app on the phone with none of the old app's data. `tests/appname.test.ts` checks it is the same in Capacitor, Gradle, the Java package and the test scripts.
 - Old saves must keep loading. Any change to `State` needs a `migrate()` path and a test in `tests/backups.test.ts`, which loads a backup from 25 November and a damaged one through restore, start-up and sync. `migrate()` makes every day, food and workout safe for the screens (`cleanDays()`, `cleanEntry()`, `cleanSession()`, `cleanPrefs()` in `src/state.ts`): what cannot be read is left out, the rest is kept. Sync records from older phones go through `cleanEntry()` and `cleanSession()` too (`applyRecord()`).
 - Calorie targets never go below 1500 kcal (men) or 1200 kcal (women), including custom targets. No medical claims or diagnoses in copy.
 - Indian Nutrient Databank rows (source `i`) are estimates of standard recipes; keep the note shown in the food detail.

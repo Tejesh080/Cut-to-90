@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
 
 const OUT = process.env.OUT || 'emu-out';
-const PKG = 'com.cutto90.app';
+const PKG = 'com.calsandreps.app';
 mkdirSync(OUT, { recursive: true });
 const lines = [];
 const note = (s) => {
@@ -675,7 +675,7 @@ writeFileSync(
   `${OUT}/logcat.txt`,
   logcat
     .split('\n')
-    .filter((l) => /Capacitor|chromium|AndroidRuntime|cutto90|SplashScreen|WebView|^E\//.test(l))
+    .filter((l) => /Capacitor|chromium|AndroidRuntime|calsandreps|SplashScreen|WebView|^E\//.test(l))
     .join('\n'),
 );
 writeFileSync(`${OUT}/run.txt`, lines.join('\n') + '\n');

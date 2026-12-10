@@ -23,6 +23,8 @@ Set it up once:
 3. Only if Obtainium says GitHub is limiting its requests: make a fine-grained GitHub token with no extra permissions (your picture, **Settings**, **Developer settings**, **Personal access tokens**, **Fine-grained tokens**, **Generate new token**, **Public repositories (read-only)**), then in Obtainium open **Settings**, find **GitHub** under source-specific settings and paste it into **GitHub personal access token**. Paste it only into Obtainium, never into a chat, an issue or the repo.
 4. Tap the app in Obtainium, then **Install**. Android asks to allow installs from Obtainium: allow it. It installs over the test app you already have and keeps your data. If Android says the package conflicts, the old APK was signed with an older key: back up from Settings in Cals and Reps, uninstall it, install from Obtainium, then restore the backup.
 
+**The app id changed on 10 December 2026** (from `com.cutto90.app` to `com.calsandreps.app`). To Android that is a new app, installed next to the old one, and it starts empty. To move over: in the old app, **Settings**, back up; in Obtainium, remove the app and add the repo again (step 2); install; in the new app, **Settings**, restore the backup; then uninstall the old app.
+
 After that, Obtainium checks for a new build in the background (every few hours; change it under **Settings**, **Background update checking**) and shows a notification. Tap **Update**. On Android 12 and later you can switch on background updates in Obtainium's settings so it installs them without asking.
 
 ## Run it from Android Studio
@@ -62,7 +64,7 @@ From then on, every push to `main` also builds a signed `cals-and-reps-release-a
 
 ## Before the first Play Store upload
 
-- **App id.** `com.cutto90.app` in `capacitor.config.ts` and `android/app/build.gradle` is a placeholder. Change it once the name is final. After the first upload it can never change.
+- **App id.** `com.calsandreps.app`, in `capacitor.config.ts`, `android/app/build.gradle` and the Java package. After the first upload it can never change.
 - **Version.** Raise `versionCode` in `android/app/build.gradle` by one for every upload, and keep `versionName` in step with `package.json`.
 - **Icons.** `python3 scripts/make_android_icons.py` regenerates the launcher icons and splash from the barbell mark.
 

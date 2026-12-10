@@ -23,7 +23,7 @@ bubblewrap init --manifest=https://YOUR-DOMAIN/manifest.webmanifest
 bubblewrap build
 ```
 
-- Package name: something permanent like `au.com.yourname.cutto90`. It can never change after release.
+- Package name: `com.calsandreps.app`. It can never change after release.
 - Bubblewrap creates a signing key the first time. Back it up somewhere safe.
 - New apps and updates must target **Android 16 (API level 36)** or higher (required since 31 August 2026). Check `targetSdkVersion` in the generated project before uploading.
 - Output: `app-release-bundle.aab` (upload this) and `app-release-signed.apk` (for testing on your own phone).
