@@ -127,7 +127,7 @@ describe('the other screens in the warm paper system', () => {
     expect(readFileSync('src/views/meals.ts', 'utf8')).toMatch(/thumb\(SLOTS\[i\]\)/);
   });
   it('keeps drop shadows only on what floats over the page, rings and the switch knob', () => {
-    const FLOATS = ['.fab', '.rest', '.toast', '.sheet-p', '.pb svg', '.switch i::after', 'input:focus,select:focus,textarea:focus', '.ex.cur'];
+    const FLOATS = ['.fab', '.rest', '.toast', '.sheet-p', ':root .sheet-p', '.pb svg', '.switch i::after', 'input:focus,select:focus,textarea:focus', '.ex.cur'];
     const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
     const shadowed = [...bare.matchAll(/(?:^|\})\s*([^{}@]+)\{[^}]*box-shadow:(?!none)[^;}]+/g)].map((m) => m[1].trim());
     expect(shadowed.filter((s) => !FLOATS.includes(s))).toEqual([]);
@@ -137,6 +137,43 @@ describe('the other screens in the warm paper system', () => {
     expect(at('.ex')).toMatch(/border:0/);
     expect(at('.tw>div.now')).toMatch(/background:var\(--card\)/);
     expect(at('.tw>div.now')).toMatch(/border-color:var\(--line\)/);
+  });
+});
+
+describe('contrast and colour as data (audit, December 2026)', () => {
+  const at = (sel: string) => css.match(new RegExp(`\\n${sel.replace(/[.[\]()]/g, '\\$&')}\\{([^}]*)\\}`))?.[1] ?? '';
+  it('darkens the page behind a sheet in dark mode, so the sheet stands out from it', () => {
+    expect(at('.sheet-bg')).toContain('background:light-dark(rgba(41,40,30,.4),rgba(0,0,0,.6))');
+    expect(at('.sheet-p')).toMatch(/box-shadow:[^;]*light-dark\(rgba\(41,40,30,\.35\),rgba\(0,0,0,\.7\)\)/);
+  });
+  it('sets a segmented switch into its surface, so the chosen one reads raised in dark mode too', () => {
+    expect(at('.seg')).toContain('background:light-dark(var(--panel2),var(--bg))');
+    expect(at('.seg button[aria-pressed=true]')).toContain('background:var(--card)');
+  });
+  it('draws the search box clear button in the theme, big enough to tap', () => {
+    const x = at('input[type=search]::-webkit-search-cancel-button');
+    expect(x).toMatch(/(?:^|;)-webkit-appearance:none/);
+    expect(x).toMatch(/(?:^|;)background:var\(--mute\)/);
+    expect(x).toMatch(/(?:^|;)-webkit-mask:url\("data:image\/svg\+xml,/);
+    expect(x).toMatch(/(?:^|;)mask:url\("data:image\/svg\+xml,/);
+    expect(+(x.match(/(?:^|;)width:(\d+)px/)?.[1] ?? 0)).toBeGreaterThanOrEqual(24);
+    expect(+(x.match(/(?:^|;)height:(\d+)px/)?.[1] ?? 0)).toBeGreaterThanOrEqual(24);
+  });
+  it('gives every quick add tile the same icon square', () => {
+    const quick = readFileSync('src/views/quick.ts', 'utf8');
+    const bgs = [...quick.matchAll(/\bbg: '([^']*)'/g)].map((m) => m[1]);
+    expect(bgs.length).toBe([...quick.matchAll(/\{ act: '/g)].length);
+    expect(new Set(bgs)).toEqual(new Set(['var(--panel2)']));
+  });
+  it("draws each nutrient chart in that nutrient's colour: calories amber, protein sage, carbs tan, fat gold, the rest grey", () => {
+    expect(at('.ntb i')).toContain('background:var(--c,var(--pro))');
+    const today = readFileSync('src/views/today.ts', 'utf8');
+    const map = today.match(/const TREND_COLOR[^\n]*/)?.[0] ?? '';
+    expect(map).toContain("kcal: 'var(--eaten)'");
+    expect(map).toContain("protein: 'var(--pro)'");
+    expect(map).toContain("carbs: 'var(--carb)'");
+    expect(map).toContain("fat: 'var(--fat)'");
+    expect(today).toMatch(/class="ntbars[^\n]*style="--c:\$\{TREND_COLOR\[key\] \?\? 'var\(--fib\)'\}/);
   });
 });
 
