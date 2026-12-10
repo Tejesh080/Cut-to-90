@@ -101,6 +101,38 @@ describe('Today in the warm paper layout', () => {
   });
 });
 
+describe("Today's meals card (audit, December 2026)", () => {
+  const src = readFileSync('src/views/today.ts', 'utf8');
+  const px = (r: string, prop: string) => +(r.match(new RegExp(`(?:^|[{;])${prop}:(\\d+)px`))?.[1] ?? 0);
+  it('gives every logged food a whole 44 px row to tap, so the one-tap change never hits the food next to it', () => {
+    expect(px(rule('.mfood'), 'min-height')).toBeGreaterThanOrEqual(44);
+  });
+  it('shows the amount logged on every food, without opening it', () => {
+    const row = src.match(/const g = amountText\(e\);\s*return `<button class="mfood"[^\n]*/)?.[0] ?? '';
+    expect(row).toContain('<span class="mn">${esc(e.name)}${g ? `<small class="num">${g}</small>` : \'\'}</span>');
+  });
+  it('draws the whole plate inside its square, never cut off at the edges', () => {
+    const box = rule('.mthumb'),
+      plate = rule('.mthumb .plate');
+    expect(px(plate, 'width')).toBeLessThanOrEqual(px(box, 'width'));
+    expect(px(plate, 'height')).toBeLessThanOrEqual(px(box, 'height'));
+  });
+  it('keeps a tick off the protein line, so it never reads as a target met', () => {
+    expect(src).not.toMatch(/class="mpro[^"]*">\$\{checkSvg\}/);
+    // The tick is kept only for "Logged" on a plan meal on the Meals tab, where it does mean done.
+    expect(src.match(/\$\{checkSvg\}/g) ?? []).toEqual([]);
+    expect(readFileSync('src/views/meals.ts', 'utf8')).toContain('<span class="mpro">${checkSvg}Logged</span>');
+    expect(rule('.meal .macts .mpro svg')).toMatch(/width:14px/);
+  });
+  it('leads an empty meal with your own logging: Log breakfast is the filled button, the plan meal a plain one', () => {
+    expect(src).toContain('class="btn sm" data-act="logslot"');
+    expect(src).toContain('class="ghost sm" data-act="plate"');
+    expect(src).not.toContain('class="btn sm" data-act="plate"');
+    // A filled button in the meal header is sized like the plain ones beside it, not a 48 px call to action.
+    expect(px(rule('.mlist .btn.sm'), 'min-height')).toBeLessThan(48);
+  });
+});
+
 describe('the other screens in the warm paper system', () => {
   // Each starts at a newline, so `.x` never matches a longer selector that ends in it.
   const at = (sel: string) => css.match(new RegExp(`\\n${sel.replace(/[.[\]()]/g, '\\$&')}\\{([^}]*)\\}`))?.[1] ?? '';

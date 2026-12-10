@@ -241,16 +241,21 @@ details.card>summary{margin:-4px 0}
 .plate .pb{fill:var(--card);stroke:var(--line);stroke-width:1.5}.plate .rim{fill:none;stroke:var(--panel2);stroke-width:1}
 .plate.off{filter:grayscale(.9);opacity:.5;transform:scale(.92)}
 .mthumb{width:34px;height:34px;border-radius:8px;background:var(--panel2);display:grid;place-items:center;flex:none;overflow:hidden}
-.mthumb .plate{width:42px;height:42px}
-.mbody{display:flex;align-items:flex-start;gap:10px;margin-top:8px}
+.mthumb .plate{width:34px;height:34px}
+.mbody{display:flex;align-items:flex-start;gap:10px;margin-top:4px}
+.mbody>.mthumb{margin-top:5px}
 .mfoods{flex:1;min-width:0;display:flex;flex-direction:column}
-.mfood{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:30px;border:0;background:none;padding:2px 0;text-align:left;font:inherit;font-size:13px;line-height:1.3;color:var(--mute);cursor:pointer;transition:opacity 160ms var(--out)}
+.mfood{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;border:0;background:none;padding:6px 0;text-align:left;font:inherit;font-size:13px;line-height:1.3;color:var(--mute);cursor:pointer;transition:opacity 160ms var(--out)}
 .mfood:active{opacity:.6}
 .mfood .num{flex:none;font-size:12px}
-.mpro{display:inline-flex;align-items:center;gap:4px;margin-top:3px;font-size:11px;font-weight:500;color:color-mix(in srgb,var(--pro) 75%,var(--ink))}
-.mpro svg{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* The name, with the amount logged under it. */
+.mfood .mn{min-width:0;display:flex;flex-direction:column;gap:1px}
+.mfood .mn small{font-size:11px}
+.mpro{display:block;margin-top:3px;font-size:11px;font-weight:500;color:color-mix(in srgb,var(--pro) 75%,var(--ink))}
 .mlist .ghost.sm{min-height:34px;padding:0 12px;font-size:12px;font-weight:500;white-space:nowrap;box-shadow:none}
 .mlist .ghost.sm svg{width:14px!important;height:14px!important}
+/* Log breakfast on an empty meal: your own logging leads, so it is the filled button, sized like the plain ones. */
+.mlist .btn.sm{min-height:34px;padding:0 14px;font-size:12px;font-weight:600;white-space:nowrap}
 .macts{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:10px}
 .macts .link{min-height:34px;padding:0 4px;font-size:12px}
 .macts .link.q{padding:0 6px;font-weight:500;color:var(--mute);text-decoration:none}
@@ -262,7 +267,6 @@ details.card>summary{margin:-4px 0}
 .sugt b{font-size:13px;font-weight:500;line-height:1.3}
 .sugt small{font-size:11px}
 .suga{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
-.suga .btn{min-height:34px;padding:0 16px;font-size:12px;font-weight:500}
 .suga .link{margin-left:auto;min-height:34px;padding:0 6px;font-size:12px;font-weight:500;color:var(--mute);text-decoration:none}
 .exownf{margin-top:12px}
 .exownf:first-child{margin-top:0}
@@ -829,7 +833,8 @@ h1.wzt{font-size:clamp(28px,8vw,34px)}
 .meal .mt .mthumb{margin-top:2px}
 /* A plan meal already logged today, on the Meals tab: change it or take it off again. */
 .meal .macts{margin-top:0;gap:4px 8px}
-.meal .macts .mpro{margin:0 4px 0 0;font-size:12px}
+.meal .macts .mpro{display:inline-flex;align-items:center;gap:4px;margin:0 4px 0 0;font-size:12px}
+.meal .macts .mpro svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- motion ---------- */
 .chk.just{animation:tickPop 300ms var(--bouncy)}

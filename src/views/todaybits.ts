@@ -1,11 +1,16 @@
 import { S } from '../app';
 import { dayTotals, peekDay, planDayFor } from '../logic';
 import { hasGap, microAmount, microTargets, val, type NKey, type NVec } from '../nutrients';
-import { SLOTS, type Slot } from '../state';
+import { SLOTS, type Entry, type Slot } from '../state';
 import { DAYS, addDays, clamp, fmt, nice, parseDate } from '../util';
 
 // Today's building blocks that need no page, kept apart from the view so tests can run them.
 
+/**
+ * How much of a logged food was eaten, as "60 g" (a plan meal: everything in it), or nothing for a quick add
+ * with no amount. Shown on every food on Today and in the food log, so nobody has to open a food to check it.
+ */
+export const amountText = (e: Pick<Entry, 'g'>) => (e.g != null && e.g >= 0.5 ? `${fmt(e.g)} g` : '');
 
 /** "Good morning" before noon, "Good afternoon" until 5 pm, then "Good evening". */
 export const greeting = (h = new Date().getHours()) => (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');

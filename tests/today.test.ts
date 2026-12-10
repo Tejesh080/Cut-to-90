@@ -298,6 +298,39 @@ describe('the calorie card', () => {
   });
 });
 
+describe('the amount on every logged food', () => {
+  it('says how much was logged in grams, and nothing for a quick add with no amount', async () => {
+    const { amountText } = await import('../src/views/todaybits');
+    const e = entry('b', 230, 8);
+    expect(amountText({ ...e, g: 60 })).toBe('60 g');
+    expect(amountText({ ...e, g: 1250 })).toBe('1,250 g');
+    expect(amountText({ ...e, g: 37.5 })).toBe('38 g');
+    expect(amountText({ ...e, g: null })).toBe('');
+    // A damaged backup can hold nonsense; it shows no amount rather than "0 g" or a minus.
+    expect(amountText({ ...e, g: 0 })).toBe('');
+    expect(amountText({ ...e, g: -5 })).toBe('');
+  });
+  it('shows a plan meal as the weight of everything in it', async () => {
+    const { S } = await import('../src/app');
+    const { logPlanMeal, planDayFor } = await import('../src/logic');
+    const { amountText } = await import('../src/views/todaybits');
+    const e = logPlanMeal('2026-11-26', 'b', planDayFor('2026-11-26'), 0);
+    expect(S.days['2026-11-26'].e).toContain(e);
+    expect(e.items?.length).toBeGreaterThan(1);
+    const grams = e.items!.reduce((a, [, g]) => a + g, 0);
+    expect(amountText(e)).toBe(`${Math.round(grams).toLocaleString('en-IN')} g`);
+  });
+  it('puts the amount on the food log row after the time and meal', async () => {
+    // The log sheet's module listens on the page for typing in the food search; a stand-in page is enough here.
+    vi.stubGlobal('document', { addEventListener: () => {} });
+    const { entryRow } = await import('../src/views/foodlog');
+    vi.unstubAllGlobals();
+    const e = { ...entry('b', 230, 8), name: 'Oats', g: 60, t: new Date(2026, 10, 26, 7, 40).getTime() };
+    expect(entryRow(e)).toContain('<small>7:40 am · Breakfast · 60 g</small>');
+    expect(entryRow({ ...e, g: null })).toContain('<small>7:40 am · Breakfast</small>');
+  });
+});
+
 describe('adding several foods in one go', () => {
   it('sums up the foods added since the sheet opened, skipping any deleted since', async () => {
     const { S } = await import('../src/app');
