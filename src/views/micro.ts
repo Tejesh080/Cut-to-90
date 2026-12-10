@@ -7,9 +7,6 @@ import { clamp } from '../util';
 /** "at least " in front of a total that is only a lower bound because some foods have no data. */
 const atLeast = (gap: boolean) => (gap ? 'at least ' : '');
 
-export const mbar = (label: string, x: number, t: number, gap = false) =>
-  `<div class="mbar"><small><span>${label}</span><span>${atLeast(gap)}${Math.round(x)} / ${t} g</span></small><i><b style="width:${clamp((x / (t || 1)) * 100, 0, 100).toFixed(0)}%"></b></i></div>`;
-
 /**
  * The micronutrient rows with how many are at target, shared by the card here and Today's macro card. A total no
  * food has data for says "not known", not "at least 0"; one that is partly estimated from similar foods says

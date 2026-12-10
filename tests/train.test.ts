@@ -187,6 +187,18 @@ describe('the Train screen between workouts', () => {
   });
 });
 
+describe('the sets per muscle bars', () => {
+  it('use their own class, not the one Today draws as a strip', async () => {
+    const { vTrain } = await import('../src/views/train');
+    const { today } = await import('../src/util');
+    const ok = (): SetRow[] => [{ kg: 60, r: 8, ok: 1 }, { kg: 60, r: 8, ok: 1 }];
+    S.lifts = { s1: { ...session({ bench: ok() }), date: today(), done: 1 } };
+    const html = vTrain();
+    expect(html).toContain('class="msbar"');
+    expect(html).not.toContain('class="mbar"');
+  });
+});
+
 describe('changing an exercise', () => {
   it('puts your own exercise and Remove above the long list of everything else', async () => {
     const { exchangeSheet } = await import('../src/views/train');

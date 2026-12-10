@@ -6,7 +6,7 @@ import { setDB } from '../src/foods';
 import { dayGaps, logPlanMeal, logQuick, totals } from '../src/logic';
 import { I, META, NKEYS, hasGap, nutrientGaps, type NKey, type NVec } from '../src/nutrients';
 import { migrate, type Entry } from '../src/state';
-import { mbar, microCard } from '../src/views/micro';
+import { microCard } from '../src/views/micro';
 
 setDB(JSON.parse(readFileSync(new URL('../public/foods.json', import.meta.url), 'utf8')));
 
@@ -124,8 +124,4 @@ describe('missing nutrient data on screen', () => {
     expect(row[1]).toBe('ok');
   });
 
-  it('marks the fibre bar as "at least" when fibre data is missing', () => {
-    expect(mbar('Fibre', 12, 30, true)).toContain('at least 12 / 30 g');
-    expect(mbar('Fibre', 12, 30)).not.toContain('at least');
-  });
 });
