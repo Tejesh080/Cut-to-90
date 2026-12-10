@@ -526,8 +526,22 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tgt{font-weight:600;color:var(--ink);min-width:min-content;text-align:center;font-size:var(--fs-body);background:var(--panel);padding:4px 10px;border-radius:12px}
 .hint{font-size:var(--fs-note);margin:8px 0 10px;padding:8px 12px;border-radius:12px;background:var(--panel)}
 .hint .chip{display:block;margin-top:8px}
+/* Sets as chips (audit C16): last time in an open workout and the sets of a past workout. */
+.schs{display:flex;flex-wrap:wrap;gap:6px}
+.sch{display:inline-block;padding:4px 10px;border-radius:8px;background:var(--panel2);font-size:var(--fs-note);font-weight:500;font-variant-numeric:tabular-nums;line-height:1.4}
+.sch.best{font-weight:700}
+.sch small{font-size:inherit;color:var(--mute);font-weight:500}
+.hint.lastt{display:grid;gap:6px}
+.hint.lastt .aim{display:block}
+.lastl{font-size:var(--fs-label);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.pwl{gap:0}
+.pwx{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+.pwx:first-child{padding-top:0;border-top:0}
+.pwx:last-child{padding-bottom:0}
+.pwx>b{font-size:var(--fs-body);font-weight:600}
 .rirq{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 8px;padding:10px 12px;border-radius:14px;background:var(--panel);font-size:var(--fs-note);color:var(--mute)}.rirq span{flex:1 1 100%}.rirq .chip{min-width:52px}
 .plates{font-size:var(--fs-note);margin:-4px 0 10px;color:var(--mute)}.plates:empty{display:none}
+.plates[data-l]:not([data-l=""])::before{content:attr(data-l);display:inline-block;margin-right:8px;font-size:var(--fs-label);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
 .sets{display:grid;gap:6px;margin-top:6px}
 .set{display:grid;grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:center}
 .set input{text-align:center;font-weight:600;padding:8px;min-height:44px}

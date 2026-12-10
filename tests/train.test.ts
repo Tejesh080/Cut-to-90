@@ -74,7 +74,8 @@ describe('last time and next time on an exercise card', () => {
   it('reads a hold in seconds, not as reps of nothing', async () => {
     S.lifts.p1 = past({ plank: sets(3, '', 40) });
     const html = await show(session({ plank: empty(3) }, plank));
-    expect(html).toContain('Last: 40 s, 40 s, 40 s<br>');
+    expect(html).toContain('Last: 40 s, 40 s, 40 s.');
+    expect(html.match(/class="sch( best)?"/g)).toHaveLength(3);
     expect(html).not.toContain('0 × 40');
     expect(html).toContain('Aim: hold 5 s longer on one set');
   });
@@ -82,8 +83,11 @@ describe('last time and next time on an exercise card', () => {
   it('shares the weight across sets and says reps left once', async () => {
     S.lifts.p1 = past({ bench: [{ kg: 62.5, r: 8, ok: 1, rir: 2 }, { kg: 62.5, r: 8, ok: 1, rir: 2 }, { kg: 62.5, r: 7, ok: 1, rir: 2 }, { kg: 62.5, r: 7, ok: 1, rir: 2 }] });
     const html = await show(session({ bench: todo(4, 62.5) }, bench));
-    expect(html).toContain('Last: 62.5 kg × 8, 8, 7, 7 (2 reps left)<br>Aim: one more rep on any set');
-    expect(html).not.toContain('Last time');
+    expect(html).toContain('Last: 62.5 kg × 8, 8, 7, 7 (2 reps left).');
+    expect(html).toContain('<span class="aim">Aim: one more rep on any set</span>');
+    expect(html).toContain('>Last time<');
+    expect(html).toContain('<span class="sch best">62.5 kg × 8 <small>2 left</small></span>');
+    expect(html).toContain('<span class="sch">62.5 kg × 7 <small>2 left</small></span>');
     expect(html).not.toContain('Beat it by');
   });
 
@@ -91,6 +95,7 @@ describe('last time and next time on an exercise card', () => {
     S.lifts.p1 = past({ bench: [{ kg: 60, r: 8, ok: 1, rir: 2 }, { kg: 60, r: 7, ok: 1, rir: 0 }] });
     const html = await show(session({ bench: todo(2, 60) }, bench));
     expect(html).toContain('Last: 60 kg × 8 (2 left), 7 (0 left)');
+    expect(html).toContain('60 kg × 7 <small>0 left</small>');
   });
 
   it('words the first time, the buttons and the superset lines briefly', async () => {
@@ -104,7 +109,8 @@ describe('last time and next time on an exercise card', () => {
   it('shows the weight added to a hold', async () => {
     S.lifts.p1 = past({ plank: sets(3, 10, 40) });
     const html = await show(session({ plank: empty(3) }, plank));
-    expect(html).toContain('Last: 10 kg × 40 s, 40 s, 40 s<br>');
+    expect(html).toContain('Last: 10 kg × 40 s, 40 s, 40 s.');
+    expect(html).toContain('<span class="sch best">10 kg × 40 s</span>');
   });
 
   it('offers the heavier weight for every set in one tap once the top of the range was reached', async () => {
@@ -446,5 +452,23 @@ describe('the finish sheet', () => {
   it('still says when there is no new best, and has a plain fallback with no workout', async () => {
     const { doneSheet } = await import('../src/views/train');
     expect(doneSheet(null).body).toContain('data-act="closesheet">Done</button>');
+  });
+});
+
+describe('sets as chips in a past workout', () => {
+  it('shows three stats, then each exercise as a name and one chip per set', async () => {
+    const { pastSets } = await import('../src/views/progress');
+    const s: Session = {
+      id: 'p2', day: 'UA', date: '2026-11-23', t0: 0, t1: 45 * 60000, done: 1,
+      plan: [['bench', 3, '5-8', 150], ['plank', 2, '30-45 s', 45]],
+      ex: { bench: [{ kg: 100, r: 6, ok: 1 }, { kg: 105, r: 6, ok: 1 }, { kg: 105, r: 5, ok: 0 }], plank: [{ kg: '', r: 40, ok: 1 }] },
+    };
+    const html = pastSets(s);
+    expect(html).toContain('dstats');
+    expect(html).toContain('>kg moved<');
+    expect(html).toContain('<span class="sch">100 kg × 6</span><span class="sch best">105 kg × 6</span>');
+    expect(html).not.toContain('105 kg × 5');
+    expect(html).toContain('<span class="sch">40 s</span>');
+    expect(html).toContain('<span class="sr">100 kg × 6, 105 kg × 6</span>');
   });
 });
