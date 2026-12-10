@@ -50,8 +50,8 @@ import {
   sessionSummary,
   swapExercise,
 } from '../session';
-import { flash, reduced, scrollBehavior, tw, twAttr } from '../motion';
-import { exVisual } from '../illustrations';
+import { flash, reduced, rollDigits, scrollBehavior, tw, twAttr } from '../motion';
+import { exVisual, finishArt } from '../illustrations';
 import type { Session, SetRow } from '../state';
 import { $, DAYN, DAYS, LOCALE, addDays, esc, fmt, nice, num, pad, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
 import { EX, sameAsDefault, topOfRange, type Prescription } from '../data/workouts';
@@ -356,26 +356,33 @@ let lastDone: string | null = null;
 const kgText = (kg: number) => (Number.isInteger(kg) ? String(kg) : kg.toFixed(1));
 const trophy =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0Z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4v3h-4z"/></svg>';
-sheetView('done', () => {
-  const s = lastDone ? S.lifts[lastDone] : null;
+/** The sheet after Finish workout: a drawing, the numbers, this week's circles and any personal bests. */
+export function doneSheet(s: Session | null) {
   if (!s) return { title: 'Workout saved', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
   const t = programme().s[s.day]?.t,
     out = sessionSummary(s, sessions(), planOf(s), Date.now());
   const stats = [
-    [String(out.sets), out.sets === 1 ? 'set' : 'sets'],
-    ...(out.minutes <= MAX_MIN ? [[String(out.minutes), out.minutes === 1 ? 'minute' : 'minutes']] : []),
-    [fmt(out.volume), 'kg moved'],
+    ['sets', String(out.sets), out.sets === 1 ? 'set' : 'sets'],
+    ...(out.minutes <= MAX_MIN ? [['min', String(out.minutes), out.minutes === 1 ? 'minute' : 'minutes']] : []),
+    ['kg', fmt(out.volume), 'kg moved'],
   ];
+  const days = S.prefs.gymDays,
+    did = trainedDays(s.date);
+  const week = `<div class="wk tw finwk" role="list" aria-label="This week">${trainWeek(s.date, days, did, firstDay(s.date))
+    .map((w) => `<div role="listitem" class="${w.now ? 'now' : ''}" aria-label="${w.label}">${w.letter}<span class="r ${w.cls}">${w.cls === 'did' ? tickSvg : w.day}</span></div>`)
+    .join('')}</div><p class="note finnote">${did.size} of ${days.length} workouts this week</p>`;
   const prs = out.prs.length
     ? `<div class="card prs"><h3>${trophy}New personal best${out.prs.length > 1 ? 's' : ''}</h3><ul>${out.prs.map((r) => `<li><span>${esc(exOf(r.k).n)}</span><b class="num">${kgText(r.kg)} kg × ${r.r}</b></li>`).join('')}</ul><p class="note">A best is more weight or more reps than before.</p></div>`
     : `<p class="note donenote">No new bests this time.</p>`;
   return {
     title: `${esc(sessionName(s))} done`,
     sub: `${t ? `${esc(t)} · ` : ''}${nice(s.date)}`,
-    body: `<div class="card dstats" style="--n:${stats.length}">${stats.map(([v, l]) => `<div><b class="num">${v}</b><small>${l}</small></div>`).join('')}</div>
-  ${prs}<button class="btn wide" data-act="closesheet">Done</button>`,
+    body: `<div class="finart" aria-hidden="true">${finishArt()}</div>
+  <div class="card dstats" style="--n:${stats.length}">${stats.map(([id, v, l]) => `<div><b class="num"><span aria-hidden="true">${rollDigits(`fin-${id}`, v)}</span><span class="sr">${v}</span></b><small>${l}</small></div>`).join('')}</div>
+  ${week}${prs}<button class="btn wide" data-act="closesheet">Done</button>`,
   };
-});
+}
+sheetView('done', () => doneSheet(lastDone ? S.lifts[lastDone] : null));
 
 // ---------- another activity: a walk, a run, a sport, a home workout ----------
 const ACTIVITIES = ['Walk', 'Run', 'Cycle', 'Cricket', 'Badminton', 'Football', 'Swim', 'Yoga', 'Home workout'];
