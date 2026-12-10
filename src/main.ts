@@ -16,7 +16,7 @@ import { loadDB } from './foods';
 import { syncReminders } from './views/remind';
 import { loadState, requestPersist } from './state';
 import { loadTester } from './tester';
-import { setCurrency, today } from './util';
+import { selectOnFocus, setCurrency, today } from './util';
 import './views/today';
 import './views/food';
 import './views/foodlog';
@@ -52,6 +52,23 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     el.click();
   }
+});
+// A number box selects what is in it when it takes focus (a tap, or a sheet that focuses its box), so the first key
+// typed replaces the old number. It waits for the tap to place the caret first, and skips a box that lost focus
+// meanwhile. select() works on number boxes in Android WebView, where setSelectionRange does not. Nothing here
+// stops the event, so other focus listeners still see the box as it was.
+// Coming back to the app (from the notification shade or another app) gives the box that had focus its focus back:
+// what was being typed there is left alone, so a half-typed "62" is not replaced by the next key.
+let refocus: Element | null = null;
+addEventListener('blur', (e) => {
+  if (e.target === window) refocus = document.activeElement;
+});
+document.addEventListener('focusin', (e) => {
+  const el = e.target,
+    back = el === refocus;
+  refocus = null;
+  if (back || !(el instanceof HTMLInputElement) || !selectOnFocus(el)) return;
+  setTimeout(() => document.activeElement === el && el.select(), 0);
 });
 
 // Benign browser noise that is not our bug: cross-origin "Script error." and ResizeObserver loop notices.

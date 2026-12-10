@@ -7,7 +7,7 @@ import { avg7, weeklyRate, stalled, wEntries } from '../src/trend';
 import { migrate } from '../src/state';
 import { weeklyCost, SHOP_TEMPLATE } from '../src/data/shop';
 import { PLAN } from '../src/data/plan';
-import { addDays, fmt, money, signedKg } from '../src/util';
+import { addDays, fmt, money, selectOnFocus, signedKg } from '../src/util';
 
 const raw = JSON.parse(readFileSync(new URL('../public/foods.json', import.meta.url), 'utf8'));
 setDB(raw);
@@ -286,6 +286,25 @@ describe('signed weight changes', () => {
   });
 });
 
+describe('number boxes select what is in them when tapped', () => {
+  it('selects a number box with a value, so the first key typed replaces it', () => {
+    expect(selectOnFocus({ type: 'number', value: '84.5' })).toBe(true);
+    expect(selectOnFocus({ type: 'number', value: '0' })).toBe(true);
+  });
+  it('selects a text box with a number keyboard (steps, water goal, AI grams)', () => {
+    expect(selectOnFocus({ type: 'text', inputMode: 'numeric', value: '7500' })).toBe(true);
+    expect(selectOnFocus({ type: 'text', inputMode: 'decimal', value: '150' })).toBe(true);
+  });
+  it('leaves empty, text, read-only and disabled boxes alone', () => {
+    expect(selectOnFocus({ type: 'number', value: '' })).toBe(false);
+    expect(selectOnFocus({ type: 'text', value: '84.5' })).toBe(false);
+    expect(selectOnFocus({ type: 'search', inputMode: 'search', value: 'dal' })).toBe(false);
+    expect(selectOnFocus({ type: 'date', value: '2026-12-10' })).toBe(false);
+    expect(selectOnFocus({ type: 'number', value: '84.5', readOnly: true })).toBe(false);
+    expect(selectOnFocus({ type: 'number', value: '84.5', disabled: true })).toBe(false);
+  });
+});
+
 describe('activity choices', () => {
   it('fit on one line of a phone dropdown, which cuts longer text off', () => {
     for (const a of ACTIVITY) expect(a.label.length, a.label).toBeLessThanOrEqual(30);
@@ -339,5 +358,16 @@ describe('Settings wiring for targets and diet', () => {
   it('saves a diet tap at once and leaves the targets alone', () => {
     expect(body('pdiet')).toMatch(/S\.profile\.diet = d\.v;\s*save\(\);/);
     expect(body('pdiet')).not.toContain('S.targets');
+  });
+});
+
+describe('selecting a number box on focus, in the page', () => {
+  const main = readFileSync('src/main.ts', 'utf8');
+  it('selects through one delegated focusin listener, after the tap places the caret', () => {
+    expect(main).toMatch(/document\.addEventListener\('focusin'[\s\S]*selectOnFocus\(el\)[\s\S]*setTimeout\(\(\) => document\.activeElement === el && el\.select\(\), 0\)/);
+  });
+  it('leaves a box alone when focus only comes back to it with the app', () => {
+    expect(main).toMatch(/addEventListener\('blur', \(e\) => \{\s*if \(e\.target === window\) refocus = document\.activeElement;/);
+    expect(main).toMatch(/back = el === refocus;[\s\S]*if \(back \|\|/);
   });
 });
