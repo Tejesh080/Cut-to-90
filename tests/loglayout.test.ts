@@ -109,6 +109,8 @@ describe('the words on the log sheet', () => {
     expect(mod.noMatchHtml('paneer tikka', true)).toContain('No match. Try fewer words.');
     expect(mod.noMatchHtml('paneer tikka', true)).toContain('Add "paneer tikka" from label');
     expect(mod.noMatchHtml('x', true)).not.toContain('nutrition label');
+    expect(mod.loadingNote(false)).toBe('Loading foods...');
+    expect(mod.loadingNote(true)).toBe('Foods could not load. Check your connection. Your foods still work.');
   });
 
   it('offers Quick add beside From label when nothing matches, and the form opens with the query as its name', () => {
@@ -122,8 +124,6 @@ describe('the words on the log sheet', () => {
     expect(mod.quickBody()).toContain('name="name" maxlength="60" value="nani ka kadhi chawal"');
     typeInSearch('a"><b');
     expect(mod.quickBody()).toContain('value="a&quot;&gt;&lt;b"');
-    expect(mod.loadingNote(false)).toBe('Loading foods...');
-    expect(mod.loadingNote(true)).toBe('Foods could not load. Check your connection. Your foods still work.');
   });
 
   it('labels the amount box the same on How much? and Edit food, and heads the list More nutrients', () => {
