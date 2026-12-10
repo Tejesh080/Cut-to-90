@@ -111,7 +111,7 @@ export const closesKeyboardOn = (key: string, id: string, composing = false) => 
 
 export const loadingNote = (failed: boolean) => (failed ? 'Foods could not load. Check your connection. Your foods still work.' : 'Loading foods...');
 export const noMatchHtml = (q: string, ready: boolean) =>
-  `${ready ? emptyState('search', 'No match. Try fewer words.') : '<p class="empty"></p>'}<button class="ghost" data-act="fmode" data-k="custom">Add "${esc(q.slice(0, 30))}" from label</button>`;
+  `${ready ? emptyState('search', 'No match. Try fewer words.') : '<p class="empty"></p>'}<div class="chips wrapc nomatch" role="group" aria-label="Add it yourself"><button class="ghost" data-act="fmode" data-k="quick">Quick add "${esc(q.slice(0, 30))}"</button><button class="ghost" data-act="fmode" data-k="custom">Add "${esc(q.slice(0, 30))}" from label</button></div>`;
 
 function resultsHtml() {
   if (!F.q.trim()) {
@@ -203,7 +203,7 @@ export function customBody() {
   <div class="row" style="justify-content:center"><button class="link" data-act="fmode" data-k="search">Back to search</button></div>`;
 }
 export function quickBody() {
-  return `<form data-form="quick" class="form"><label class="full">Name (optional)<input name="name" maxlength="60" placeholder="e.g. Samosa"></label>
+  return `<form data-form="quick" class="form"><label class="full">Name (optional)<input name="name" maxlength="60" value="${esc(F.q.trim().slice(0, 60))}" placeholder="e.g. Samosa"></label>
   <p class="note full" style="margin:-6px 0 0">Name a food to estimate its vitamins</p>
   ${field('kcal', 'Calories (kcal)', 'required')}${field('protein', 'Protein (g)')}${field('carbs', 'Carbs (g)')}${field('fat', 'Fat (g)')}
   <div class="full">${slotChips()}</div><button class="btn wide full">Add</button></form>

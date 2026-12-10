@@ -13,8 +13,13 @@ vi.mock('../src/app', async (orig) => {
 
 // The food views register page listeners when loaded, so give them a page to register on.
 let mod: typeof import('../src/views/food');
+const inputListeners: ((e: unknown) => void)[] = [];
+const typeInSearch = (value: string) => {
+  vi.stubGlobal('window', { setTimeout: () => 0 });
+  for (const f of inputListeners) try { f({ target: { id: 'fq', value } }); } catch { /* other screens' listeners need a page */ }
+};
 beforeAll(async () => {
-  vi.stubGlobal('document', { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, activeElement: null });
+  vi.stubGlobal('document', { addEventListener: (t: string, f: (e: unknown) => void) => void (t === 'input' && inputListeners.push(f)), querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, activeElement: null });
   mod = await import('../src/views/food');
 });
 beforeEach(() => setState(defaultState()));
@@ -106,6 +111,19 @@ describe('the words on the log sheet', () => {
     expect(mod.noMatchHtml('x', true)).not.toContain('nutrition label');
     expect(mod.loadingNote(false)).toBe('Loading foods...');
     expect(mod.loadingNote(true)).toBe('Foods could not load. Check your connection. Your foods still work.');
+  });
+
+  it('offers Quick add beside From label when nothing matches, and the form opens with the query as its name', () => {
+    const nm = mod.noMatchHtml('nani ka <kadhi>', true);
+    expect(nm).toContain('data-act="fmode" data-k="quick">Quick add "nani ka &lt;kadhi&gt;"</button>');
+    expect(nm).toContain('data-k="custom">Add "nani ka &lt;kadhi&gt;" from label');
+    expect(nm).toContain('class="chips wrapc nomatch"');
+    // The query is carried in the sheet's state: open the log sheet, search, then open Quick add.
+    mod.openLog('b');
+    typeInSearch('nani ka kadhi chawal');
+    expect(mod.quickBody()).toContain('name="name" maxlength="60" value="nani ka kadhi chawal"');
+    typeInSearch('a"><b');
+    expect(mod.quickBody()).toContain('value="a&quot;&gt;&lt;b"');
   });
 
   it('labels the amount box the same on How much? and Edit food, and heads the list More nutrients', () => {
