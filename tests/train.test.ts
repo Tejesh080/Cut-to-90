@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { S, setState } from '../src/app';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ACT, ARM_MIN_MS, ARM_MS, S, disarm, setState } from '../src/app';
 import { defaultState, type Session, type SetRow } from '../src/state';
 
 const empty = (n: number): SetRow[] => Array.from({ length: n }, () => ({ kg: '', r: '', ok: 0 }));
@@ -141,6 +141,108 @@ describe('changing an exercise', () => {
     expect(body.indexOf('data-form="exown"')).toBeGreaterThanOrEqual(0);
     expect(body.indexOf('data-form="exown"')).toBeLessThan(body.indexOf('data-act="exto"'));
     expect(body).not.toContain('data-act="exdrop"');
+  });
+});
+
+describe('removing or swapping an exercise with sets done', () => {
+  // One tap on Remove or a swap used to delete the sets already done, with no way back.
+  const done = (n: number): SetRow[] => Array.from({ length: n }, () => ({ kg: 60, r: 8, ok: 1 }));
+  const plan: Session['plan'] = [
+    ['bench', 3, '5-8', 150],
+    ['squat', 3, '5-8', 150],
+  ];
+  const twoDone = () => session({ bench: [...done(2), ...empty(1)], squat: empty(3) }, plan);
+  /** The second tap, after the pause that tells it from a finger that bounced. */
+  const later = () => vi.advanceTimersByTime(ARM_MIN_MS);
+  beforeEach(() => {
+    vi.useFakeTimers();
+    disarm();
+  });
+  afterEach(() => {
+    disarm();
+    vi.useRealTimers();
+  });
+
+  it('says how many done sets would go', async () => {
+    const { exchangeSheet } = await import('../src/views/train');
+    const { body } = exchangeSheet(twoDone(), 'bench');
+    expect(body).toContain('2 sets done. Removing or swapping it deletes them.');
+    expect(body).toContain('>Remove from this workout</button>');
+    expect(exchangeSheet(session({ bench: [...done(1), ...empty(2)], squat: empty(3) }, plan), 'bench').body).toContain('1 set done. Removing or swapping it deletes that set.');
+    expect(exchangeSheet(session({ bench: empty(3), squat: empty(3) }, plan), 'bench').body).not.toContain('done.');
+  });
+
+  it('does not offer to remove the only exercise, and says only swapping it deletes the sets', async () => {
+    const { exchangeSheet } = await import('../src/views/train');
+    const { body } = exchangeSheet(session({ bench: [...done(2), ...empty(1)] }, [['bench', 3, '5-8', 150]]), 'bench');
+    expect(body).toContain('2 sets done. Swapping it deletes them.');
+    expect(body).not.toContain('Removing');
+    expect(body).not.toContain('data-act="exdrop"');
+  });
+
+  it('takes a second tap on Remove, which says what goes with it', async () => {
+    const { exchangeSheet, sureToLose } = await import('../src/views/train');
+    const s = twoDone();
+    expect(sureToLose(s, 'bench', 'exdrop')).toBe(false);
+    expect(s.ex.bench).toHaveLength(3);
+    expect(exchangeSheet(s, 'bench').body).toContain('>Tap again to remove it and 2 done sets</button>');
+    later();
+    expect(sureToLose(s, 'bench', 'exdrop')).toBe(true);
+  });
+
+  it('does not take a quick double tap on Remove as a yes', async () => {
+    const { exchangeSheet, sureToLose } = await import('../src/views/train');
+    const s = twoDone();
+    expect(sureToLose(s, 'bench', 'exdrop')).toBe(false);
+    vi.advanceTimersByTime(ARM_MIN_MS - 1);
+    expect(sureToLose(s, 'bench', 'exdrop')).toBe(false);
+    expect(exchangeSheet(s, 'bench').body).toContain('>Tap again to remove it and 2 done sets</button>');
+    vi.advanceTimersByTime(1);
+    expect(sureToLose(s, 'bench', 'exdrop')).toBe(true);
+  });
+
+  it('takes a second tap on a swap, on the same row, which says so in the colour of a delete', async () => {
+    const { exchangeSheet, sureToLose } = await import('../src/views/train');
+    const s = twoDone();
+    expect(sureToLose(s, 'bench', 'exto|incline')).toBe(false);
+    const { body } = exchangeSheet(s, 'bench');
+    expect(body).toMatch(/data-act="exto" data-k="incline"><b>[^<]*<\/b><small class="armed">Tap again to swap and delete 2 done sets<\/small>/);
+    // Another row arms instead, so only one row ever says "Tap again".
+    later();
+    expect(sureToLose(s, 'bench', 'exto|pushdown')).toBe(false);
+    expect(exchangeSheet(s, 'bench').body.match(/Tap again/g)).toHaveLength(1);
+    later();
+    expect(sureToLose(s, 'bench', 'exto|pushdown')).toBe(true);
+  });
+
+  it('goes ahead on one tap when no set is done', async () => {
+    const { sureToLose } = await import('../src/views/train');
+    expect(sureToLose(session({ bench: empty(3), squat: empty(3) }, plan), 'bench', 'exdrop')).toBe(true);
+    expect(sureToLose(twoDone(), null, 'exto|incline')).toBe(true);
+  });
+});
+
+describe('Discard on a workout', () => {
+  // How the button is drawn again at the first tap and when the 4 s run out is in tests/arm.test.ts.
+  afterEach(() => {
+    disarm();
+    vi.useRealTimers();
+  });
+  it('says Tap again until the 4 seconds run out, then Discard, and a quick double tap does not discard', async () => {
+    vi.useFakeTimers();
+    const { vSession } = await import('../src/views/train');
+    const s = session({ bench: empty(3) }, [['bench', 3, '5-8', 150]]);
+    S.lifts.s1 = s;
+    S.active = 's1';
+    ACT.discard('', {} as HTMLElement, {} as Event);
+    vi.advanceTimersByTime(100);
+    ACT.discard('', {} as HTMLElement, {} as Event);
+    expect(S.lifts.s1).toBeDefined();
+    expect(vSession(s)).toContain('>Tap again to discard</button>');
+    vi.advanceTimersByTime(ARM_MS - 101);
+    expect(vSession(s)).toContain('>Tap again to discard</button>');
+    vi.advanceTimersByTime(1);
+    expect(vSession(s)).toContain('>Discard</button>');
   });
 });
 

@@ -1,6 +1,6 @@
 import { estNote } from '../estimate';
 import { closestFood } from '../ai';
-import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheetClosers, sheetView, tab, toast } from '../app';
+import { S, act, arm, closeSheet, disarm, drawSheet, forms, isArmed, openSheet, render, renderSheet, save, sheetClosers, sheetView, tab, toast } from '../app';
 import { SRC_LABEL, chipLabel, dbReady, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
 import { activePlan, copyEntries, forgetFood, logFood, logPlanMeal, logQuick, peekDay, planDayFor, removeEntry, scaledPlanDay, totals } from '../logic';
 import { lastGrams, frozenQuickList, usedBefore } from '../usage';
@@ -17,7 +17,6 @@ const F = { mode: 'search' as Mode, slot: 'b' as Slot, date: '', q: '', sel: nul
 let results: Food[] = [];
 /** "Most used" and recents in the order they had when the sheet opened, so rows stay put while adding. */
 const quick = frozenQuickList();
-let forgetArm = false;
 let dbError = false;
 
 export function openLog(slot: Slot, date = today()) {
@@ -157,7 +156,7 @@ function detailBody() {
   <div class="row" style="justify-content:center;margin-top:4px"><button class="link" data-act="fmode" data-k="search">Back to search</button>${
     S.myFoods.find((m) => m.id === f.id)?.recipe ? '<button class="link" data-act="redit">Edit recipe</button>' : ''
   }${
-    S.myFoods.some((m) => m.id === f.id) ? `<button class="link danger" data-act="fforget">${forgetArm ? 'Tap again to delete' : 'Delete from my foods'}</button>` : ''
+    S.myFoods.some((m) => m.id === f.id) ? `<button class="link danger" data-act="fforget">${isArmed('fforget') ? 'Tap again to delete' : 'Delete from my foods'}</button>` : ''
   }</div>
   <h3 style="font-size:19px;margin-top:8px">Vitamins and minerals</h3><div id="fmic">${nutriKv(forGrams(f, F.grams))}</div>
   ${f.src === 'r' ? '<p class="note">Home recipe estimate, worked out from USDA ingredients for a typical home version.</p>' : ''}
@@ -265,7 +264,7 @@ document.addEventListener('input', (e) => {
 });
 
 function pick(f: Food) {
-  forgetArm = false;
+  disarm('fforget');
   F.sel = f;
   F.grams = lastGrams(S.used, f);
   setMode('detail');
@@ -274,6 +273,7 @@ function pick(f: Food) {
 export const selectedFood = () => F.sel;
 /** Shows a food's amount screen in the food sheet, for logging it to the meal the sheet was opened for. */
 export function showFood(f: Food) {
+  disarm('fforget');
   F.sel = f;
   F.grams = lastGrams(S.used, f);
   F.mode = 'detail';
@@ -334,16 +334,7 @@ act({
   },
   fforget() {
     const f = F.sel;
-    if (!f) return;
-    if (!forgetArm) {
-      forgetArm = true;
-      renderSheet();
-      setTimeout(() => {
-        forgetArm = false;
-      }, 4000);
-      return;
-    }
-    forgetArm = false;
+    if (!f || !arm('fforget', drawSheet('food', '[data-act="fforget"]'))) return;
     forgetFood(f.id);
     save();
     toast(`Deleted ${f.name}. Meals you already logged keep it.`);

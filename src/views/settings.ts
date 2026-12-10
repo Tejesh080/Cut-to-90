@@ -1,5 +1,5 @@
 import { remindCard } from './remind';
-import { S, act, closeSheet, flushSave, forms, go, openSheet, render, reportError, save, setState, sheetClosers, sheetView, toast, view } from '../app';
+import { S, act, arm, closeSheet, drawTab, flushSave, forms, go, isArmed, openSheet, render, reportError, save, setState, sheetClosers, sheetView, toast, view } from '../app';
 import { ACTIVITY, DIETS, PACES, calcTargets, calculatedTargets, checkCustomTargets, dietOf, kcalFloor, profileTargets, slowAtFloor, type Diet, type Profile, type Sex, type Targets } from '../nutrients';
 import { backupSummary, defaultState, isValidBackup, migrate, type BackupSummary, type State } from '../state';
 import { haptic, isNative, saveText, setHaptics } from '../native';
@@ -11,7 +11,6 @@ const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
 
 let sexPick: Sex = 'm';
 let dietPick: Diet | null = null;
-let wipeArm = false;
 
 const sexSeg = () =>
   `<div class="full"><small id="sexl">Sex (for energy and nutrient targets)</small><div class="seg" role="group" aria-labelledby="sexl" style="margin-top:4px">${(['m', 'f'] as Sex[])
@@ -163,7 +162,8 @@ function vSettings() {
   <p class="note" style="margin-top:6px">Every logged food with its date, meal, grams, calories and macros, as a CSV file for Excel, Google Sheets or your dietitian.</p>
   <div class="row" style="margin-top:10px"><button class="ghost" data-act="pickfile" data-k="importcsv">Import from another app</button><input id="importcsv" type="file" accept=".csv,text/csv,text/comma-separated-values,text/plain" hidden></div>
   <p class="note" style="margin-top:6px">Workouts from a Strong or Hevy export, or meals by day from a MyFitnessPal nutrition export. Importing the same file twice adds nothing new.</p>
-  <div class="row" style="margin-top:10px"><button class="ghost danger" data-act="wipe">${wipeArm ? 'Tap again to delete everything' : 'Delete all my data'}</button></div></div>
+  <div id="wipe"><div class="row" style="margin-top:10px"><button class="ghost danger" data-act="wipe">${isArmed('wipe') ? 'Tap again to delete everything' : 'Delete all my data'}</button></div>
+  ${isArmed('wipe') ? '<p class="warn">This cannot be undone. Save a backup first if you might want it back.</p>' : ''}</div></div>
   <div class="card" style="margin-top:16px"><h3>About</h3>
   <p>Cals and Reps ${esc(VERSION)}. Food data: USDA FoodData Central (SR Legacy and FNDDS 2021 to 2023, public domain). Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024). Paneer: Indian Food Composition Tables 2017 (ICMR-NIN). Barcode data: Open Food Facts (Open Database Licence). Exercise photos: Free Exercise DB (public domain). Technique videos are played from YouTube and belong to their creators. Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020.</p>
   <p class="note">General fitness and wellness information only. Not a medical device and not medical advice. <a href="privacy.html">Privacy policy</a></p></div></section>`;
@@ -322,13 +322,7 @@ act({
     go('today');
   },
   wipe() {
-    if (!wipeArm) {
-      wipeArm = true;
-      render(true);
-      setTimeout(() => (wipeArm = false), 4000);
-      return;
-    }
-    wipeArm = false;
+    if (!arm('wipe', drawTab('settings', '#wipe'))) return;
     setState(defaultState());
     void flushSave().then(() => {
       toast('All data deleted');

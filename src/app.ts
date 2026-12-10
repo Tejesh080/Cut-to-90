@@ -239,6 +239,104 @@ export function closeSheet() {
   } else el.innerHTML = '';
   lastFocus?.focus?.({ preventScroll: true });
 }
+
+// ---------- two-tap buttons ----------
+/** How long a button that deletes something waits for its second tap. */
+export const ARM_MS = 4000;
+/** A second tap sooner than this is a finger that bounced or a key held down, not a yes: the button keeps waiting. */
+export const ARM_MIN_MS = 400;
+let armed: { key: string; at: number; timer: ReturnType<typeof setTimeout>; redraw: () => void } | null = null;
+/** True while the button for `key` waits for its second tap, so it says "Tap again to ...". */
+export const isArmed = (key: string) => armed?.key === key;
+/** Puts a waiting button back without drawing it, for a sheet about to be drawn anyway. Only keys starting with `start`. */
+export function disarm(start = '') {
+  if (!armed?.key.startsWith(start)) return;
+  clearTimeout(armed.timer);
+  armed = null;
+}
+const inPage = () => typeof document !== 'undefined';
+const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '');
+
+/**
+ * Runs `redraw` and keeps focus on the button that had it. A button drawn again is a new element, so focus would
+ * fall to the page: a screen reader would not read the button's new "Tap again ..." label, and a keyboard or switch
+ * user would have to find the button again within the 4 s. The new button is found by the same data-act and data-k.
+ * Focus the redraw put somewhere on purpose is left there.
+ */
+export function keepFocus(redraw: () => void) {
+  const was = document.activeElement as HTMLElement | null;
+  const act = was?.dataset?.act;
+  const k = was?.dataset?.k;
+  redraw();
+  if (!act || was?.isConnected) return;
+  const now = document.activeElement as HTMLElement | null;
+  if (now && now !== document.body && !now.classList?.contains('sheet-p')) return;
+  const root = (sheet && $('#sheet')) || document;
+  const twin = [...root.querySelectorAll<HTMLElement>('[data-act]')].find((el) => el.dataset.act === act && el.dataset.k === k);
+  twin?.focus({ preventScroll: true });
+}
+
+/**
+ * A button that deletes or resets something takes two taps. The first arms `key`, draws the button again with
+ * `redraw` (it says "Tap again to ..." while isArmed(key)), gives a warning buzz and returns false. A second tap
+ * within 4 s returns true, and the caller goes ahead. After 4 s the button goes back and is drawn again, so it never
+ * says "Tap again" when a tap would only arm it again. One button waits at a time: arming another puts the first
+ * back. `redraw` is drawTab() or drawSheet(), which draw only the button, never a box that is being typed in.
+ */
+export function arm(key: string, redraw: () => void): boolean {
+  if (armed?.key === key) {
+    if (performance.now() - armed.at < ARM_MIN_MS) return false;
+    disarm();
+    return true;
+  }
+  const before = armed?.redraw;
+  disarm();
+  armed = {
+    key,
+    at: performance.now(), // not Date.now(): the phone's clock can be set back between two taps
+    redraw,
+    timer: setTimeout(() => {
+      armed = null;
+      if (inPage()) keepFocus(redraw);
+    }, ARM_MS),
+  };
+  if (inPage()) {
+    haptic('warning');
+    keepFocus(() => {
+      before?.();
+      redraw();
+    });
+  }
+  return false;
+}
+
+/**
+ * Puts back the parts of `root` that match `sel` from `html`, a fresh render of it, where they changed. The rest is
+ * left as it is, so a box keeps what was typed in it, a video keeps playing and the scroll stays put. False when the
+ * parts do not pair up one to one.
+ */
+function patch(root: ParentNode, html: string, sel: string) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const live = root.querySelectorAll(sel);
+  const fresh = tpl.content.querySelectorAll(sel);
+  if (live.length !== fresh.length) return false;
+  live.forEach((el, i) => el.outerHTML !== fresh[i].outerHTML && el.replaceWith(fresh[i]));
+  return true;
+}
+/** A redraw for arm() on screen `t`: draws again what matches `sel` (the button, and a note that goes with it) while that screen shows. */
+export const drawTab = (t: Tab, sel: string) => () => {
+  const v = $('#view');
+  if (tab !== t || !v || patch(v, views[t]!(), sel)) return;
+  render(); // waits while a box on the screen is being typed in
+};
+/** A redraw for arm() in sheet `k`: draws again what matches `sel` while that sheet is open. */
+export const drawSheet = (k: string, sel: string) => () => {
+  const b = $('#sheet .sheet-b');
+  if (sheet !== k || !b || patch(b, sheets[k]().body, sel) || typing()) return;
+  renderSheet();
+};
+
 act({
   closesheet: () => closeSheet(),
   sheetbg: (_k, el, e) => {
