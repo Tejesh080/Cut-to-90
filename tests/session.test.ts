@@ -117,6 +117,16 @@ describe('training week strip', () => {
   });
 });
 
+describe('training week before the person started', () => {
+  it('never marks a gym day before the start as missed', async () => {
+    const { trainWeek } = await import('../src/views/train');
+    const w = trainWeek('2026-12-11', [0, 1, 3, 4], new Set(), '2026-12-11');
+    expect(w.some((d) => d.cls.includes('miss') || d.label.includes('missed'))).toBe(false);
+    const later = trainWeek('2026-12-11', [0, 1, 3, 4], new Set(), '2026-12-01');
+    expect(later[0].cls).toBe('gym miss');
+  });
+});
+
 describe('sets and reps label', () => {
   it('keeps the numbers on one line and only lets "each leg" wrap', async () => {
     const { setsReps } = await import('../src/views/train');

@@ -1,5 +1,5 @@
 import { S } from '../app';
-import { dayTotals, isGymSession, nextDay, peekDay, planDayFor, sessions } from '../logic';
+import { dayTotals, firstDay, isGymSession, nextDay, peekDay, planDayFor, sessions } from '../logic';
 import { META, hasGap, microAmount, microTargets, shownAmount, val, type NKey, type NVec } from '../nutrients';
 import { tookMinutes } from '../session';
 import { SLOTS, type Entry, type Session, type Slot } from '../state';
@@ -39,21 +39,25 @@ export interface WeekDay {
   kcal: number;
   protein: number;
   isToday: boolean;
+  /** A day before the person's first log, weigh-in or workout. */
+  before: boolean;
 }
 /**
  * What a screen reader says for a day in the week strip. It starts with the date number shown on the button (the
  * weekday letter is hidden from it), so a voice user can say "tap 24".
  */
 export function dayButtonLabel(w: WeekDay): string {
+  if (w.before) return `${nice(w.date)}, before you started`;
   const missed = !w.isToday && w.kcal === 0;
   return `${nice(w.date)}${w.isToday ? ', today' : ''}, ${missed ? 'nothing logged' : fmt(w.kcal) + ' kcal'}`;
 }
 /** Seven days ending on `end` (today unless another day is being looked at), oldest first, with what was eaten on each. */
 export function weekStrip(todayIso: string, end = todayIso): WeekDay[] {
+  const first = firstDay(todayIso);
   return Array.from({ length: 7 }, (_, i) => {
     const d = addDays(end, i - 6);
     const t = dayTotals(d);
-    return { date: d, letter: DAYS[planDayFor(d)][0], day: parseDate(d).getDate(), kcal: val(t, 'kcal'), protein: val(t, 'protein'), isToday: d === todayIso };
+    return { date: d, letter: DAYS[planDayFor(d)][0], day: parseDate(d).getDate(), kcal: val(t, 'kcal'), protein: val(t, 'protein'), isToday: d === todayIso, before: d < first };
   });
 }
 

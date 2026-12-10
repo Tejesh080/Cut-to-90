@@ -62,7 +62,7 @@ function weekHtml(d: string) {
     T = S.targets.kcal;
   const btns = days
     .map((w, i) => {
-      const missed = !w.isToday && w.kcal === 0;
+      const missed = !w.before && !w.isToday && w.kcal === 0;
       const label = dayButtonLabel(w);
       const id = `wk${i}`;
       const cls = `${w.date === d ? 'now' : ''}${w.isToday ? ' tdy' : ''}`;
