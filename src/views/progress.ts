@@ -16,6 +16,7 @@ import { checkIn, checkinCard } from './checkin';
 import { statBlock, statGrid } from './statblock';
 import { chipRow } from './train';
 import { openWeight } from './weight';
+import { openSteps } from './steps';
 
 /** `warnings` is off when the weekly check-in is showing, which gives the same advice. */
 export function weightCard(warnings = true) {
@@ -95,15 +96,23 @@ function trendCard() {
   <p id="tday" class="tday" aria-live="polite">${dayLine(pts)}</p>`}</section>`;
 }
 
+/** The small button at the end of the picked day's line: opens that day where its numbers can be seen or changed. Nothing for a day with nothing logged. */
+export function dayButton(m: Metric, p: TrendPt) {
+  if (p.v == null) return '';
+  const say = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(parseDate(p.d));
+  const [act, text] = m === 'w' ? ['tdweight', 'Change weigh-in'] : m === 's' ? ['tdsteps', 'Open steps'] : ['tdday', 'Open day'];
+  return ` <button class="link" data-act="${act}" data-k="${esc(p.d)}">${text}<span class="sr">: ${say}</span></button>`;
+}
+
 export function dayLine(pts: TrendPt[]) {
   if (sel < 0 || sel >= pts.length) return metric === 'w' ? 'Dots: weigh-ins. Line: 7-day average. Drag to see a day.' : `Dashed line: ${goalWord()}. Drag to see a day.`;
   const p = pts[sel],
     T = target();
   const day = `${DAYS[(parseDate(p.d).getDay() + 6) % 7]} ${nice(p.d)}`;
   const n = (s: string | number) => `<span class="num">${s}</span>`;
-  if (metric === 'w') return `<b>${day}</b> · ${p.v != null ? `${n(p.v.toFixed(1))} kg` : 'no weigh-in'}${p.a != null ? ` · average ${n(p.a.toFixed(1))} kg` : ''}`;
+  if (metric === 'w') return `<b>${day}</b> · ${p.v != null ? `${n(p.v.toFixed(1))} kg` : 'no weigh-in'}${p.a != null ? ` · average ${n(p.a.toFixed(1))} kg` : ''}${dayButton(metric, p)}`;
   if (p.v == null) return `<b>${day}</b> · nothing logged`;
-  return `<b>${day}</b> · ${n(fmt(p.v))} ${unit()} · ${n(Math.round((p.v / T!) * 100))}% of ${goalWord()}`;
+  return `<b>${day}</b> · ${n(fmt(p.v))} ${unit()} · ${n(Math.round((p.v / T!) * 100))}% of ${goalWord()}${dayButton(metric, p)}`;
 }
 
 export { niceStep };
@@ -273,6 +282,14 @@ function setSel(i: number, s: SVGSVGElement) {
 }
 
 act({
+  async tdday(k) {
+    // Today is loaded when the button is tapped; it is already part of the app, so this is instant.
+    const { showDay } = await import('./today');
+    showDay(k);
+    go('today');
+  },
+  tdsteps: (k) => openSteps(k),
+  tdweight: (k) => openWeight(k),
   tmetric(k) {
     metric = k as Metric;
     sel = -1;
