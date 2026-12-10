@@ -280,6 +280,52 @@ describe('dashboard tiles', () => {
     expect(latestWeight('2026-11-25')).toEqual({ date: '2026-11-24', kg: 96.4 });
     expect(latestWeight('2026-11-01')).toBeNull();
   });
+  it('removes a weigh-in so the latest one falls back to the one before', async () => {
+    const { S } = await import('../src/app');
+    const { latestWeight } = await import('../src/views/todaybits');
+    const { clearWeight } = await import('../src/views/weight');
+    S.weights = { '2026-11-24': 96.4, '2026-11-26': 95.9 };
+    expect(clearWeight(S, '2026-11-26')).toBe(true);
+    expect(S.weights['2026-11-26']).toBeUndefined();
+    expect(latestWeight('2026-11-26')).toEqual({ date: '2026-11-24', kg: 96.4 });
+    expect(clearWeight(S, '2026-11-26')).toBe(false);
+  });
+  it('offers Remove only on the weigh-in sheet of a day that has one', async () => {
+    const { S } = await import('../src/app');
+    const { weightBody, openWeight } = await import('../src/views/weight');
+    S.weights = { '2026-11-24': 96.4 };
+    expect(weightBody('2026-11-24')).toContain('data-act="wsdel"');
+    expect(weightBody('2026-11-25')).not.toContain('wsdel');
+    expect(weightBody('2026-11-25')).toContain('placeholder="e.g. 96.4"');
+    expect(typeof openWeight).toBe('function');
+  });
+  it('names the weigh-in sheet for what it does', async () => {
+    const { S } = await import('../src/app');
+    const { weightSheet } = await import('../src/views/weight');
+    S.weights = { '2026-11-24': 96.4 };
+    expect(weightSheet('2026-11-24').title).toBe('Change weigh-in');
+    expect(weightSheet('2026-11-25').title).toBe('Log weight');
+  });
+  it('lists weigh-ins as buttons that open the sheet, 14 at a time, with no one-tap delete', async () => {
+    const { S } = await import('../src/app');
+    const { weighList } = await import('../src/views/progress');
+    const w: Record<string, number> = {};
+    for (let i = 0; i < 100; i++) w[new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10)] = 90 + (i % 5) / 10;
+    S.weights = w;
+    const h = weighList();
+    expect(h).toContain('Show older weigh-ins');
+    expect(h).not.toContain('data-act="wdel"');
+    expect(h.match(/data-act="wedit"/g)).toHaveLength(14);
+    expect(h).toContain('data-k="2026-04-10"');
+    expect(h).not.toContain('<details open');
+  });
+  it('draws the weigh-in list open once it has been used', async () => {
+    const { S } = await import('../src/app');
+    const { weighList } = await import('../src/views/progress');
+    S.weights = { '2026-11-24': 96.4 };
+    expect(weighList(true)).toContain('<details open');
+    expect(weighList(false)).not.toContain('<details open');
+  });
   it('lists which of the seven days ending on a day had their steps ticked', async () => {
     const { S } = await import('../src/app');
     const { stepWeek } = await import('../src/steps');
