@@ -318,3 +318,29 @@ describe('type scale', () => {
     expect(w.filter((v) => !['500', '600', '700', 'inherit', 'normal'].includes(v))).toEqual([]);
   });
 });
+
+describe('tab bar and header show where you are', () => {
+  it('draws a pill behind the active tab that slides in 200 ms and follows the theme through tokens', () => {
+    const ind = rule('.tabs .ind');
+    expect(ind).not.toContain('display:none');
+    expect(ind).toMatch(/width:56px/);
+    expect(ind).toMatch(/height:30px/);
+    expect(ind).toContain('var(--panel2)');
+    expect(ind).toContain('var(--ti,0)');
+    expect(ind).toMatch(/transition:[^;]*200ms/);
+    expect(ind).toContain('pointer-events:none');
+    expect(rule('.tabs.noind .ind')).toContain('opacity:0');
+  });
+  it('has no slide under reduced motion', () => {
+    expect(css).toMatch(/prefers-reduced-motion:reduce\)\{\*,\*::before,\*::after\{animation:none!important;transition:none!important\}/);
+  });
+  it('fades a hairline under the header once the page has scrolled past 4 px', async () => {
+    const { headScrolled, SCROLLED_PX } = await import('../src/app');
+    expect(SCROLLED_PX).toBe(4);
+    expect(headScrolled(4)).toBe(false);
+    expect(headScrolled(5)).toBe(true);
+    expect(rule('.top::after')).toContain('var(--line)');
+    expect(rule('.top::after')).toMatch(/transition:opacity 160ms/);
+    expect(rule('.top.scrolled::after')).toContain('opacity:1');
+  });
+});
