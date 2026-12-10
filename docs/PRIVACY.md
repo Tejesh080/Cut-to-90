@@ -45,7 +45,7 @@ Reminders (weigh-in, food log, gym days) are off unless you turn them on in Sett
 ## Your control
 
 - **Back up:** Settings, Save backup (Download backup on the website) saves a copy of your data as a file you control. In the Android app you choose where it goes, such as Google Drive or your phone's Files.
-- **Export:** Settings, Food log as a spreadsheet saves your food log as a CSV file you control.
+- **Export:** Settings, Export food log saves your food log as a CSV file you control.
 - **Delete:** Settings, Delete all my data erases everything the app has stored on the device. Uninstalling the app or clearing site data also removes it.
 
 ## Health information
