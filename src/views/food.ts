@@ -1,3 +1,4 @@
+import { emptyState } from '../illustrations';
 import { estNote } from '../estimate';
 import { closestFood } from '../ai';
 import { S, act, arm, closeSheet, disarm, drawSheet, forms, isArmed, openSheet, render, renderSheet, save, sheetClosers, sheetView, tab, toast } from '../app';
@@ -110,7 +111,7 @@ export const closesKeyboardOn = (key: string, id: string, composing = false) => 
 
 export const loadingNote = (failed: boolean) => (failed ? 'Foods could not load. Check your connection. Your foods still work.' : 'Loading foods...');
 export const noMatchHtml = (q: string, ready: boolean) =>
-  `<p class="empty">${ready ? 'No match. Try fewer words.' : ''}</p><button class="ghost" data-act="fmode" data-k="custom">Add "${esc(q.slice(0, 30))}" from label</button>`;
+  `${ready ? emptyState('search', 'No match. Try fewer words.') : '<p class="empty"></p>'}<button class="ghost" data-act="fmode" data-k="custom">Add "${esc(q.slice(0, 30))}" from label</button>`;
 
 function resultsHtml() {
   if (!F.q.trim()) {
