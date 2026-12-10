@@ -221,14 +221,14 @@ export function vProgress() {
   <div class="sec"><h2>Weight</h2></div>
   ${weightCard(!ck)}
   <div class="sec"><h2>Strength</h2></div>
-  <div class="card" style="margin-top:12px"><p class="note" style="margin:0 0 6px">Estimated 1-rep max</p>${lifts || emptyState('rack', 'Finish a workout to start tracking your main lifts.')}</div>
+  <div class="card" style="margin-top:12px"><p class="note" style="margin:0 0 6px">Estimated 1-rep max</p>${lifts || emptyState('rack', 'Finish a workout to start tracking your main lifts.', { label: 'Go to Train', act: 'goTrain' })}</div>
   <div class="sec"><h2>Workouts</h2></div>
   <div class="card" style="margin-top:12px">${done.length ? `<ul class="list">${done.slice(0, pastShown).map((s) => {
     const sets = Object.values(s.ex).flat().filter((x) => x.ok),
       vol = sum(sets, (x) => (+x.kg || 0) * (+x.r || 0));
     const right = isGymSession(s) ? `${sets.length} set${sets.length === 1 ? '' : 's'}<br><small>${fmt(vol)} kg moved</small>` : `${s.min ?? 0} min<br><small>Activity</small>`;
     return `<li><button class="row sb pastw" data-act="pastw" data-k="${esc(s.id)}" aria-label="Open ${esc(sessionName(s))}, ${nice(s.date, true)}"><span><b>${esc(sessionName(s))}</b><br><small>${nice(s.date, true)}</small></span><span style="text-align:right">${right}</span></button></li>`;
-  }).join('')}</ul>${done.length > pastShown ? `<button class="ghost wide" data-act="pastmore" style="margin-top:10px">Show older (${done.length - pastShown} more)</button>` : ''}` : emptyState('workout', 'No workouts yet. Workouts and activities you log show here.')}</div></section>`;
+  }).join('')}</ul>${done.length > pastShown ? `<button class="ghost wide" data-act="pastmore" style="margin-top:10px">Show older (${done.length - pastShown} more)</button>` : ''}` : emptyState('workout', 'No workouts yet. Workouts and activities you log show here.', { label: 'Log a walk or sport', act: 'actopen' })}</div></section>`;
 }
 
 // ---------- chart events ----------

@@ -5,7 +5,8 @@ import { val } from '../nutrients';
 import { SLOT_NAME, type Entry } from '../state';
 import { DAYS, addDays, clock12, dayLabel, dowOf, esc, fmt, today } from '../util';
 import { haptic } from '../native';
-import { showDay } from './today';
+import { showDay, slotNow } from './today';
+import { openLog } from './food';
 import { amountText } from './todaybits';
 
 // The food log sheet: the last week at a glance, then every day with what was eaten and when.
@@ -46,17 +47,22 @@ function barsHtml(t: string, all: LogDay[]) {
     .join('')}</div>`;
 }
 
-sheetView('foodlog', () => {
+export const foodLogSheet = () => {
   const t = today();
   const all = logDays();
-  if (!all.length) return { title: 'Food log', body: emptyState('food', 'Nothing logged yet. Every food you log shows up here, day by day, and you can change any of it later.') };
+  if (!all.length) return { title: 'Food log', body: emptyState('food', 'Nothing logged yet. Every food you log shows up here, day by day, and you can change any of it later.', { label: 'Log food', act: 'fllog' }) };
   const w = weekSummary(t);
   const head = `<div class="card flsum"><div><small>Last 7 days, daily average</small><b class="num">${fmt(w.kcal)}<small> kcal</small></b><small class="num">${w.protein} g protein · ${w.days} of 7 days logged</small></div>${barsHtml(t, all)}</div>`;
   const more = all.length > shown ? `<button class="ghost wide" data-act="flmore" style="margin-top:14px">Show older days</button>` : '';
   return { title: 'Food log', sub: 'Tap a food to change it', body: `${head}${all.slice(0, shown).map((d) => dayHtml(d, t)).join('')}${more}` };
-});
+};
+sheetView('foodlog', foodLogSheet);
 
 act({
+  fllog() {
+    closeSheet();
+    openLog(slotNow(), today());
+  },
   flmore() {
     shown += STEP;
     renderSheet();
