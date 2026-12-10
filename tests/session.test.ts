@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Session, SetRow } from '../src/state';
 import type { Prescription } from '../src/data/workouts';
-import { carryWeight, fillWeight, setText, restLeft, sessionProgress, sessionPrs, nextStep, nextWeight, restAlert, rirOf, sessionSummary } from '../src/session';
+import { afterTick, carryWeight, fillWeight, setText, restLeft, sessionProgress, sessionPrs, nextOpenSet, nextStep, nextWeight, restAlert, restNext, rirOf, sessionSummary } from '../src/session';
 
 const PLAN: Prescription[] = [
   ['bench', 2, '5-8', 150],
@@ -191,12 +191,99 @@ describe('changing a workout while doing it', () => {
 
 describe('rest alert while the app is in the background', () => {
   it('plans an alert at the end of a rest that is still running', () => {
-    expect(restAlert({ end: 100_000, total: 90, name: 'Bench press' }, 40_000)).toEqual({ at: 100_000, title: 'Rest over', body: 'Next set of Bench press' });
+    expect(restAlert({ end: 100_000, total: 90, name: 'Bench press' }, 40_000)).toEqual({ at: 100_000, title: 'Rest over', body: 'Next: Bench press' });
+    // After the last set of all, the rest leads to the walk, which has no sets.
+    expect(restAlert({ end: 100_000, total: 90, name: 'the walk' }, 40_000)?.body).toBe('Next: the walk');
   });
   it('plans nothing when there is no rest, it is over, or it was already shown', () => {
     expect(restAlert(null, 0)).toBeNull();
     expect(restAlert({ end: 100_000, total: 90, name: 'Squat' }, 100_000)).toBeNull();
     expect(restAlert({ end: 100_000, total: 90, name: 'Squat', done: true }, 50_000)).toBeNull();
+  });
+});
+
+describe('what comes after a ticked set', () => {
+  const plan: Prescription[] = [
+    ['bench', 4, '5-8', 150],
+    ['row', 3, '6-10', 120],
+  ];
+  // `done` of `n` sets ticked, in order.
+  const rows = (done: number, n: number): SetRow[] => Array.from({ length: n }, (_, i) => set(60, 8, i < done ? 1 : 0));
+
+  it('names the next exercise once the one just done has no sets left', () => {
+    const s = sess('a', '2026-12-10', { bench: rows(4, 4), row: rows(0, 3) }, 0);
+    expect(restNext(s, plan, 'bench')).toBe('row');
+  });
+  it('stays on the exercise just done while it has sets left', () => {
+    const s = sess('a', '2026-12-10', { bench: rows(2, 4), row: rows(0, 3) }, 0);
+    expect(restNext(s, plan, 'bench')).toBe('bench');
+  });
+  it('in a superset, goes back to the first exercise after the second, and on to the second after the first', () => {
+    const ss: Prescription[] = [['bench', 3, '5-8', 150, 1], ['row', 3, '6-10', 120], ['curl', 3, '8-12', 60]];
+    const s = sess('a', '2026-12-10', { bench: rows(1, 3), row: rows(1, 3), curl: rows(0, 3) }, 0);
+    expect(restNext(s, ss, 'row')).toBe('bench');
+    expect(restNext(s, ss, 'bench')).toBe('row');
+    // Once the first is done, the second carries on by itself, then the workout moves on.
+    s.ex.bench = rows(3, 3);
+    expect(restNext(s, ss, 'row')).toBe('row');
+    s.ex.row = rows(3, 3);
+    expect(restNext(s, ss, 'row')).toBe('curl');
+  });
+  it('in three or more exercises paired in a row, goes back to the first after the last', () => {
+    const ss: Prescription[] = [['bench', 3, '5-8', 150, 1], ['row', 3, '6-10', 120, 1], ['curl', 3, '8-12', 60]];
+    const s = sess('a', '2026-12-10', { bench: rows(1, 3), row: rows(1, 3), curl: rows(1, 3) }, 0);
+    expect(restNext(s, ss, 'bench')).toBe('row');
+    expect(restNext(s, ss, 'row')).toBe('curl');
+    expect(restNext(s, ss, 'curl')).toBe('bench');
+    // One that is done is passed over.
+    s.ex.row = rows(3, 3);
+    expect(restNext(s, ss, 'bench')).toBe('curl');
+  });
+  it('comes back to a skipped exercise once the one just done is finished, and names nothing when all are done', () => {
+    const s = sess('a', '2026-12-10', { bench: rows(0, 4), row: rows(3, 3) }, 0);
+    expect(restNext(s, plan, 'row')).toBe('bench');
+    s.ex.bench = rows(4, 4);
+    expect(restNext(s, plan, 'bench')).toBeNull();
+  });
+  it('finds the next set to do, on the exercise asked for first', () => {
+    const s = sess('a', '2026-12-10', { bench: rows(1, 4), row: rows(0, 3) }, 0);
+    expect(nextOpenSet(s, plan)).toEqual(['bench', 1]);
+    // Bench was left for later: the next set of the row comes before going back to it.
+    s.ex.bench = rows(0, 4);
+    s.ex.row = rows(1, 3);
+    expect(nextOpenSet(s, plan, 'row')).toEqual(['row', 1]);
+    expect(nextOpenSet(s, plan)).toEqual(['bench', 0]);
+    s.ex.row = rows(3, 3);
+    expect(nextOpenSet(s, plan, 'row')).toEqual(['bench', 0]);
+    s.ex.bench = rows(4, 4);
+    expect(nextOpenSet(s, plan)).toBeNull();
+  });
+
+  // What the screen does after a tick: rest or go straight on, what the rest names, and where the page goes.
+  it('within one exercise, rests, names it and brings its next set into view under the open question', () => {
+    const s = sess('a', '2026-12-10', { bench: rows(1, 4), row: rows(0, 3) }, 0);
+    expect(afterTick(s, plan, 'bench', true)).toEqual({ to: 'bench', name: 'Barbell bench press', jump: false, show: ['bench', 1], wait: false });
+  });
+  it('after the last set of an exercise, keeps the reps left question in view until it is answered', () => {
+    const s = sess('a', '2026-12-10', { bench: rows(4, 4), row: rows(0, 3) }, 0);
+    // The next set is the row's first, far below: moving there now would leave the question unanswered off screen.
+    expect(afterTick(s, plan, 'bench', true)).toEqual({ to: 'row', name: 'Bent over barbell row', jump: false, show: ['row', 0], wait: true });
+    // A timed exercise asks nothing, so the page moves on straight away.
+    expect(afterTick(s, plan, 'bench', false).wait).toBe(false);
+  });
+  it('in a superset, goes straight on after the first without a rest, and rests after the second, both waiting on the question', () => {
+    const ss: Prescription[] = [['bench', 3, '5-8', 150, 1], ['row', 3, '6-10', 120], ['curl', 3, '8-12', 60]];
+    const s = sess('a', '2026-12-10', { bench: rows(1, 3), row: rows(0, 3), curl: rows(0, 3) }, 0);
+    expect(afterTick(s, ss, 'bench', true)).toEqual({ to: 'row', name: 'Bent over barbell row', jump: true, show: ['row', 0], wait: true });
+    s.ex.row = rows(1, 3);
+    expect(afterTick(s, ss, 'row', true)).toEqual({ to: 'bench', name: 'Barbell bench press', jump: false, show: ['bench', 1], wait: true });
+    // Answered, the page goes on to the first exercise's next set.
+    expect(afterTick(s, ss, 'row', false).wait).toBe(false);
+  });
+  it('after the very last set, the rest leads to the walk and the page to the Finish button', () => {
+    const s = sess('a', '2026-12-10', { bench: rows(4, 4), row: rows(3, 3) }, 0);
+    expect(afterTick(s, plan, 'row', true)).toEqual({ to: null, name: 'the walk', jump: false, show: null, wait: true });
+    expect(afterTick(s, plan, 'row', false).wait).toBe(false);
   });
 });
 

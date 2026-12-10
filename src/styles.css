@@ -525,6 +525,12 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .set{display:grid;grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:center}
 .set input{text-align:center;font-weight:600;padding:8px;min-height:44px}
 .set>span{font-size:15px;font-weight:600;color:var(--mute);text-align:center}
+/* A done set's number, with its reps left under it once given ("2 left"); a tap asks for them. The label grows only a little, so it stays in its column. */
+.set>.setn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;padding:0;border:0;background:none;font-size:15px;font-weight:600;line-height:1;color:var(--mute)}
+.setn small{font-size:calc(11px * min(var(--ts,1), 1.15) / var(--ts,1));font-weight:500;white-space:nowrap}
+/* After a tick the next set, the reps left question or Finish scrolls just into view, clear of the tab bar, and of the rest bar while it shows. */
+.set,.rirq,.sfin{scroll-margin-bottom:calc(84px + var(--safe-b))}
+body.resting :is(.set,.rirq,.sfin){scroll-margin-bottom:calc(180px + var(--safe-b))}
 .seth{font-size:12px;color:var(--mute);font-weight:500}
 .player{position:relative;aspect-ratio:16/9;margin-top:12px;border-radius:16px;overflow:hidden;background:#0b0d10;cursor:pointer;border:0;padding:0;width:100%;display:block}
 .player i{position:absolute;inset:0;background-size:200% 100%;background-repeat:no-repeat;background-position:0 50%}
@@ -599,6 +605,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .sp1 .spt{margin-left:auto;font-size:13px;font-weight:600;color:var(--ink);background:var(--panel);padding:4px 10px;border-radius:12px}
 .sprog .prog{margin:12px 0 8px}
 .sprog small{display:block}
+.sprog .spfin{margin-top:12px}
 .exn{display:block;font-size:12px;font-weight:600;color:var(--mute);margin-bottom:4px;font-variant-numeric:tabular-nums}
 .ex{transition:box-shadow 300ms var(--gentle)}
 .ex.cur{box-shadow:0 0 0 1.5px var(--ink)}
