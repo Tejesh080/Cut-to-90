@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EX } from '../src/data/workouts';
+import { today } from '../src/util';
 import { EMPTY_KINDS, POSES, emptyArt, emptyState, exVisual, movementOf, poseArt } from '../src/illustrations';
 
 /** Drawn in the app's style: theme colours only (so light and dark both work), hidden from screen readers, nothing fetched. */
@@ -85,12 +86,45 @@ describe('exercise visuals', () => {
 });
 
 describe('empty states', () => {
-  it('has a drawing for no food, no workouts and no weigh-ins', () => {
-    expect([...EMPTY_KINDS].sort()).toEqual(['food', 'weight', 'workout']);
+  it('has a drawing for no food, no workouts, no weigh-ins, no list, no lifts, no search match and a chart of one point', () => {
+    expect([...EMPTY_KINDS].sort()).toEqual(['bag', 'food', 'rack', 'search', 'trend', 'weight', 'workout']);
     for (const k of EMPTY_KINDS) expectOwnSvg(emptyArt(k));
   });
   it('puts the drawing above the message', () => {
     const h = emptyState('workout', 'No finished workouts yet.');
     expect(h).toMatch(/^<div class="emptyart"><svg[^]*<\/svg><p class="empty">No finished workouts yet\.<\/p><\/div>$/);
+  });
+  it('shows the new drawings, hidden from screen readers, in the four empty places', async () => {
+    vi.stubGlobal('document', { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, activeElement: null });
+    const { noMatchHtml } = await import('../src/views/food');
+    const nm = noMatchHtml('xyz', true);
+    expect(nm).toContain('class="emptyart"');
+    expect(nm).toContain('aria-hidden="true"');
+    expect(nm).toContain('No match. Try fewer words.');
+    expect(nm).toContain('data-act="fmode"');
+    expect(nm.indexOf('<svg')).toBeLessThan(nm.indexOf('data-act="fmode"'));
+
+    const { setState } = await import('../src/app');
+    const { defaultState } = await import('../src/state');
+    const s = defaultState();
+    s.prefs.currency = 'INR';
+    s.profile = { sex: 'm', age: 30, heightCm: 178, startKg: 100, goalKg: 90, activity: 1.55, pace: 0.5, diet: 'veg' };
+    setState(s);
+    const { vShop } = await import('../src/views/shop');
+    const shop = vShop();
+    expect(shop).toContain('class="emptyart"');
+    expect(shop).toContain('data-act="splan"');
+    expect(shop).toContain('A week of groceries for your veg plan');
+
+    const { vProgress } = await import('../src/views/progress');
+    const pr = vProgress();
+    expect(pr).toContain('Finish a workout to start tracking your main lifts.');
+    expect(pr).toMatch(/class="emptyart">[^]*?Finish a workout to start tracking/);
+
+    s.weights = { [today()]: 88 };
+    setState(s);
+    const one = vProgress();
+    expect(one).toContain('Your trend starts with your second weigh-in');
+    expect(one).not.toContain('id="tchart"');
   });
 });

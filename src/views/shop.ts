@@ -1,3 +1,4 @@
+import { emptyState } from '../illustrations';
 import { S, act, arm, drawTab, forms, isArmed, render, save, toast, view } from '../app';
 import { currencySymbol, esc, money, nice, num, sum, tickSvg, today, uid } from '../util';
 import { PPD, SHOP_TEMPLATE, TRIM, storesFor, weeklyCost, type ShopItem } from '../data/shop';
@@ -52,7 +53,7 @@ function planCard() {
   if (has)
     return `<div class="row sb" style="margin-top:12px"><small>Typical Nov 2026 prices. Tap a price to change it.</small><button class="ghost sm" data-act="splan">Update from plan</button></div>`;
   return `<div class="card" style="margin-top:12px"><h3>Shopping list from your meal plan</h3>
-  <p class="note">A week of groceries for your ${DIET_WORD[dietOf(S.profile)]} plan, with typical prices you can change.</p>
+  ${emptyState('bag', `A week of groceries for your ${DIET_WORD[dietOf(S.profile)]} plan, with typical prices you can change.`)}
   <button class="btn" data-act="splan">Build my list</button></div>`;
 }
 

@@ -83,14 +83,15 @@ function trendCard() {
     head = `<small>7-day average</small><b class="tbig num">${sum0.now.toFixed(1)}<span>kg</span></b><small>${sum0.change == null ? `<span class="num">${sum0.days}</span> weigh-in${sum0.days === 1 ? '' : 's'}` : `<span class="num">${signedKg(sum0.change)}</span> kg ${sum0.from && sum0.from > pts[0].d ? `since ${esc(nice(sum0.from))}` : `in ${range} days`}`}</small>`;
   else
     head = `<small>Average on logged days</small><b class="tbig num">${fmt(sum0.now)}<span>${unit()}</span></b><small class="num">${metric === 's' || metric === 'h' ? 'Goal' : 'Target'} ${fmt(T!)} ${unit()} · ${sum0.days} of ${range} days logged</small>`;
+  const firstOnly = metric === 'w' && sum0.days === 1;
   const segs = (['w', 'k', 'p', 's', 'h'] as Metric[]).map((m) => `<button data-act="tmetric" data-k="${m}" aria-pressed="${m === metric}">${METRIC[m]}</button>`).join('');
   const chips = [7, 30, 90].map((r) => `<button class="chip" data-act="trange" data-k="${r}" aria-pressed="${r === range}">${r} days</button>`).join('');
   return `<section class="card trend" aria-label="Trends">
   <div class="seg tseg" role="group" aria-label="What to show">${segs}</div>
   <div class="thead">${head}</div>
   <div class="chips wrapc" role="group" aria-label="Range" style="margin-top:6px">${chips}</div>
-  <div class="fig tfig"><svg id="tchart" tabindex="0" role="img" aria-label="${METRIC[metric]} for the last ${range} days. Use the arrow keys to move between days."></svg></div>
-  <p id="tday" class="tday" aria-live="polite">${dayLine(pts)}</p></section>`;
+  ${firstOnly ? `<div class="tfirst">${emptyState('trend', 'Your trend starts with your second weigh-in.')}</div>` : `<div class="fig tfig"><svg id="tchart" tabindex="0" role="img" aria-label="${METRIC[metric]} for the last ${range} days. Use the arrow keys to move between days."></svg></div>
+  <p id="tday" class="tday" aria-live="polite">${dayLine(pts)}</p>`}</section>`;
 }
 
 export function dayLine(pts: TrendPt[]) {
@@ -197,7 +198,7 @@ export function liftRow(name: string, pts: LiftPt[]): string {
   return `<div class="lift"><span class="lname">${esc(name)}</span><span class="lnum num">${b.toFixed(0)} <small>kg</small></span><svg viewBox="0 0 64 24" aria-hidden="true"><line class="lbase" x1="0" x2="64" y1="23" y2="23"/>${line}<circle class="lend" cx="${end[0].toFixed(1)}" cy="${end[1].toFixed(1)}" r="3"/></svg><span class="lchg ${tone}">${change}</span></div>`;
 }
 
-function vProgress() {
+export function vProgress() {
   const done = sessions().filter((s) => s.done);
   const lifts = MAIN_LIFTS.map((k) => {
     const pts = done
@@ -216,7 +217,7 @@ function vProgress() {
   ${ck ? checkinCard(ck) : ''}
   ${trendCard()}
   ${weightCard(!ck)}
-  <div class="card" style="margin-top:12px"><h3>Strength <small>estimated 1-rep max</small></h3>${lifts || '<p class="empty">Finish a workout to start tracking your main lifts.</p>'}</div>
+  <div class="card" style="margin-top:12px"><h3>Strength <small>estimated 1-rep max</small></h3>${lifts || emptyState('rack', 'Finish a workout to start tracking your main lifts.')}</div>
   <div class="card" style="margin-top:12px"><h3>Recent workouts</h3>${done.length ? `<ul class="list">${done.slice(0, pastShown).map((s) => {
     const sets = Object.values(s.ex).flat().filter((x) => x.ok),
       vol = sum(sets, (x) => (+x.kg || 0) * (+x.r || 0));
