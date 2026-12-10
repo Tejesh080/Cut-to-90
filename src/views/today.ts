@@ -13,7 +13,7 @@ import { microRows } from './micro';
 import { logged } from '../feedback';
 import { haptic } from '../native';
 import { rollDigits, tw, twAttr } from '../motion';
-import { CAL_C, calArcs, clampDay, dayButtonLabel, firstWords, greeting, latestWeight, nudgeMeals, nutrientRings, ringOff, sparkPath, stripEnd, unhidePlan, weekStrip } from './todaybits';
+import { CAL_C, amountText, calArcs, clampDay, dayButtonLabel, firstWords, greeting, latestWeight, nudgeMeals, nutrientRings, ringOff, sparkPath, stripEnd, unhidePlan, weekStrip } from './todaybits';
 import { stepGoal, stepsDone, stepsOf, stepsShown } from '../steps';
 import { openMealMove } from './mealmove';
 import { openSteps } from './steps';
@@ -269,26 +269,31 @@ export function mealRow(d: string, slot: Slot, i: number) {
   const copy = !es.length && y.length ? `<button class="link" data-act="sameyday" data-k="${slot}">Same as ${d === today() ? 'yesterday' : 'the day before'} (${fmt(val(totals(y), 'kcal'))} kcal)</button>` : '';
   if (es.length) {
     const tot = totals(es);
-    // Every food is its own button, one tap from being changed; with several, each shows its calories.
+    // Every food is its own button, one tap from being changed, with the amount logged under its name; with
+    // several, each shows its calories.
     const foods = es
-      .map((e) => `<button class="mfood" data-act="entry" data-k="${e.id}"><span class="sr">Change </span><span class="mn">${esc(e.name)}</span>${es.length > 1 ? `<span class="num">${fmt(val(e.v, 'kcal'))}</span>` : ''}</button>`)
+      .map((e) => {
+        const g = amountText(e);
+        return `<button class="mfood" data-act="entry" data-k="${e.id}"><span class="sr">Change </span><span class="mn">${esc(e.name)}${g ? `<small class="num">${g}</small>` : ''}</span>${es.length > 1 ? `<span class="num">${fmt(val(e.v, 'kcal'))}</span>` : ''}</button>`;
+      })
       .join('');
     return `<li><div class="mhd"><span class="mtt"><b>${name}</b><small class="num">${clock12(es[0].t)}</small></span><b class="num">${fmt(val(tot, 'kcal'))} kcal</b></div>
-    <div class="mbody">${thumb(slot)}<div class="mfoods">${foods}<span class="mpro num">${checkSvg}${Math.round(val(tot, 'protein'))} g protein</span></div></div>
+    <div class="mbody">${thumb(slot)}<div class="mfoods">${foods}<span class="mpro num">${Math.round(val(tot, 'protein'))} g protein</span></div></div>
     <div class="macts"><button class="ghost sm" data-act="logslot" data-k="${slot}">${plus}Add food</button>${es.length > 1 ? `<button class="link q" data-act="mealmove" data-k="${slot}" aria-label="Time and day of this ${low}, or move it to another meal">Time and day</button><button class="link q" data-act="mealsave" data-k="${slot}">Save as meal</button>` : ''}</div></li>`;
   }
   // Logging your own food leads. The plan meal is a suggestion that takes one tap to accept.
-  const head = `<div class="mhd"><span class="mtt"><b>${name}</b><small>${d === today() ? 'Not logged yet' : 'Nothing logged'}</small></span><button class="ghost sm" data-act="logslot" data-k="${slot}">Log ${low}</button></div>`;
+  const head = `<div class="mhd"><span class="mtt"><b>${name}</b><small>${d === today() ? 'Not logged yet' : 'Nothing logged'}</small></span><button class="btn sm" data-act="logslot" data-k="${slot}">Log ${low}</button></div>`;
   if (S.prefs.plan && !L?.hide?.[slot]) {
     const m = planMeal(d, i);
     return `<li>${head}
     <div class="sug"><small class="sugtag">From your meal plan</small><span class="sugd">${thumb(slot)}<span class="sugt"><b>${esc(m.name)}</b><small class="num">${fmt(val(m.v, 'kcal'))} kcal · ${Math.round(val(m.v, 'protein'))} g protein</small></span></span>
-    <span class="suga"><button class="btn sm" data-act="plate" data-k="${slot}" aria-label="Log it: the plan ${low}, ${esc(m.name)}">Log it</button><button class="ghost sm" data-act="plswap" data-k="${slot}">Swap</button><button class="link sm" data-act="plhide" data-k="${slot}" aria-label="Hide the plan ${low} for this day">Hide</button></span></div>${copy ? `<div class="macts">${copy}</div>` : ''}</li>`;
+    <span class="suga"><button class="ghost sm" data-act="plate" data-k="${slot}" aria-label="Log it: the plan ${low}, ${esc(m.name)}">Log it</button><button class="ghost sm" data-act="plswap" data-k="${slot}">Swap</button><button class="link sm" data-act="plhide" data-k="${slot}" aria-label="Hide the plan ${low} for this day">Hide</button></span></div>${copy ? `<div class="macts">${copy}</div>` : ''}</li>`;
   }
   // A plan meal hidden for this day can come back.
   const back = S.prefs.plan && L?.hide?.[slot] ? `<button class="link q" data-act="plshow" data-k="${slot}" aria-label="Show plan meal for ${low}">Show plan meal</button>` : '';
   return `<li>${head}${copy || back ? `<div class="macts">${copy}${back}</div>` : ''}</li>`;
 }
+/** The tick beside \"Logged\" on a plan meal on the Meals tab. */
 export const checkSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></svg>';
 
 function nudgeHtml(d: string, p: number) {
