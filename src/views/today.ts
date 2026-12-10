@@ -365,7 +365,7 @@ export function prepCard(d: string) {
   const ws = weekStart(d),
     t = S.prep[ws] ?? {};
   const items = prepFor(dietOf(S.profile ?? {}), S.prefs.currency);
-  return `<div class="card" style="margin-top:12px"><h3>Sunday 45 minute prep</h3><ul class="list" style="margin-top:8px">${items.map((p, i) => `<li class="check ${t[i] ? 'done' : ''}"><button class="chk" data-act="prep" data-k="${i}" aria-pressed="${!!t[i]}" aria-label="Done: ${esc(firstWords(p))}">${tickSvg}</button><span>${esc(p)}</span></li>`).join('')}</ul></div>`;
+  return `<div class="card" style="margin-top:12px"><h3>Sunday prep (45 min)</h3><ul class="list" style="margin-top:8px">${items.map((p, i) => `<li class="check ${t[i] ? 'done' : ''}"><button class="chk" data-act="prep" data-k="${i}" aria-pressed="${!!t[i]}" aria-label="Done: ${esc(firstWords(p))}">${tickSvg}</button><span>${esc(p)}</span></li>`).join('')}</ul></div>`;
 }
 
 /** Slot to suggest when "Add food" is tapped without one: by time of day. */

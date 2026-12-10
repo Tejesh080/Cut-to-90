@@ -54,11 +54,14 @@ export function microRows(tot: NVec, gaps: ReadonlySet<NKey> = new Set(), est: R
       return `<div class="mi ${cls}"><span>${meta.label}</span><small>${label}</small><i><b style="width:${clamp(pct, 0, 100).toFixed(0)}%"></b></i></div>`;
     })
     .join('');
-  const gapNote =
-    (partial ? ' "At least" means some foods here have no data for that nutrient, so the real amount is likely higher. Indian recipes have no vitamin B12, sugar or omega-3 data.' : '') +
-    (unknown ? ' "Not known" means none of the foods here has data for it.' : '') +
-    (estimated ? ' "About" means part of it is estimated from a similar food in the database, for foods from a label, the AI or a quick add that did not list it.' : '');
-  const note = `Targets are ICMR-NIN 2020 values for Indian adults of your age and sex. Green means you've hit it, amber means under half.${gapNote}`;
+  const lines = [
+    'Targets: ICMR-NIN 2020 for your age and sex.',
+    ...(partial ? ['At least: some foods have no data, so the real amount is higher.'] : []),
+    ...(estimated ? ['About: partly estimated from a similar food.'] : []),
+    ...(unknown ? ['Not known: no food here has data.'] : []),
+    ...(partial ? ['Indian recipes have no B12, sugar or omega-3 data.'] : []),
+  ];
+  const note = lines.join('<br>');
   return { rows, onTarget, counted, note };
 }
 
