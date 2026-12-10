@@ -76,11 +76,11 @@ export const num = (v: unknown): number | null => {
 export const tickSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 export const plusSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 
-/** A weight change with its sign ("-2.5", "+1.0"), or no sign when it rounds to zero, so it never reads "-0.0". */
+/** A weight change with its sign ("−2.5", "+1.0"), or no sign when it rounds to zero, so it never reads "-0.0". */
 export function signedKg(change: number, digits = 1): string {
   const t = Math.abs(change).toFixed(digits);
   if (+t === 0) return t;
-  return (change < 0 ? '-' : '+') + t;
+  return (change < 0 ? '\u2212' : '+') + t;
 }
 
 /** The parts of an input that decide whether tapping it selects what is in it. */

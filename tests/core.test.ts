@@ -304,9 +304,9 @@ describe('formatting', () => {
 
 describe('signed weight changes', () => {
   it('shows a sign for real changes', () => {
-    expect(signedKg(-2.46)).toBe('-2.5');
+    expect(signedKg(-2.46)).toBe('−2.5');
     expect(signedKg(1)).toBe('+1.0');
-    expect(signedKg(-0.123, 2)).toBe('-0.12');
+    expect(signedKg(-0.123, 2)).toBe('−0.12');
   });
   it('never shows minus zero or plus zero', () => {
     expect(signedKg(0)).toBe('0.0');

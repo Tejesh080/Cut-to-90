@@ -7,7 +7,7 @@ import type { Session } from '../state';
 import { exOf, planOf, setText } from '../session';
 import { stepGoal, stepsShown } from '../steps';
 import { waterGoal, waterOf } from '../water';
-import { axisNum, goalDate, trendSeries, trendSummary, type Metric, type TrendPt } from '../trend';
+import { axisLeft, axisNum, goalDate, niceStep, trendSeries, trendSummary, type Metric, type TrendPt } from '../trend';
 import { haptic } from '../native';
 import { val } from '../nutrients';
 import { $, DAYS, addDays, esc, fmt, nice, num, parseDate, signedKg, sum, today } from '../util';
@@ -64,7 +64,7 @@ function trendCard() {
   let head: string;
   if (sum0.now == null) head = `<small>${metric === 'w' ? 'No weigh-ins in this range yet' : 'Nothing logged in this range yet'}</small><b class="tbig num">-</b>`;
   else if (metric === 'w')
-    head = `<small>7-day average</small><b class="tbig num">${sum0.now.toFixed(1)}<span>kg</span></b><small class="num">${sum0.change == null ? `${sum0.days} weigh-in${sum0.days === 1 ? '' : 's'}` : `${sum0.change <= 0 ? '−' : '+'}${Math.abs(sum0.change).toFixed(1)} kg in ${range} days`}</small>`;
+    head = `<small>7-day average</small><b class="tbig num">${sum0.now.toFixed(1)}<span>kg</span></b><small>${sum0.change == null ? `<span class="num">${sum0.days}</span> weigh-in${sum0.days === 1 ? '' : 's'}` : `<span class="num">${signedKg(sum0.change)}</span> kg ${sum0.from && sum0.from > pts[0].d ? `since ${esc(nice(sum0.from))}` : `in ${range} days`}`}</small>`;
   else
     head = `<small>Average on logged days</small><b class="tbig num">${fmt(sum0.now)}<span>${unit()}</span></b><small class="num">${metric === 's' || metric === 'h' ? 'Goal' : 'Target'} ${fmt(T!)} ${unit()} · ${sum0.days} of ${range} days logged</small>`;
   const segs = (['w', 'k', 'p', 's', 'h'] as Metric[]).map((m) => `<button data-act="tmetric" data-k="${m}" aria-pressed="${m === metric}">${METRIC[m]}</button>`).join('');
@@ -74,7 +74,7 @@ function trendCard() {
   <div class="thead">${head}</div>
   <div class="chips wrapc" role="group" aria-label="Range" style="margin-top:6px">${chips}</div>
   <div class="fig tfig"><svg id="tchart" tabindex="0" role="img" aria-label="${METRIC[metric]} for the last ${range} days. Use the arrow keys to move between days."></svg></div>
-  <p id="tday" class="tday num" aria-live="polite">${dayLine(pts)}</p></section>`;
+  <p id="tday" class="tday" aria-live="polite">${dayLine(pts)}</p></section>`;
 }
 
 function dayLine(pts: TrendPt[]) {
@@ -82,16 +82,16 @@ function dayLine(pts: TrendPt[]) {
   const p = pts[sel],
     T = target();
   const day = `${DAYS[(parseDate(p.d).getDay() + 6) % 7]} ${nice(p.d)}`;
-  if (metric === 'w') return `<b>${day}</b> · ${p.v != null ? `${p.v.toFixed(1)} kg` : 'no weigh-in'}${p.a != null ? ` · average ${p.a.toFixed(1)} kg` : ''}`;
+  const n = (s: string | number) => `<span class="num">${s}</span>`;
+  if (metric === 'w') return `<b>${day}</b> · ${p.v != null ? `${n(p.v.toFixed(1))} kg` : 'no weigh-in'}${p.a != null ? ` · average ${n(p.a.toFixed(1))} kg` : ''}`;
   if (p.v == null) return `<b>${day}</b> · nothing logged`;
-  return `<b>${day}</b> · ${fmt(p.v)} ${unit()} · ${Math.round((p.v / T!) * 100)}% of ${goalWord()}`;
+  return `<b>${day}</b> · ${n(fmt(p.v))} ${unit()} · ${n(Math.round((p.v / T!) * 100))}% of ${goalWord()}`;
 }
 
-/** A round axis step at least `raw`: 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100 and so on. */
-export function niceStep(raw: number) {
-  const p = 10 ** Math.floor(Math.log10(Math.max(raw, 1e-6)));
-  return [1, 2, 2.5, 5, 10].map((m) => m * p).find((x) => x >= raw - 1e-9)!;
-}
+export { niceStep };
+
+/** Left margin of the chart as last drawn, so a touch is mapped to the same day the eye sees. */
+let chartL = 36;
 
 function drawTrend(s: SVGSVGElement) {
   const W = s.clientWidth,
@@ -100,12 +100,9 @@ function drawTrend(s: SVGSVGElement) {
   const pts = series(),
     T = target(),
     n = pts.length;
-  const L = 36,
-    R = 8,
+  const R = 8,
     Tp = 12,
-    B = 22,
-    cw = W - L - R,
-    ch = H - Tp - B;
+    B = 22;
   const vals = pts.flatMap((p) => [p.v, p.a]).filter((v): v is number => v != null);
   if (!vals.length) {
     s.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="axis" style="font-size:13px">${EMPTY[metric]}</text>`;
@@ -116,13 +113,21 @@ function drawTrend(s: SVGSVGElement) {
   const step = niceStep((top - bot) / 3);
   const lo = Math.floor(bot / step) * step,
     hi = Math.max(lo + step * 2, Math.ceil(top / step) * step);
+  const ticks: number[] = [];
+  for (let v = lo; v <= hi + 1e-9; v += step) ticks.push(v);
+  const labels = ticks.map((v) => axisNum(v, step, hi));
+  const L = axisLeft(labels, Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ts')) || 1),
+    cw = W - L - R,
+    ch = H - Tp - B;
+  chartL = L;
   const bw = cw / n;
   const x = (i: number) => (metric === 'w' ? L + (n === 1 ? cw / 2 : (i / (n - 1)) * cw) : L + i * bw + bw / 2);
   const y = (v: number) => Tp + ((hi - v) / (hi - lo)) * ch;
   // grid: 4 lines with labels
   let g = '';
-  for (let v = lo; v <= hi + 1e-9; v += step)
-    g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="axis" x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${axisNum(v, step, hi)}</text>`;
+  ticks.forEach((v, i) => {
+    g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="axis" x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${labels[i]}</text>`;
+  });
   const lab = (i: number, anchor: string) => `<text class="axis" x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="${anchor}">${esc(nice(pts[i].d))}</text>`;
   const xl = lab(0, 'start') + lab(Math.floor((n - 1) / 2), 'middle') + lab(n - 1, 'end');
   let body = '';
@@ -200,7 +205,7 @@ function hookChart() {
   const pick = (clientX: number) => {
     const r = s.getBoundingClientRect(),
       n = range,
-      L = 36,
+      L = chartL,
       cw = r.width - L - 8;
     const f = (clientX - r.left - L) / cw;
     const i = metric === 'w' ? Math.round(f * (n - 1)) : Math.floor(f * n);
