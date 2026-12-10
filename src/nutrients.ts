@@ -122,6 +122,20 @@ export function calcTargets(p: Profile, kg = p.startKg): Targets & { bmr: number
   return { kcal, protein, carbs, fat, fibre: p.sex === 'm' ? 30 : 25, bmr: Math.round(b), tdee: Math.round(tdee) };
 }
 
+/** Kg a week lost eating `kcal` a day: what the body burns at the profile's weight less `kcal`, at about 7,700 kcal per kg. Never below 0. */
+export const expectedLoss = (p: Profile, kcal: number) => Math.max(0, ((bmr(p, p.startKg) * p.activity - kcal) * 7) / 7700);
+
+/**
+ * When the calorie floor keeps `kcal` from giving the pace asked for, the kg a week it gives instead, to the nearest
+ * 0.05, or 0 when that is under 0.05. null when the pace stands (within 0.05 kg).
+ */
+export function slowAtFloor(p: Profile, kcal: number): number | null {
+  if (kcal !== kcalFloor(p.sex)) return null;
+  const kg = expectedLoss(p, kcal);
+  if (kg >= p.pace - 0.05) return null;
+  return kg < 0.05 ? 0 : Math.round(kg * 20) / 20;
+}
+
 /** Targets as kept in the state when they come from the profile: calcTargets() without its workings. */
 export function calculatedTargets(p: Profile): Targets {
   const { kcal, protein, carbs, fat, fibre } = calcTargets(p);
