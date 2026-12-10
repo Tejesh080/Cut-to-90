@@ -82,16 +82,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           # Android 14 and later freeze background processes. On 10 December the Android 35 emulator logged
           # "freezing ... webview:sandboxed_process" and then "Sending oneway calls to frozen process" before it
-          # stopped answering, in several runs. Switch the freezer off for the check (it needs a restart).
-          # With the freezer off, the normal-size runs then died right after the Settings screen, each time just
-          # after Android's autofill service was asked about its form. The check never fills a form from
-          # autofill, so it is switched off too.
+          # stopped answering, in several runs. The large-text part switches the freezer off (it needs a
+          # restart); with that, it passed on both Android versions twice in a row. The normal-size part keeps
+          # the freezer: after the same restart it died part-way in every run (4 of 4), and it passed without.
+          # The check never fills a form from autofill, so autofill is switched off on both.
+          # Each line runs on its own, so the large-text steps sit on one line.
           script: |
-            adb shell settings put global cached_apps_freezer disabled
+            if [ "$PART" = "bigtext" ]; then adb shell settings put global cached_apps_freezer disabled && adb reboot && adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done; fi
             adb shell settings put secure autofill_service null
-            adb reboot
-            adb wait-for-device
-            until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
+            echo "autofill service: $(adb shell settings get secure autofill_service)"
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             node scripts/android-check.mjs || sh scripts/device-check-failed.sh
       - name: Upload screenshots and logs
