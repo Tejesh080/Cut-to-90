@@ -4,10 +4,13 @@ import { describe, expect, it } from 'vitest';
 // Found in the screen-by-screen check at 360 and 393 px, light and dark, 100%, 130% and 150% text (NEXT.md item 7).
 // Android's text size grows fonts but not px boxes, so text in a fixed box must wrap, or size itself with --ts.
 const css = readFileSync('src/styles.css', 'utf8');
+// The size tokens written out as px, so a rule reads as "calc(17px * min(...))" in the checks below.
+const tokenPx: Record<string, string> = Object.fromEntries([...css.matchAll(/--fs-([a-z]+):(\d+)px/g)].map((m) => [m[1], m[2] + 'px']));
+const cssPx = css.replace(/var\(--fs-([a-z]+)\)/g, (_, n) => tokenPx[n]);
 const rule = (sel: string) => {
-  const i = css.indexOf(sel + '{');
+  const i = cssPx.indexOf(sel + '{');
   expect(i, sel).toBeGreaterThan(-1);
-  return css.slice(i, css.indexOf('}', i));
+  return cssPx.slice(i, cssPx.indexOf('}', i));
 };
 
 describe('large text', () => {
@@ -45,7 +48,7 @@ describe('large text', () => {
     expect(rule('.htop')).toContain('flex-wrap:nowrap');
     // and its label grows no more than the ring, so "112%" never reaches the ring itself at 1.8 or 2 times text
     expect(rule('.cring .c b')).toMatch(/font-size:calc\(17px \* min\(var\(--ts,1\), ?1\.15\) \/ var\(--ts,1\)\)/);
-    expect(rule('.cring .c small')).toMatch(/font-size:calc\(10px \* min\(var\(--ts,1\), ?1\.15\) \/ var\(--ts,1\)\)/);
+    expect(rule('.cring .c small')).toMatch(/font-size:calc\(11px \* min\(var\(--ts,1\), ?1\.15\) \/ var\(--ts,1\)\)/);
   });
   it('keeps protein, carbs and fat on one row', () => {
     expect(rule('.nmac')).toContain('grid-template-columns:repeat(3,minmax(0,1fr))');
@@ -68,7 +71,7 @@ describe('large text', () => {
       expect(m, String(re)).not.toBeNull();
       return Number(m![1]);
     };
-    const lineHeight = px(css, /\nbody\{[^}]*font:\d+px\/([\d.]+)/);
+    const lineHeight = px(cssPx, /\nbody\{[^}]*font:\d+px\/([\d.]+)/);
     const bottom = px(rule('.rest'), /bottom:calc\((\d+)px/);
     const pad = 2 * px(rule('.rest'), /padding:(\d+)px/);
     const clock = px(rule('.rest b'), /font-size:calc\((\d+)px \* min\(var\(--ts,1\), ?1\.15\)/) * 1.15 * lineHeight;
@@ -290,3 +293,28 @@ describe('contrast and colour as data (audit, December 2026)', () => {
   });
 });
 
+
+// One type scale for the whole app: seven named sizes and nothing else.
+describe('type scale', () => {
+  const TOKENS = ['label', 'note', 'body', 'title', 'screen', 'tile', 'hero'];
+  const HEROES = ['clamp(44px,12vw,56px)', 'clamp(40px,12vw,52px)'];
+  const sizes = [...css.matchAll(/font-size:([^;}]+)/g)].map((m) => m[1].trim());
+  const allowed = (v: string) => {
+    if (v === 'inherit' || HEROES.includes(v)) return true;
+    if (TOKENS.some((t) => v === `var(--fs-${t})`)) return true;
+    return TOKENS.some((t) => v === `calc(var(--fs-${t}) / var(--ts,1))` || new RegExp(`^calc\\(var\\(--fs-${t}\\) \\* min\\(var\\(--ts,1\\), ?[\\d.]+\\) / var\\(--ts,1\\)\\)$`).test(v));
+  };
+  it('defines exactly the seven size tokens on :root', () => {
+    const root = css.slice(css.indexOf(':root{'), css.indexOf('}', css.indexOf(':root{')));
+    const names = [...root.matchAll(/--fs-([a-z]+):\s*(\d+)px/g)].map((m) => m[1]);
+    expect(names).toEqual(TOKENS);
+    expect([...css.matchAll(/--fs-[a-z0-9-]+:/g)].length).toBe(7);
+  });
+  it('uses only the tokens for font-size', () => {
+    expect(sizes.filter((v) => !allowed(v))).toEqual([]);
+  });
+  it('uses only the weights 500, 600 and 700', () => {
+    const w = [...css.matchAll(/font-weight:\s*([^;}]+)/g)].map((m) => m[1].trim());
+    expect(w.filter((v) => !['500', '600', '700', 'inherit', 'normal'].includes(v))).toEqual([]);
+  });
+});

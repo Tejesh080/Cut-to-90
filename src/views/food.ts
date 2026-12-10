@@ -77,7 +77,7 @@ function foodRow(f: Food, i: number) {
     v = forGrams(f, g),
     por = usedBefore(S.used, f) ? `${esc(amountSaid(f, g))}` : f.portions[0] ? esc(f.portions[0][0]) : '100 g';
   // The row opens the amount screen; the + beside it adds the usual portion straight away.
-  return `<div class="rq"><button class="ri" data-act="fpick" data-k="${i}"><b>${dietMark(f)}${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</b><small>${rowTag(f)}${por} · ${Math.round(val(v, 'protein'))} g protein</small><span class="num">${fmt(val(v, 'kcal'))}<small style="display:block;font-size:11px;font-weight:500">kcal</small></span></button><button class="radd" data-act="fquick" data-k="${i}" aria-label="Add ${por} of ${esc(f.name)} now">${plusSvg}</button></div>`;
+  return `<div class="rq"><button class="ri" data-act="fpick" data-k="${i}"><b>${dietMark(f)}${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</b><small>${rowTag(f)}${por} · ${Math.round(val(v, 'protein'))} g protein</small><span class="num">${fmt(val(v, 'kcal'))}<small style="display:block;font-size:var(--fs-label);font-weight:500">kcal</small></span></button><button class="radd" data-act="fquick" data-k="${i}" aria-label="Add ${por} of ${esc(f.name)} now">${plusSvg}</button></div>`;
 }
 
 /** What has been added since the sheet opened, with a way out and a way back. */
@@ -179,7 +179,7 @@ function detailBody() {
   }${
     S.myFoods.some((m) => m.id === f.id) ? `<button class="link danger" data-act="fforget">${isArmed('fforget') ? 'Tap again to delete' : 'Delete from your foods'}</button>` : ''
   }</div>
-  <h3 style="font-size:19px;margin-top:8px">More nutrients</h3><div id="fmic">${nutriKv(forGrams(f, F.grams))}</div>
+  <h3 style="font-size:var(--fs-title);margin-top:8px">More nutrients</h3><div id="fmic">${nutriKv(forGrams(f, F.grams))}</div>
   ${f.src === 'r' ? '<p class="note">Estimate for a typical home recipe.</p>' : ''}
   ${f.src === 'o' ? '<p class="note">From Open Food Facts, added by users. Check it against the pack.</p>' : ''}
   ${f.src === 'n' ? '<p class="note">Measured Indian food data (IFCT 2017). Missing nutrients are left blank.</p>' : ''}
@@ -225,7 +225,7 @@ function swapBody() {
     .filter(({ m }) => (seen.has(m.name) ? false : (seen.add(m.name), true)))
     .map(
       ({ m, d }) =>
-        `<button class="ri" data-act="fswap" data-k="${d}"><b>${esc(m.name)}${d === dow ? ' <small>(today)</small>' : ''}</b><small>${esc(m.text)}</small><span class="num">${fmt(val(m.v, 'kcal'))}<small style="display:block;font-size:11px;font-weight:500">${Math.round(val(m.v, 'protein'))} g protein</small></span></button>`,
+        `<button class="ri" data-act="fswap" data-k="${d}"><b>${esc(m.name)}${d === dow ? ' <small>(today)</small>' : ''}</b><small>${esc(m.text)}</small><span class="num">${fmt(val(m.v, 'kcal'))}<small style="display:block;font-size:var(--fs-label);font-weight:500">${Math.round(val(m.v, 'protein'))} g protein</small></span></button>`,
     )
     .join('');
   return `<div class="res">${rows}</div>
