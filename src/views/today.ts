@@ -13,7 +13,7 @@ import { microRows } from './micro';
 import { logged } from '../feedback';
 import { haptic } from '../native';
 import { rollDigits, tw, twAttr } from '../motion';
-import { CAL_C, calArcs, clampDay, dayButtonLabel, greeting, latestWeight, nudgeMeals, nutrientRings, ringOff, sparkPath, stripEnd, weekStrip } from './todaybits';
+import { CAL_C, calArcs, clampDay, dayButtonLabel, firstWords, greeting, latestWeight, nudgeMeals, nutrientRings, ringOff, sparkPath, stripEnd, unhidePlan, weekStrip } from './todaybits';
 import { stepGoal, stepsDone, stepsOf, stepsShown } from '../steps';
 import { openMealMove } from './mealmove';
 import { openSteps } from './steps';
@@ -260,7 +260,7 @@ function habitTiles(d: string, t: string) {
   return `<div class="tiles">${weight}${steps}${water}</div>`;
 }
 
-function mealRow(d: string, slot: Slot, i: number) {
+export function mealRow(d: string, slot: Slot, i: number) {
   const L = peekDay(d);
   const es = (L?.e ?? []).filter((e) => e.slot === slot);
   const name = SLOT_NAME[slot],
@@ -285,9 +285,11 @@ function mealRow(d: string, slot: Slot, i: number) {
     <div class="sug"><small class="sugtag">From your meal plan</small><span class="sugd">${thumb(slot)}<span class="sugt"><b>${esc(m.name)}</b><small class="num">${fmt(val(m.v, 'kcal'))} kcal · ${Math.round(val(m.v, 'protein'))} g protein</small></span></span>
     <span class="suga"><button class="btn sm" data-act="plate" data-k="${slot}" aria-label="Log it: the plan ${low}, ${esc(m.name)}">Log it</button><button class="ghost sm" data-act="plswap" data-k="${slot}">Swap</button><button class="link sm" data-act="plhide" data-k="${slot}" aria-label="Hide the plan ${low} for this day">Hide</button></span></div>${copy ? `<div class="macts">${copy}</div>` : ''}</li>`;
   }
-  return `<li>${head}${copy ? `<div class="macts">${copy}</div>` : ''}</li>`;
+  // A plan meal hidden for this day can come back.
+  const back = S.prefs.plan && L?.hide?.[slot] ? `<button class="link q" data-act="plshow" data-k="${slot}" aria-label="Show plan meal for ${low}">Show plan meal</button>` : '';
+  return `<li>${head}${copy || back ? `<div class="macts">${copy}${back}</div>` : ''}</li>`;
 }
-const checkSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></svg>';
+export const checkSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></svg>';
 
 function nudgeHtml(d: string, p: number) {
   const pend = nudgeMeals(d);
@@ -332,7 +334,7 @@ export function prepCard(d: string) {
   const ws = weekStart(d),
     t = S.prep[ws] ?? {};
   const items = prepFor(dietOf(S.profile ?? {}), S.prefs.currency);
-  return `<div class="card" style="margin-top:12px"><h3>Sunday 45 minute prep</h3><ul class="list" style="margin-top:8px">${items.map((p, i) => `<li class="check ${t[i] ? 'done' : ''}"><button class="chk" data-act="prep" data-k="${i}" aria-pressed="${!!t[i]}" aria-label="Done">${tickSvg}</button><span>${esc(p)}</span></li>`).join('')}</ul></div>`;
+  return `<div class="card" style="margin-top:12px"><h3>Sunday 45 minute prep</h3><ul class="list" style="margin-top:8px">${items.map((p, i) => `<li class="check ${t[i] ? 'done' : ''}"><button class="chk" data-act="prep" data-k="${i}" aria-pressed="${!!t[i]}" aria-label="Done: ${esc(firstWords(p))}">${tickSvg}</button><span>${esc(p)}</span></li>`).join('')}</ul></div>`;
 }
 
 /** Slot to suggest when "Add food" is tapped without one: by time of day. */
@@ -422,7 +424,15 @@ act({
   wopen: () => openWeight(viewDay()),
   plswap: (k) => openSwap(k as Slot, viewDay()),
   plhide(k) {
+    if (!SLOTS.includes(k as Slot)) return;
     (dayLog(viewDay()).hide ??= {})[k as Slot] = 1;
+    haptic('tap');
+    save();
+    render(true);
+    toast(`${SLOT_NAME[k as Slot]} plan hidden for this day`);
+  },
+  plshow(k) {
+    unhidePlan(viewDay(), k as Slot);
     haptic('tap');
     save();
     render(true);

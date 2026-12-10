@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setState, toastMs } from '../src/app';
 import { defaultState, type Entry } from '../src/state';
 import { weekLogged } from '../src/logic';
@@ -7,6 +7,16 @@ import { resetTweens, rollDigits, settle, tw } from '../src/motion';
 
 const NV = (kcal: number, protein: number) => [kcal, protein, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 const entry = (slot: Entry['slot'], kcal: number, protein: number): Entry => ({ id: Math.random().toString(36), slot, name: 'x', fid: null, g: null, v: NV(kcal, protein), t: 0 });
+
+/** Today and the Meals tab bring in the food sheet, which listens on the page as it loads: a stand-in page lets them load here. */
+async function views() {
+  vi.stubGlobal('document', { addEventListener: () => {} });
+  try {
+    return { ...(await import('../src/views/today')), ...(await import('../src/views/meals')) };
+  } finally {
+    vi.unstubAllGlobals();
+  }
+}
 
 beforeEach(() => {
   const s = defaultState();
@@ -79,6 +89,80 @@ describe('plan nudge', () => {
     expect(nudgeMeals('2026-11-26')).toEqual([]);
     S.days['2026-11-26'] = { e: [] };
     expect(nudgeMeals('2026-11-26')).toEqual([]);
+  });
+});
+
+describe('a hidden plan meal', () => {
+  it('can come back, and a day with nothing hidden keeps no hide at all', async () => {
+    const { S } = await import('../src/app');
+    const { unhidePlan } = await import('../src/views/todaybits');
+    S.prefs.plan = true;
+    S.days['2026-11-26'] = { e: [], hide: { d: 1 } };
+    expect(pendingPlan('2026-11-26')).not.toContain('d');
+    unhidePlan('2026-11-26', 'd');
+    expect(pendingPlan('2026-11-26')).toContain('d');
+    expect(S.days['2026-11-26'].hide).toBeUndefined();
+    // Bringing back one meal leaves the others hidden.
+    S.days['2026-11-26'] = { e: [], hide: { d: 1, s: 1 } };
+    unhidePlan('2026-11-26', 'd');
+    expect(S.days['2026-11-26'].hide).toEqual({ s: 1 });
+    // A day never opened is not created.
+    unhidePlan('2026-01-01', 'b');
+    expect(S.days['2026-01-01']).toBeUndefined();
+  });
+  it('shows a link to bring it back on Today, only while the plan is on', async () => {
+    const { S } = await import('../src/app');
+    const { mealRow } = await views();
+    S.prefs.plan = true;
+    S.days['2026-11-26'] = { e: [], hide: { b: 1 } };
+    expect(mealRow('2026-11-26', 'b', 0)).toContain('data-act="plshow" data-k="b"');
+    expect(mealRow('2026-11-26', 'b', 0)).not.toContain('data-act="plate"');
+    // Not hidden: the suggestion itself shows, with no link.
+    expect(mealRow('2026-11-26', 'l', 1)).not.toContain('data-act="plshow"');
+    expect(mealRow('2026-11-26', 'l', 1)).toContain('data-act="plhide"');
+    S.prefs.plan = false;
+    expect(mealRow('2026-11-26', 'b', 0)).not.toContain('data-act="plshow"');
+  });
+});
+
+describe('the Meals tab', () => {
+  it('shows a plan meal logged today as logged, one tap from changing or undoing it', async () => {
+    const { S } = await import('../src/app');
+    const { logPlanMeal, planDayFor } = await import('../src/logic');
+    const { today } = await import('../src/util');
+    const { vMeals } = await views();
+    const d = today();
+    S.prefs.plan = true;
+    expect(vMeals().match(/data-act="mlog"/g)).toHaveLength(4);
+    expect(vMeals()).not.toContain('data-act="munlog"');
+    const e = logPlanMeal(d, 'b', planDayFor(d), 0);
+    const html = vMeals();
+    expect(html).toContain('Logged');
+    expect(html).toContain(`data-act="munlog" data-k="${e.id}"`);
+    expect(html).toContain(`data-act="entry" data-k="${e.id}"`);
+    expect(html.match(/data-act="mlog"/g)).toHaveLength(3);
+  });
+  it('says "Log again" for another day\'s meal that is already in today\'s slot', async () => {
+    const { logPlanMeal, planDayFor } = await import('../src/logic');
+    const { today } = await import('../src/util');
+    const { mealLogState } = await views();
+    const d = today(),
+      other = (planDayFor(d) + 3) % 7;
+    expect(mealLogState(d, other, 1)).toEqual({ again: false });
+    logPlanMeal(d, 'l', other, 1);
+    expect(mealLogState(d, other, 1)).toEqual({ again: true });
+    // Another day's meal is never shown as today's logged meal, so it cannot be undone from there by mistake.
+    expect(mealLogState(d, other, 1).e).toBeUndefined();
+    // The same meal moved to another slot is not in this slot.
+    expect(mealLogState(d, other, 0)).toEqual({ again: false });
+  });
+  it('names the meal on every Log to today, and its switch promises only what Today offers', async () => {
+    const { vMeals } = await views();
+    const html = vMeals();
+    expect(html.match(/>Log to today<span class="sr">: (breakfast|lunch|snacks|dinner), [^<]+<\/span><\/button>/g)).toHaveLength(4);
+    expect(html).toContain('Log it, swap it or hide it on Today');
+    expect(html).not.toContain('Tick off');
+    expect(html).toContain('Suggestions, not rules. Log what you actually eat.');
   });
 });
 

@@ -69,6 +69,22 @@ export function pendingPlan(d: string): Slot[] {
   return SLOTS.filter((s) => !L?.hide?.[s] && !(L?.e ?? []).some((e) => e.slot === s));
 }
 
+/** Brings back a plan meal hidden on a day. A day with nothing left hidden keeps no `hide` at all. */
+export function unhidePlan(d: string, slot: Slot) {
+  const L = peekDay(d);
+  if (!L?.hide) return;
+  delete L.hide[slot];
+  if (!Object.keys(L.hide).length) delete L.hide;
+}
+
+const SMALL = new Set(['a', 'an', 'and', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+/** The start of a sentence, for a spoken name: up to its first comma or full stop, at most `n` words, not ending on a small word. */
+export function firstWords(s: string, n = 5): string {
+  const w = s.split(/[,.](?:\s|$)/)[0].trim().split(/\s+/).slice(0, n);
+  while (w.length > 1 && SMALL.has(w[w.length - 1].toLowerCase())) w.pop();
+  return w.join(' ');
+}
+
 /** The meals the "Log both" card offers: only when exactly two are waiting. One alone already has its own Log it button. */
 export function nudgeMeals(d: string): Slot[] {
   const pend = pendingPlan(d);
