@@ -132,8 +132,8 @@ describe('toasts', () => {
   });
   it('explain the days logged in the last 7 plainly', () => {
     const today = readFileSync('src/views/today.ts', 'utf8');
-    expect(today).toContain("'Food logged on each of the last 7 days'");
-    expect(today).toContain('`Food logged on ${k} of the last 7 days. Missed days drop off after a week, so there is no streak to lose.`');
+    expect(today).toContain("'All of the last 7 days logged'");
+    expect(today).toContain('`${k} of the last 7 days logged. A missed day never resets it.`');
   });
 });
 

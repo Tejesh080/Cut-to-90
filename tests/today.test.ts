@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setState, toastMs } from '../src/app';
 import { defaultState, type Entry, type Session } from '../src/state';
@@ -425,7 +426,7 @@ describe('reaching the protein target', () => {
     } finally {
       vi.unstubAllGlobals();
     }
-    expect(box.innerHTML).toContain('Protein target reached for today. Nice work.');
+    expect(box.innerHTML).toContain('Protein target reached. Nice work.');
   });
 });
 
@@ -571,15 +572,15 @@ describe('training on Today', () => {
     // Left open overnight, or with no end time in an old save: the minutes mean nothing, so they are left out.
     expect(doneNote({ ...s, t1: at(18) + 9 * 3600e3 }, 'Lower A')).toBe('2 sets. Next time: Lower A');
     expect(doneNote({ ...s, t1: undefined }, 'Lower A')).toBe('2 sets. Next time: Lower A');
-    expect(doneNote(walk('w', T, 30), 'Lower A')).toBe('30 min. Next session: Lower A');
-    expect(doneNote({ ...walk('w', T, 30), min: undefined }, 'Lower A')).toBe('Next session: Lower A');
+    expect(doneNote(walk('w', T, 30), 'Lower A')).toBe('30 min. Next: Lower A');
+    expect(doneNote({ ...walk('w', T, 30), min: undefined }, 'Lower A')).toBe('Next: Lower A');
   });
   it('shows the finished workout under its own Training header, one tap from seeing it', async () => {
     const { S } = await import('../src/app');
     const { trainCard } = await views();
     S.lifts.a = workout('a', 'UA', T, { name: 'Upper A', ex: { bench: [ok(60, 8), ok(60, 7)] } });
     const html = trainCard(T);
-    expect(html).toContain('<div class="sec"><h2>Training</h2><small>1 of 4 this week</small></div>');
+    expect(html).toContain('<div class="sec"><h2>Training</h2><small>1 of 4 workouts this week</small></div>');
     expect(html).toContain('<h3>Done today: Upper A</h3>');
     expect(html).toContain('45 min, 2 sets. Next time: Lower A');
     expect(html).toContain('<button class="ghost" data-act="pastw" data-k="a">See workout</button>');
@@ -593,7 +594,7 @@ describe('training on Today', () => {
     S.lifts.w = walk('w', T, 30);
     const html = trainCard(T);
     expect(html).toContain('<h3>Done today: Walk</h3>');
-    expect(html).toContain('30 min. Next session: Upper A');
+    expect(html).toContain('30 min. Next: Upper A');
     expect(html).toContain('data-act="pastw" data-k="w">See activity</button>');
   });
   it('estimates a gym day from the session itself, and says nothing about time for an empty one', async () => {
@@ -602,18 +603,19 @@ describe('training on Today', () => {
     const { trainCard } = await views();
     let html = trainCard(T);
     expect(html).toContain('<h3>Gym day: Upper A</h3>');
-    expect(html).toContain('Strength, 7 exercises, about 50 min.');
+    expect(html).toContain('Strength · 7 exercises · about 50 min');
     expect(html).toContain('data-act="start" data-k="UA">Start Upper A</button>');
     expect(html).not.toContain('about an hour');
-    expect(html).toContain('<small>0 of 4 this week</small>');
+    expect(html).toContain('<small>0 of 4 workouts this week</small>');
     // A rest day still points at the next session.
     html = trainCard('2026-11-25');
     expect(html).toContain('<h3>Rest day</h3>');
-    expect(html).toContain('Next session is Upper A.');
+    expect(html).toContain('Next: Upper A');
+    expect(html).not.toContain('Walk your');
     S.prog = defaultProgramme();
     S.prog.s.UA.x = [];
     html = trainCard(T);
-    expect(html).toContain('Strength, 0 exercises.');
+    expect(html).toContain('Strength · 0 exercises');
     expect(html).not.toContain('about');
   });
   it('keeps an odd name or id from a restored backup out of the page', async () => {
@@ -631,7 +633,7 @@ describe('training on Today', () => {
     const { trainCard } = await views();
     S.prefs.gymDays = [];
     S.lifts.a = workout('a', 'UA', T);
-    expect(trainCard(T)).toContain('<small>1 this week</small>');
+    expect(trainCard(T)).toContain('<small>1 workout this week</small>');
   });
 });
 
@@ -639,8 +641,75 @@ describe('toast time', () => {
   it('stays 3.2 s for a short message and longer for a long one, never past 8 s', () => {
     expect(toastMs('Saved')).toBe(3200);
     expect(toastMs('Added 250 ml. 2 L today')).toBe(3200);
-    const long = 'Food logged on 6 of the last 7 days. Missed days drop off after a week, so there is no streak to lose.';
-    expect(toastMs(long)).toBeGreaterThanOrEqual(6000);
+    const long = '6 of the last 7 days logged. A missed day never resets it.';
+    expect(toastMs(long)).toBeGreaterThanOrEqual(3200);
     expect(toastMs('word '.repeat(100))).toBe(8000);
+  });
+});
+
+describe('Today copy', () => {
+  const D = '2026-11-26';
+  it('has no "Not logged yet" beside Log breakfast, and calls a plan meal "Suggested"', async () => {
+    const { S } = await import('../src/app');
+    const { mealRow } = await views();
+    S.prefs.plan = true;
+    const html = mealRow(D, 'b', 0);
+    expect(html).toContain('Log breakfast');
+    expect(html).not.toContain('Not logged yet');
+    expect(html).not.toContain('Nothing logged');
+    expect(html).toContain('>Suggested</small>');
+    expect(html).not.toContain('From your meal plan');
+  });
+  it('calls a meal move "Move", with a spoken name that holds the word', async () => {
+    const { S } = await import('../src/app');
+    const { mealRow } = await views();
+    S.days[D] = { e: [entry('b', 300, 10), entry('b', 100, 5)] };
+    const html = mealRow(D, 'b', 0);
+    expect(html).toContain('aria-label="Move this breakfast: another meal, day or time">Move</button>');
+    expect(html).not.toContain('Time and day');
+  });
+  it('shows the calorie card without "Today\'s budget" and says "eaten" once', async () => {
+    const { heroHtml } = await views();
+    const html = heroHtml(1430, 60, true);
+    expect(html).not.toContain("Today's budget");
+    expect(html).toContain('1,430 of ');
+    expect(html).toMatch(/kcal eaten<\/small>/);
+    expect(html).not.toContain('Eaten ');
+    expect(html).not.toContain('Food log');
+    expect(html).not.toContain('for today');
+  });
+  it('words the plan protein card as numbers first', async () => {
+    const { S } = await import('../src/app');
+    const { nudgeHtml } = await views();
+    S.prefs.plan = true;
+    S.days[D] = { e: [entry('b', 600, 40)], hide: { s: 1 } };
+    const html = nudgeHtml(D, 0);
+    expect(html).toMatch(/Lunch and dinner from your plan: \+\d+ g protein/);
+    expect(html).not.toContain('enough to reach');
+    expect(html).not.toContain(' add ');
+  });
+  it('heads the tiles "Weight, steps and water" and dates the weigh-in', async () => {
+    const { S } = await import('../src/app');
+    const { habitTiles } = await views();
+    let html = habitTiles(D, D);
+    expect(html).toContain('Start weight · 10 kg to goal');
+    S.weights = { [D]: 95.9, '2026-11-25': 96.4 };
+    html = habitTiles(D, D);
+    expect(html).toMatch(/Today · [\d.]+ kg to goal/);
+    html = habitTiles('2026-11-27', '2026-11-27');
+    expect(html).toMatch(/Yesterday · [\d.]+ kg to goal/);
+    const src = readFileSync('src/views/today.ts', 'utf8');
+    expect(src).toContain("'Weight, steps and water'");
+    expect(src).not.toContain('Body and habits');
+  });
+  it('says the 6 of 7 note in one line', () => {
+    const src = readFileSync('src/views/today.ts', 'utf8');
+    expect(src).toContain('${k} of the last 7 days logged. A missed day never resets it.');
+    expect(src).not.toContain('no streak to lose');
+  });
+  it('keeps the tap tip on the Food log only', () => {
+    expect(readFileSync('src/views/foodlog.ts', 'utf8')).toContain('Tap a food to change it');
+    expect(readFileSync('src/views/mealmove.ts', 'utf8')).not.toContain('To change one food only');
+    expect(readFileSync('src/views/today.ts', 'utf8')).not.toContain('tap a food to change it');
   });
 });

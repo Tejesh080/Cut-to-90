@@ -121,11 +121,10 @@ export function trainToday(t: string): TrainToday {
 }
 
 /**
- * The line under "Done today": "52 min, 18 sets. Next time: Upper B" for a gym workout, "30 min. Next session:
- * Upper A" for a walk or a sport. Minutes that are not known, or of a workout left open for hours, are left out.
+ * The line under "Done today": "52 min, 18 sets. Next time: Upper B" for a gym workout, "30 min. Next: Upper A" for a walk or a sport. Minutes that are not known, or of a workout left open for hours, are left out.
  */
 export function doneNote(s: Session, next: string): string {
-  if (!isGymSession(s)) return `${typeof s.min === 'number' && s.min > 0 ? `${fmt(s.min)} min. ` : ''}Next session: ${next}`;
+  if (!isGymSession(s)) return `${typeof s.min === 'number' && s.min > 0 ? `${fmt(s.min)} min. ` : ''}Next: ${next}`;
   const sets = Object.values(s.ex).flat().filter((x) => x?.ok).length,
     min = tookMinutes(s);
   return `${min != null ? `${min} min, ` : ''}${sets} set${sets === 1 ? '' : 's'}. Next time: ${next}`;
