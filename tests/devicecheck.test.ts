@@ -6,7 +6,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-function runReport() {
+function runReport(adb = 'case "$*" in *crash*) echo "FATAL EXCEPTION: main";; *) echo "12-09 21:21:01 W chromium: slow frame"; echo "12-09 21:21:02 I unrelated: noise";; esac', live?: string) {
   const dir = mkdtempSync(join(tmpdir(), 'devcheck-'));
   const bin = join(dir, 'bin');
   mkdirSync(bin);
@@ -15,12 +15,18 @@ function runReport() {
     writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
     chmodSync(join(bin, name), 0o755);
   };
-  fake('adb', 'case "$*" in *crash*) echo "FATAL EXCEPTION: main";; *) echo "12-09 21:21:01 W chromium: slow frame"; echo "12-09 21:21:02 I unrelated: noise";; esac');
+  fake('adb', adb);
   fake('sudo', 'echo "kernel: emulator was here"');
   const out = join(dir, 'out');
+  mkdirSync(out);
+  // The device log the check records on the test machine while it runs, so it outlives the emulator.
+  if (live) writeFileSync(join(out, 'logcat-live.txt'), live);
   const r = spawnSync('sh', ['scripts/device-check-failed.sh'], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, OUT: out }, encoding: 'utf8' });
   return { ...r, out };
 }
+
+/** The lines of one ::group:: section of the job log. */
+const group = (log: string, title: string) => log.split('::group::').find((g) => g.startsWith(title))?.split('::endgroup::')[0] ?? '';
 
 describe('the device check failure report', () => {
   const r = runReport();
@@ -37,7 +43,24 @@ describe('the device check failure report', () => {
 
   it('prints the crash buffer and the app and graphics lines of the device log, without the rest', () => {
     expect(r.stdout).toContain('FATAL EXCEPTION: main');
-    expect(r.stdout).toContain('chromium: slow frame');
-    expect(r.stdout).not.toContain('unrelated: noise');
+    const app = group(r.stdout, 'App, WebView and graphics lines');
+    expect(app).toContain('chromium: slow frame');
+    expect(app).not.toContain('unrelated: noise');
+  });
+});
+
+describe('the device check failure report after the emulator died', () => {
+  const lines = ['12-09 21:40:00 I ActivityManager: early noise', ...Array.from({ length: 100 }, (_, i) => `12-09 21:41:${String(i % 60).padStart(2, '0')} I filler: line ${i}`), '12-09 21:42:00 W chromium: lost the GPU', '12-09 21:42:01 E SurfaceFlinger: last words'];
+  const r = runReport('echo "- waiting for device -"', lines.join('\n') + '\n');
+
+  it('reads the app and graphics lines from the log recorded while the check ran', () => {
+    expect(group(r.stdout, 'App, WebView and graphics lines')).toContain('chromium: lost the GPU');
+  });
+
+  it('prints the last lines of that log whatever they are, since they show how the emulator ended', () => {
+    const last = group(r.stdout, 'Last lines of the device log');
+    expect(last).toContain('SurfaceFlinger: last words');
+    expect(last).toContain('filler: line 99');
+    expect(last).not.toContain('ActivityManager: early noise');
   });
 });
