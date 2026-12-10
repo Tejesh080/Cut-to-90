@@ -177,6 +177,26 @@ function drawTrend(s: SVGSVGElement) {
   s.innerHTML = g + body + xl + cur;
 }
 
+type LiftPt = { date: string; v: number };
+
+/** One row of the Strength card: the lift, its estimated one-rep max, how much it changed and a small trend line. */
+export function liftRow(name: string, pts: LiftPt[]): string {
+  const a = pts[0].v,
+    b = pts[pts.length - 1].v,
+    diff = b - a,
+    flat = Math.abs(diff) < 0.05,
+    weeks = Math.max(1, Math.round((parseDate(pts[pts.length - 1].date).getTime() - parseDate(pts[0].date).getTime()) / 6048e5));
+  const change = flat || pts.length < 2 ? 'steady' : `${signedKg(diff)} kg in ${weeks} ${weeks === 1 ? 'week' : 'weeks'}`;
+  const tone = flat || pts.length < 2 ? 'flat' : diff > 0 ? 'up' : 'down';
+  const vs = pts.map((p) => p.v),
+    mn = Math.min(...vs),
+    rg = Math.max(...vs) - mn;
+  const xy = vs.map((v, i) => [vs.length === 1 ? 32 : 3 + (i / (vs.length - 1)) * 58, rg ? 21 - ((v - mn) / rg) * 18 : 12]);
+  const end = xy[xy.length - 1];
+  const line = xy.length > 1 ? `<polyline points="${xy.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/>` : '';
+  return `<div class="lift"><span class="lname">${esc(name)}</span><span class="lnum num">${b.toFixed(0)} <small>kg</small></span><svg viewBox="0 0 64 24" aria-hidden="true"><line class="lbase" x1="0" x2="64" y1="23" y2="23"/>${line}<circle class="lend" cx="${end[0].toFixed(1)}" cy="${end[1].toFixed(1)}" r="3"/></svg><span class="lchg ${tone}">${change}</span></div>`;
+}
+
 function vProgress() {
   const done = sessions().filter((s) => s.done);
   const lifts = MAIN_LIFTS.map((k) => {
@@ -185,16 +205,11 @@ function vProgress() {
       .reverse()
       .map((s) => {
         const d = (s.ex[k] ?? []).filter((x) => x.ok && +x.kg > 0 && +x.r > 0);
-        return d.length ? Math.max(...d.map((x) => e1rm(+x.kg, +x.r))) : null;
+        return d.length ? { date: s.date, v: Math.max(...d.map((x) => e1rm(+x.kg, +x.r))) } : null;
       })
-      .filter((v): v is number => v != null);
+      .filter((p): p is LiftPt => p != null);
     if (!pts.length) return '';
-    const a = pts[0],
-      b = pts[pts.length - 1],
-      mn = Math.min(...pts),
-      rg = Math.max(...pts) - mn || 1;
-    const path = pts.map((v, i) => `${pts.length === 1 ? 40 : ((i / (pts.length - 1)) * 76 + 2).toFixed(1)},${(26 - ((v - mn) / rg) * 24).toFixed(1)}`).join(' ');
-    return `<div class="lift"><span><b>${EX[k].n}</b></span><span class="num" style="font-size:var(--fs-screen);font-weight:600;text-align:right">${b.toFixed(0)} kg<br><small>${b >= a ? '+' : ''}${(b - a).toFixed(1)} kg</small></span><svg viewBox="0 0 80 28" aria-hidden="true"><polyline points="${path}" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--pro)"/>${pts.length === 1 ? `<circle cx="40" cy="14" r="3" fill="currentColor" style="color:var(--pro)"/>` : ''}</svg></div>`;
+    return liftRow(EX[k].n, pts);
   }).join('');
   const ck = checkIn();
   return `<section class="wrap">

@@ -803,3 +803,32 @@ describe('Progress, check-in, weight, steps and water copy', () => {
     expect(today()).toBeTruthy();
   });
 });
+
+describe('Strength card rows', () => {
+  async function lift() {
+    vi.stubGlobal('document', { addEventListener: () => {} });
+    try {
+      return await import('../src/views/progress');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+  it('says steady for a flat lift, never +0.0 kg', async () => {
+    const { liftRow } = await lift();
+    const html = liftRow('Bench press', [{ date: '2026-11-01', v: 80 }, { date: '2026-11-15', v: 80 }, { date: '2026-11-29', v: 80.01 }]);
+    expect(html).toContain('steady');
+    expect(html).not.toContain('+0.0');
+    expect(html).toContain('class="lchg flat"');
+  });
+  it('shows the rise and the weeks it took', async () => {
+    const { liftRow } = await lift();
+    const html = liftRow('Squat', [{ date: '2026-10-26', v: 100 }, { date: '2026-11-30', v: 106.3 }]);
+    expect(html).toContain('+6.3 kg in 5 weeks');
+    expect(html).toContain('class="lchg up"');
+  });
+  it('draws an end dot on every line, with one session or many', async () => {
+    const { liftRow } = await lift();
+    expect(liftRow('Squat', [{ date: '2026-10-26', v: 100 }, { date: '2026-11-30', v: 106.3 }])).toContain('class="lend"');
+    expect(liftRow('Squat', [{ date: '2026-10-26', v: 100 }])).toContain('class="lend"');
+  });
+});
