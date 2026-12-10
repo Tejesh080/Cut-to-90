@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Session, SetRow } from '../src/state';
 import type { Prescription } from '../src/data/workouts';
-import { afterTick, carryWeight, fillWeight, setText, restLeft, sessionProgress, sessionPrs, nextOpenSet, nextStep, nextWeight, restAlert, restNext, rirOf, sessionSummary } from '../src/session';
+import { afterTick, carryWeight, fillWeight, setText, restLeft, sessionMinutes, sessionProgress, sessionPrs, nextOpenSet, nextStep, nextWeight, restAlert, restNext, rirOf, sessionSummary, tookMinutes } from '../src/session';
+import { PROG } from '../src/data/workouts';
 
 const PLAN: Prescription[] = [
   ['bench', 2, '5-8', 150],
@@ -65,6 +66,35 @@ describe('session summary', () => {
   it('times an unfinished session up to now and never reports zero minutes', () => {
     const s = sess('new', '2026-11-26', {}, 0, 1000);
     expect(sessionSummary(s, [], PLAN, 1000 + 20000).minutes).toBe(1);
+  });
+});
+
+describe('how long a session takes', () => {
+  it('adds up every set with its rest, about 40 seconds a set, to the nearest 5 minutes', () => {
+    expect(sessionMinutes([])).toBe(0);
+    // 2 x (150 + 40) + 2 x (120 + 40) + 2 x (45 + 40) seconds is 14.5 minutes.
+    expect(sessionMinutes(PLAN)).toBe(15);
+    expect(sessionMinutes(PROG.UA.x)).toBe(50);
+    expect(sessionMinutes(PROG.LA.x)).toBe(45);
+  });
+  it('takes no rest after the first exercise of a superset', () => {
+    // Apart: 2 x 3 x (90 + 40) s is 13 minutes. Paired: 3 x 40 + 3 x 130 s is 8.5 minutes.
+    expect(sessionMinutes([['bench', 3, '8-12', 90], ['pushdown', 3, '10-15', 90]])).toBe(15);
+    expect(sessionMinutes([['bench', 3, '8-12', 90, 1], ['pushdown', 3, '10-15', 90]])).toBe(10);
+    // A pair flag on the last exercise has nothing to pair with, so its rest counts.
+    expect(sessionMinutes([['bench', 3, '8-12', 90], ['pushdown', 3, '10-15', 90, 1]])).toBe(15);
+  });
+  it('never says 0 minutes for a session with a set in it, and ignores numbers it cannot read', () => {
+    expect(sessionMinutes([['plank', 1, '30 s', 0]])).toBe(5);
+    expect(sessionMinutes([['x', NaN, '8-12', 90], ['y', -2, '8-12', 90], ['z', 'lots' as unknown as number, '8-12', 90]])).toBe(0);
+    expect(sessionMinutes([['bench', 3, '8-12', NaN]])).toBe(5);
+  });
+  it('times a finished workout in whole minutes, or not at all when it has no end or was left open', () => {
+    expect(tookMinutes(sess('a', '2026-11-26', {}, 1, 0, 52 * 60000 + 30000))).toBe(52);
+    expect(tookMinutes(sess('a', '2026-11-26', {}, 1, 0, 20000))).toBe(1);
+    expect(tookMinutes(sess('a', '2026-11-26', {}, 1, 0))).toBeNull();
+    expect(tookMinutes(sess('a', '2026-11-26', {}, 1, 0, 241 * 60000))).toBeNull();
+    expect(tookMinutes(sess('a', '2026-11-26', {}, 1, 5000, 1000))).toBeNull();
   });
 });
 

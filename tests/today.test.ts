@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setState, toastMs } from '../src/app';
-import { defaultState, type Entry } from '../src/state';
+import { defaultState, type Entry, type Session } from '../src/state';
 import { weekLogged } from '../src/logic';
 import { greeting, nudgeMeals, pendingPlan, ringOff, weekStrip } from '../src/views/todaybits';
 import { resetTweens, rollDigits, settle, tw } from '../src/motion';
@@ -446,6 +446,127 @@ describe('adding several foods in one go', () => {
     S.days['2026-11-26'] = { e: [a, b] };
     expect(addedSummary(['a', 'b', 'gone'])).toEqual({ n: 2, kcal: 364, protein: 18, names: 'Dal, Chapati/Roti' });
     expect(addedSummary([])).toEqual({ n: 0, kcal: 0, protein: 0, names: '' });
+  });
+});
+
+describe('training on Today', () => {
+  // 26 November 2026 is a Thursday, one of the default gym days (Monday, Tuesday, Thursday, Friday).
+  const T = '2026-11-26';
+  const at = (h: number, m = 0) => new Date(2026, 10, 26, h, m).getTime();
+  const ok = (kg: number, r: number) => ({ kg, r, ok: 1 as const });
+  const workout = (id: string, day: string, date: string, more: Partial<Session> = {}): Session => ({ id, day, date, ex: {}, t0: at(18), t1: at(18, 45), done: 1, ...more });
+  const walk = (id: string, date: string, min: number, t = at(19)): Session => ({ id, day: 'other', name: 'Walk', min, date, ex: {}, t0: t, t1: t, done: 1 });
+
+  it('knows a workout finished today, so the same evening does not offer it again', async () => {
+    const { S } = await import('../src/app');
+    const { trainToday } = await import('../src/views/todaybits');
+    S.lifts.a = workout('a', 'UA', T);
+    const tt = trainToday(T);
+    expect(tt.kind).toBe('done');
+    expect(tt.kind === 'done' && tt.s.day).toBe('UA');
+    expect(tt.kind === 'done' && tt.next).toBe('LA');
+    // Finished the day before: Thursday is a gym day again, with the next session in the rotation.
+    S.lifts.a.date = '2026-11-25';
+    expect(trainToday(T)).toEqual({ kind: 'gym', next: 'LA' });
+  });
+  it('is a rest day when the day is not a gym day and nothing was done', async () => {
+    const { S } = await import('../src/app');
+    const { trainToday } = await import('../src/views/todaybits');
+    expect(trainToday('2026-11-25')).toEqual({ kind: 'rest', next: 'UA' });
+    S.lifts.a = workout('a', 'UA', '2026-11-24');
+    expect(trainToday('2026-11-25')).toEqual({ kind: 'rest', next: 'LA' });
+  });
+  it('puts a workout in progress first, and never counts an unfinished one as done', async () => {
+    const { S } = await import('../src/app');
+    const { trainToday } = await import('../src/views/todaybits');
+    S.lifts.a = workout('a', 'UA', T);
+    S.lifts.b = workout('b', 'LA', T, { done: 0, t1: undefined });
+    // Started and left, but not the one in progress (a restored backup can hold this): the finished one counts.
+    expect(trainToday(T)).toMatchObject({ kind: 'done', s: { id: 'a' } });
+    S.active = 'b';
+    expect(trainToday(T)).toMatchObject({ kind: 'active', s: { id: 'b' } });
+    delete S.lifts.a;
+    S.active = null;
+    expect(trainToday(T).kind).toBe('gym');
+  });
+  it('counts a walk or a sport as done too, but shows the gym workout when both were done', async () => {
+    const { S } = await import('../src/app');
+    const { trainToday } = await import('../src/views/todaybits');
+    S.lifts.w = walk('w', T, 30);
+    expect(trainToday(T)).toMatchObject({ kind: 'done', s: { id: 'w' }, next: 'UA' });
+    // The walk was logged after the workout, so it is the newer of the two.
+    S.lifts.a = workout('a', 'UA', T);
+    expect(trainToday(T)).toMatchObject({ kind: 'done', s: { id: 'a' }, next: 'LA' });
+  });
+  it('sums up a finished workout in minutes and ticked sets, and an activity in minutes', async () => {
+    const { doneNote } = await import('../src/views/todaybits');
+    const s = workout('a', 'UA', T, { ex: { bench: [ok(60, 8), ok(60, 7), { kg: 60, r: '', ok: 0 }] } });
+    expect(doneNote(s, 'Lower A')).toBe('45 min, 2 sets. Next time: Lower A');
+    expect(doneNote({ ...s, ex: { bench: [ok(60, 8)] } }, 'Lower A')).toBe('45 min, 1 set. Next time: Lower A');
+    // Left open overnight, or with no end time in an old save: the minutes mean nothing, so they are left out.
+    expect(doneNote({ ...s, t1: at(18) + 9 * 3600e3 }, 'Lower A')).toBe('2 sets. Next time: Lower A');
+    expect(doneNote({ ...s, t1: undefined }, 'Lower A')).toBe('2 sets. Next time: Lower A');
+    expect(doneNote(walk('w', T, 30), 'Lower A')).toBe('30 min. Next session: Lower A');
+    expect(doneNote({ ...walk('w', T, 30), min: undefined }, 'Lower A')).toBe('Next session: Lower A');
+  });
+  it('shows the finished workout under its own Training header, one tap from seeing it', async () => {
+    const { S } = await import('../src/app');
+    const { trainCard } = await views();
+    S.lifts.a = workout('a', 'UA', T, { name: 'Upper A', ex: { bench: [ok(60, 8), ok(60, 7)] } });
+    const html = trainCard(T);
+    expect(html).toContain('<div class="sec"><h2>Training</h2><small>1 of 4 this week</small></div>');
+    expect(html).toContain('<h3>Done today: Upper A</h3>');
+    expect(html).toContain('45 min, 2 sets. Next time: Lower A');
+    expect(html).toContain('<button class="ghost" data-act="pastw" data-k="a">See workout</button>');
+    // Nothing here starts the next session, so the card cannot read as if today's workout was lost.
+    expect(html).not.toContain('data-act="start"');
+    expect(html).not.toContain('Gym day');
+  });
+  it('shows a logged activity as done, and opens it to change it', async () => {
+    const { S } = await import('../src/app');
+    const { trainCard } = await views();
+    S.lifts.w = walk('w', T, 30);
+    const html = trainCard(T);
+    expect(html).toContain('<h3>Done today: Walk</h3>');
+    expect(html).toContain('30 min. Next session: Upper A');
+    expect(html).toContain('data-act="pastw" data-k="w">See activity</button>');
+  });
+  it('estimates a gym day from the session itself, and says nothing about time for an empty one', async () => {
+    const { S } = await import('../src/app');
+    const { defaultProgramme } = await import('../src/data/workouts');
+    const { trainCard } = await views();
+    let html = trainCard(T);
+    expect(html).toContain('<h3>Gym day: Upper A</h3>');
+    expect(html).toContain('Strength, 7 exercises, about 50 min.');
+    expect(html).toContain('data-act="start" data-k="UA">Start Upper A</button>');
+    expect(html).not.toContain('about an hour');
+    expect(html).toContain('<small>0 of 4 this week</small>');
+    // A rest day still points at the next session.
+    html = trainCard('2026-11-25');
+    expect(html).toContain('<h3>Rest day</h3>');
+    expect(html).toContain('Next session is Upper A.');
+    S.prog = defaultProgramme();
+    S.prog.s.UA.x = [];
+    html = trainCard(T);
+    expect(html).toContain('Strength, 0 exercises.');
+    expect(html).not.toContain('about');
+  });
+  it('keeps an odd name or id from a restored backup out of the page', async () => {
+    const { S } = await import('../src/app');
+    const { trainCard } = await views();
+    const id = 'x" onclick="alert(1)';
+    S.lifts[id] = workout(id, 'UA', T, { name: '<b>Push</b>' });
+    const html = trainCard(T);
+    expect(html).not.toContain('onclick="alert');
+    expect(html).not.toContain('<b>Push');
+    expect(html).toContain('Done today: &lt;b&gt;Push&lt;/b&gt;');
+  });
+  it('counts the week with no gym days picked without saying "of 0"', async () => {
+    const { S } = await import('../src/app');
+    const { trainCard } = await views();
+    S.prefs.gymDays = [];
+    S.lifts.a = workout('a', 'UA', T);
+    expect(trainCard(T)).toContain('<small>1 this week</small>');
   });
 });
 

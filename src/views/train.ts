@@ -26,6 +26,8 @@ import {
 import { forDayLabel, pickedDay } from '../foodlog';
 import { EDIT_DAYS_BACK } from '../entryedit';
 import {
+  MAX_MIN,
+  aboutMinutes,
   addExercise,
   afterTick,
   type AfterTick,
@@ -111,14 +113,15 @@ export function vTrain() {
       ? `<button ${cls} data-act="start" data-k="${esc(k)}">Start ${esc(p.s[k].n)}</button>`
       : `<button ${cls} data-act="progedit" data-k="${esc(k)}">Add exercises</button>`;
   };
-  const next = p.s[nd];
+  const next = p.s[nd],
+    est = aboutMinutes(next.x);
   const doneN = did.size;
   return `<section class="wrap">
   <div class="wk tw" role="list" aria-label="This week">${trainWeek(d, days, did)
     .map((w) => `<div role="listitem" class="${w.now ? 'now' : ''}" aria-label="${w.label}">${w.letter}<span class="r ${w.cls}">${w.cls === 'did' ? tickSvg : w.day}</span></div>`)
     .join('')}</div>
   <p class="note">Ringed days are gym days. ${doneN} of ${days.length} sessions done this week.</p>
-  <div class="card nextup"><span class="upill">Up next</span><h2>${esc(next.n)}</h2><p class="note" style="margin:0">${esc(next.t)} · ${next.x.length} exercises · about an hour plus a 10 to 15 minute walk</p>
+  <div class="card nextup"><span class="upill">Up next</span><h2>${esc(next.n)}</h2><p class="note" style="margin:0">${esc(next.t)} · ${next.x.length} exercises${est ? ` · ${est}` : ''}</p>
   ${exl(nd)}<div class="row" style="margin-top:10px">${goBtn(nd, true)}<button class="ghost" data-act="progedit" data-k="${esc(nd)}" aria-label="Edit ${esc(next.n)}">Edit</button></div></div>
   ${muscleCard(d)}
   <div class="card actcard"><span><b>Did something else?</b><small>A walk, a run, a sport or a home workout counts for your week too.</small></span><button class="ghost" data-act="actopen">Log it</button></div>
@@ -134,7 +137,6 @@ export function vTrain() {
   <p class="note">New to lifting, injured, or managing a health condition? Get a trainer or physio to check your technique first.</p></div></section>`;
 }
 
-const MAX_MIN = 240; // a session left open for hours has no meaningful duration
 const elapsed = (t0: number, now = Date.now()) => Math.max(1, Math.floor((now - t0) / 60000));
 
 /** Sets done, time and what is next. Once every set is done it carries the Finish button too, so it is not at the bottom only. */
