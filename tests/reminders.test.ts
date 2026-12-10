@@ -31,6 +31,10 @@ describe('reminder plan', () => {
     expect(iso(planReminders(n, { weigh: '07:30' }, GYM, 'Upper A', facts())[0].at)).toBe('2026-11-26');
     expect(iso(planReminders(n, { weigh: '07:30' }, GYM, 'Upper A', facts({ '2026-11-26': { weighed: true } }))[0].at)).toBe('2026-11-27');
   });
+  it('keeps the weigh-in reminder short, without repeating the 7-day average advice', () => {
+    const n = new Date(2026, 10, 26, 6, 0);
+    expect(planReminders(n, { weigh: '07:30' }, GYM, 'Upper A', facts())[0].body).toBe('Same scale, before breakfast.');
+  });
   it('reminds about training only on planned gym days, naming the next session', () => {
     const p = planReminders(NOW, { gym: '18:00' }, GYM, 'Lower B', facts());
     expect(p.map((r) => iso(r.at))).toEqual(['2026-11-26', '2026-11-27', '2026-11-30', '2026-12-01']);

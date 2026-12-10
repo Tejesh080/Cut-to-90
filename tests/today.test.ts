@@ -713,3 +713,61 @@ describe('Today copy', () => {
     expect(readFileSync('src/views/today.ts', 'utf8')).not.toContain('tap a food to change it');
   });
 });
+
+describe('Progress, check-in, weight, steps and water copy', () => {
+  const ck = (advice: any) => ({ from: '2026-11-23', to: '2026-11-29', logged: 5, avgKcal: 2000, proteinDays: 4, workouts: 2, planned: 3, wNow: 84.7, wChange: -1.1, advice });
+  it('words the check-in tiles, weight line and advice briefly', async () => {
+    const { S } = await import('../src/app');
+    const { checkinCard } = await import('../src/views/checkin');
+    S.targets.kcal = 2240;
+    const h = checkinCard(ck({ k: 'raise', to: 2390 }));
+    expect(h).toContain('kcal a day (target 2,240)');
+    expect(h).toContain('days at protein target');
+    expect(h).toContain('Weight 84.7 kg, down 1.1 kg on last week');
+    expect(h).toContain("You're losing over 1.2 kg a week, which can cost muscle. Eat about 150 kcal more a day.");
+    expect(h).not.toContain('protein target days');
+    expect(checkinCard(ck({ k: 'log' }))).toContain('Log food on 4 or more days to get advice next week.');
+    expect(checkinCard(ck({ k: 'over', by: 250 }))).toContain('About 250 kcal over target a day. Stay near 2,240 for a week first.');
+    expect(checkinCard(ck({ k: 'wait', until: '2026-12-24' }))).toContain('Target changed recently. Give it until 24 Dec.');
+    expect(checkinCard(ck({ k: 'lower', to: 2090 }))).toContain('No real change in 3 weeks. Weigh your rice and oil for a few days, or eat 150 kcal less.');
+    expect(checkinCard(ck({ k: 'floor' }))).toContain('your target is already the lowest Cals and Reps suggests. Walk more rather than eat less.');
+  });
+  it('shows the weigh-ins card with plain labels and one piece of advice', async () => {
+    const { S } = await import('../src/app');
+    const { weightCard } = await import('../src/views/progress');
+    S.profile!.startKg = 88;
+    S.profile!.goalKg = 78;
+    S.weights = {};
+    for (let i = 0; i < 20; i++) S.weights[new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10)] = +(88 - i * 0.2).toFixed(1);
+    const h = weightCard();
+    expect(h).toContain('since start (88 kg)');
+    expect(h).toContain('to goal (78 kg)');
+    expect(h).toContain('a week');
+    expect(h).toContain('Weigh in each morning. Judge by the 7-day average.');
+    for (const old of ['7-day avg kg', 'kg since 88', 'kg per week', 'Projected goal date', 'judge progress by']) expect(h).not.toContain(old);
+    S.weights = { '2026-11-24': 88 };
+    expect(weightCard()).toContain('Goal date: <b>after about 2 weeks of weigh-ins</b>');
+  });
+  it('keeps the chart key short and the weigh-in sheet free of the repeated note', async () => {
+    const { dayLine } = await import('../src/views/progress');
+    expect(dayLine([])).toBe('Dots: weigh-ins. Line: 7-day average. Drag to see a day.');
+    const { weightBody } = await import('../src/views/weight');
+    expect(weightBody('2026-11-24')).not.toContain('Your trend uses');
+  });
+  it('says the steps and water sheets plainly', async () => {
+    const { S } = await import('../src/app');
+    const { today } = await import('../src/util');
+    const { stepsSheet } = await import('../src/views/steps');
+    const { waterSheet } = await import('../src/views/water');
+    S.days = {};
+    const st = stepsSheet();
+    expect(st.sub).toBe('');
+    expect(st.body).toContain('Steps<input');
+    expect(st.body).not.toContain('Steps today');
+    const w = waterSheet().body;
+    expect(w).toContain('Daily goal (ml)');
+    expect(w).toContain('e.g. 200 ml');
+    expect(w).not.toContain('Daily goal in ml');
+    expect(today()).toBeTruthy();
+  });
+});
