@@ -1,5 +1,6 @@
+import { addDays } from '../src/util';
 import { describe, expect, it } from 'vitest';
-import { axisNum, trendSeries, trendSummary } from '../src/trend';
+import { axisLeft, axisNum, niceStep, trendSeries, trendSummary } from '../src/trend';
 
 const W = { '2026-11-20': 100, '2026-11-22': 99.6, '2026-11-26': 99.0 };
 const eaten = (d: string) => (d === '2026-11-25' ? { kcal: 2100, protein: 150 } : d === '2026-11-26' ? { kcal: 1900, protein: 130 } : { kcal: 0, protein: 0 });
@@ -33,8 +34,22 @@ describe('Trends series', () => {
 
 describe('chart axis', () => {
   it('uses round steps', async () => {
-    const { niceStep } = await import('../src/views/progress');
     expect([0.3, 0.6, 1.2, 4, 700, 1063, 3000].map(niceStep)).toEqual([0.5, 1, 2, 5, 1000, 2000, 5000]);
+  });
+  it('never uses a step under 1 that needs two decimals', () => {
+    expect(niceStep(0.2333)).toBe(0.5);
+    expect(niceStep(0.15)).toBe(0.2);
+  });
+  it('makes the left margin wide enough for the labels at any text size', () => {
+    expect(axisLeft(['0', '1,000', '2,000', '3,000'], 1.5)).toBeGreaterThanOrEqual(46);
+    expect(axisLeft(['84', '86'], 1)).toBeLessThanOrEqual(36);
+    expect(axisLeft([], 1)).toBe(30);
+  });
+  it('says where the weight change starts', () => {
+    const W2: Record<string, number> = {};
+    for (let i = 55; i < 90; i++) W2[addDays('2026-09-01', i)] = 100 - i * 0.05;
+    const pts = trendSeries('w', 90, addDays('2026-09-01', 89), W2, eaten);
+    expect(trendSummary('w', pts).from).toBe(pts[55].d);
   });
 });
 

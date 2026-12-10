@@ -95,10 +95,11 @@ export function trendSeries(m: Metric, n: number, end: string, weights: Record<s
 }
 
 /** Headline for a series: weight gives the latest average and the change over the range; the rest give the average of logged days. */
-export function trendSummary(m: Metric, pts: TrendPt[]): { now: number | null; change: number | null; days: number } {
+export function trendSummary(m: Metric, pts: TrendPt[]): { now: number | null; change: number | null; days: number; from?: string } {
   if (m === 'w') {
-    const av = pts.filter((p) => p.a != null).map((p) => p.a!);
-    return { now: av.length ? av[av.length - 1] : null, change: av.length > 1 ? av[av.length - 1] - av[0] : null, days: pts.filter((p) => p.v != null).length };
+    const withAvg = pts.filter((p) => p.a != null),
+      av = withAvg.map((p) => p.a!);
+    return { now: av.length ? av[av.length - 1] : null, change: av.length > 1 ? av[av.length - 1] - av[0] : null, days: pts.filter((p) => p.v != null).length, from: withAvg[0]?.d };
   }
   const vals = pts.filter((p) => p.v != null).map((p) => p.v!);
   return { now: vals.length ? sum(vals, (x) => x) / vals.length : null, change: null, days: vals.length };
@@ -109,4 +110,17 @@ export function axisNum(v: number, step: number, hi: number) {
   if (step < 1) return v.toFixed(1);
   if (hi < 10000) return fmt(v);
   return v === 0 ? '0' : `${Number((v / 1000).toFixed(1))}k`;
+}
+
+/** A round axis step at least `raw`: 0.1, 0.2, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100 and so on. Under 1 there is no 0.25, so labels need one decimal at most. */
+export function niceStep(raw: number) {
+  const p = 10 ** Math.floor(Math.log10(Math.max(raw, 1e-6)));
+  const ms = p < 1 ? [1, 2, 5, 10] : [1, 2, 2.5, 5, 10];
+  return ms.map((m) => m * p).find((x) => x >= raw - 1e-9)!;
+}
+
+/** Width of the chart's left margin: room for the longest axis label at 11 px and text scale `ts`, never under 30. */
+export function axisLeft(labels: string[], ts: number) {
+  const longest = Math.max(0, ...labels.map((l) => l.length));
+  return Math.max(30, Math.ceil(longest * 6.4 * ts) + 8);
 }
