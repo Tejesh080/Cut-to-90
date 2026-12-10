@@ -46,6 +46,7 @@ export function vMeals() {
   return `<section class="wrap"><div class="card row sb" style="padding:10px 16px">
   <span style="flex:1;min-width:0"><b>Show meal plan on Today</b></span><button class="switch" aria-label="Show meal plan on Today" data-act="plantoggle" aria-pressed="${S.prefs.plan}"><i></i></button></div>
   <p class="note" style="margin-top:6px">${intro}</p>
+  <div class="sec"><h2>Meal ideas</h2></div>
   <div class="chips" role="group" aria-label="Day">${DAYS.map((n, i) => `<button class="chip" data-act="mday" data-k="${i}" aria-pressed="${i === day}">${i === dow ? 'Today' : n}</button>`).join('')}</div>
   <div class="card">${statGrid([statBlock(fmt(val(tot, 'kcal')), 'kcal', 'calories'), statBlock(String(Math.round(val(tot, 'protein'))), 'g', 'protein'), statBlock(String(Math.round(val(tot, 'fibre'))), 'g', 'fibre'), statBlock(fmt(val(tot, 'sodium')), 'mg', 'sodium')])}</div>
   <div class="slots">${plan
@@ -63,10 +64,12 @@ export function vMeals() {
     })
     .join('')}</div>
   ${microCard(tot, false, 'Vitamins and minerals', nutrientGaps(plan))}
+  <div class="sec"><h2>Prep</h2></div>
   ${prepCard(d)}
-  <div class="card" style="margin-top:16px"><h3>About these numbers</h3>
+  <div class="sec"><h2>Good to know</h2></div>
+  <details class="card"><summary>About these numbers</summary>
   <p>${about}</p>
-  <p class="note">General meal ideas, not medical advice. Talk to a doctor or dietitian if you have a medical condition, or if hunger or tiredness gets severe.</p></div></section>`;
+  <p class="note">General meal ideas, not medical advice. Talk to a doctor or dietitian if you have a medical condition, or if hunger or tiredness gets severe.</p></details></section>`;
 }
 view('meals', vMeals, undefined, () => ({ sub: planSubtitle(S.targets.kcal, S.prefs.currency), title: 'Meal plan' }));
 
