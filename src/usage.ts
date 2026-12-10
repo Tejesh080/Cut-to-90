@@ -7,6 +7,7 @@ import { defaultGrams, type Food } from './foods';
 export type Used = Record<string, [number, number, number]>;
 
 const MOST = 6;
+const MEALS = 4;
 const KEEP = 400;
 
 /** Records one more use of a food. Old, rarely used foods are dropped once the list grows long. */
@@ -30,9 +31,11 @@ export const usedBefore = (used: Used, f: Food) => !!used[String(f.id)];
 
 /**
  * What the log sheet opens on, before anything is typed: the foods logged at least twice, most used first,
- * then everything else from recent foods and the person's own foods in the order given.
+ * then everything else from recent foods and the person's own foods in the order given. Saved meals and home
+ * recipes (up to four, the most recently used first) are lifted out into `meals` so they sit at the top.
  */
-export function quickList(recent: Food[], mine: Food[], used: Used): { most: Food[]; rest: Food[] } {
+export interface Quick { meals: Food[]; most: Food[]; rest: Food[] }
+export function quickList(recent: Food[], mine: Food[], used: Used): Quick {
   const seen = new Set<string>();
   const all = [...recent, ...mine].filter((f) => {
     const k = String(f.id);
@@ -40,14 +43,25 @@ export function quickList(recent: Food[], mine: Food[], used: Used): { most: Foo
     seen.add(k);
     return true;
   });
-  const n = (f: Food) => used[String(f.id)]?.[0] ?? 0;
   const t = (f: Food) => used[String(f.id)]?.[2] ?? 0;
+  // The newest saved meal or recipe (own foods are kept newest first) leads until it has been logged, so a meal
+  // just saved is at the top as the save sheet promises.
+  const fresh = mine.find((f) => f.recipe && !used[String(f.id)]);
+  const tm = (f: Food) => (f === fresh ? Infinity : t(f));
+  const meals = all
+    .filter((f) => f.recipe)
+    .map((f, i) => [f, i] as const)
+    .sort((a, b) => tm(b[0]) - tm(a[0]) || a[1] - b[1])
+    .slice(0, MEALS)
+    .map(([f]) => f);
+  const isMeal = new Set(meals.map((f) => String(f.id)));
+  const n = (f: Food) => used[String(f.id)]?.[0] ?? 0;
   const most = all
-    .filter((f) => n(f) >= 2)
+    .filter((f) => !isMeal.has(String(f.id)) && n(f) >= 2)
     .sort((a, b) => n(b) - n(a) || t(b) - t(a))
     .slice(0, MOST);
   const top = new Set(most.map((f) => String(f.id)));
-  return { most, rest: all.filter((f) => !top.has(String(f.id))) };
+  return { meals, most, rest: all.filter((f) => !top.has(String(f.id)) && !isMeal.has(String(f.id))) };
 }
 
 /**
@@ -56,7 +70,7 @@ export function quickList(recent: Food[], mine: Food[], used: Used): { most: Foo
  * that order until it is opened again.
  */
 export function frozenQuickList() {
-  let kept: { most: Food[]; rest: Food[] } | null = null;
+  let kept: Quick | null = null;
   return {
     get: (recent: Food[], mine: Food[], used: Used) => (kept ??= quickList(recent, mine, used)),
     reset: () => {

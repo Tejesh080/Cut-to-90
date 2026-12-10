@@ -41,6 +41,6 @@ forms({
     save();
     closeSheet();
     haptic('success');
-    toast(`Saved ${meal.name}. Find it under your own foods when you log.`);
+    toast(`Saved ${meal.name}. It's at the top when you log.`);
   },
 });

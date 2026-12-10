@@ -61,3 +61,14 @@ describe('near-identical rows', () => {
     expect(names).toContain('Chicken tenders or strips, breaded, from restaurant');
   });
 });
+
+describe('foods you have logged come first', () => {
+  it('ranks a food logged many times above never-eaten rows, and changes nothing without the map', () => {
+    const base = search('chicken', [], [], 40);
+    const pick = base[10];
+    expect(base[0].id).not.toBe(pick.id);
+    const used = { [String(pick.id)]: [13, 150, Date.now()] as [number, number, number] };
+    expect(search('chicken', [], [], 40, used)[0].id).toBe(pick.id);
+    expect(search('chicken', [], [], 40).map((f) => f.id)).toEqual(base.map((f) => f.id));
+  });
+});

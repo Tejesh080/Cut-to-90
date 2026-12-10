@@ -340,8 +340,8 @@ function groupScore(h: string, alts: string[]): [number, string, boolean] {
   return best;
 }
 
-/** Ranked search across the database plus the user's own foods. Every query word (or one of its alternatives) must match. */
-export function search(q: string, extra: Food[] = [], recentIds: (number | string)[] = [], limit = 40): Food[] {
+/** Ranked search across the database plus the user's own foods; foods already logged (`used`) rank higher. Every query word (or one of its alternatives) must match. */
+export function search(q: string, extra: Food[] = [], recentIds: (number | string)[] = [], limit = 40, used: Record<string, [number, number, number]> = {}): Food[] {
   const qt = tokens(q);
   if (!qt.length) return [];
   const recent = new Map(recentIds.map((id, i) => [id, 30 - i]));
@@ -364,7 +364,7 @@ export function search(q: string, extra: Food[] = [], recentIds: (number | strin
     }
     if (h.startsWith(' ' + first)) s += firstLiteral ? 8 : 4;
     // The staple boost is for the food the user actually named, not for foods reached through a synonym.
-    s += SRC_BONUS[f.src] + (recent.get(f.id) ?? 0) * 0.5 + (isStaple && literal ? 14 : 0);
+    s += SRC_BONUS[f.src] + (recent.get(f.id) ?? 0) * 0.5 + Math.min(used[String(f.id)]?.[0] ?? 0, 12) * 1.5 + (isStaple && literal ? 14 : 0);
     s -= h.length / 18;
     if (/ (nfs|ns as to) /.test(h)) s -= 1;
     if (plainQuery && / with /.test(h)) s -= 4; // prefer the plain food over mixed dishes

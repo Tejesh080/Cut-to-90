@@ -104,13 +104,13 @@ function copyHtml() {
 function resultsHtml() {
   if (!F.q.trim()) {
     const q = quick.get(S.recent, S.myFoods, S.used);
-    results = [...q.most, ...q.rest];
+    results = [...q.meals, ...q.most, ...q.rest];
     const copy = copyHtml();
     if (!results.length) return `${copy}<p class="empty">Type any food: roti, dal, paneer, egg, banana. The foods you log most will show up here.</p>`;
     const sec = (title: string, list: Food[], from: number) => (list.length ? `<p class="note" style="margin:10px 0 0">${title}</p><div class="res">${list.map((f, i) => foodRow(f, from + i)).join('')}</div>` : '');
-    return `${copy}${sec('Most used', q.most, 0)}${sec('Recent and your own foods', q.rest, q.most.length)}`;
+    return `${copy}${sec('Your meals', q.meals, 0)}${sec('Most used', q.most, q.meals.length)}${sec('Recent and your own foods', q.rest, q.meals.length + q.most.length)}`;
   }
-  results = search(F.q, S.myFoods, S.recent.map((r) => r.id));
+  results = search(F.q, S.myFoods, S.recent.map((r) => r.id), 40, S.used);
   const loadingNote = !dbReady() ? `<p class="note">${dbError ? 'The food database could not load. Check your connection; your own foods still work.' : 'Loading the food database...'}</p>` : '';
   if (!results.length)
     return `${loadingNote}<p class="empty">${dbReady() ? 'No match. Try fewer words, or create it from the nutrition label.' : ''}</p><button class="ghost" data-act="fmode" data-k="custom">Create "${esc(F.q.slice(0, 30))}" from a label</button>`;

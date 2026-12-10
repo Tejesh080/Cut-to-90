@@ -52,6 +52,27 @@ describe('the list the log sheet opens on', () => {
     expect(q.rest.map((f) => f.id)).toEqual(['c', 'd']);
   });
 
+  it('lifts saved meals and home recipes into their own list, most recently used first, at most four', () => {
+    const rec = (id: string, name: string): Food => ({ ...food(id, name), recipe: { items: [], servings: 1, cooked: null } });
+    const m1 = rec('m1', 'Usual breakfast'), m2 = rec('m2', 'Dal bowl'), plain = food('p', 'My bar');
+    const many = Array.from({ length: 6 }, (_, i) => rec('x' + i, 'Meal ' + i));
+    const u: Used = { m2: [3, 300, 50], m1: [1, 250, 10], p: [4, 40, 5] };
+    const q = quickList([m1], [m1, m2, plain], u);
+    expect(q.meals.map((f) => f.id)).toEqual(['m2', 'm1']);
+    expect([...q.most, ...q.rest].map((f) => f.id)).toEqual(['p']);
+    expect(quickList([], many, {}).meals.map((f) => f.id)).toEqual(['x0', 'x1', 'x2', 'x3']);
+    expect(quickList([], many, {}).rest.map((f) => f.id)).toEqual(['x4', 'x5']);
+  });
+
+  it('puts a meal just saved first, ahead of four meals already logged, until it is logged itself', () => {
+    const rec = (id: string): Food => ({ ...food(id, 'Meal ' + id), recipe: { items: [], servings: 1, cooked: null } });
+    const old = ['a', 'b', 'c', 'd'].map(rec);
+    const u: Used = { a: [2, 300, 40], b: [2, 300, 30], c: [2, 300, 20], d: [2, 300, 10] };
+    const fresh = rec('new');
+    expect(quickList([], [fresh, ...old], u).meals.map((f) => f.id)).toEqual(['new', 'a', 'b', 'c']);
+    expect(quickList([], [fresh, ...old], { ...u, new: [1, 300, 5] }).meals.map((f) => f.id)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
   it('shows no more than six most-used foods and never lists a food twice', () => {
     const fs = Array.from({ length: 9 }, (_, i) => food('f' + i, 'F' + i));
     const u: Used = Object.fromEntries(fs.map((f, i) => [f.id, [10 - i, 100, i]])) as Used;
