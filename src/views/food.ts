@@ -87,28 +87,35 @@ function addedHtml() {
   return `<div class="card fadded" role="status"><span><b class="num">${a.n} food${a.n === 1 ? '' : 's'} added · ${fmt(a.kcal)} kcal</b><small>${esc(a.names)}</small></span><button class="link" data-act="fundo">Undo last</button><button class="btn" data-act="closesheet">Done</button></div>`;
 }
 
-/** Offers yesterday's food for the day and meal the sheet is on, when that would not double anything up. */
-function copyHtml() {
+/** Offers yesterday's food for the day and meal the sheet is on, when that would not double anything up, as list rows. */
+function copyRows() {
   const src = peekDay(addDays(F.date, -1))?.e ?? [];
   if (!src.length) return '';
   const here = peekDay(F.date)?.e ?? [];
   const from = F.date === today() ? 'yesterday' : 'the day before';
   const meal = src.filter((e) => e.slot === F.slot);
-  const kcal = (es: typeof src) => `<small class="num">${fmt(val(totals(es), 'kcal'))} kcal</small>`;
-  const btns: string[] = [];
-  if (meal.length && !here.some((e) => e.slot === F.slot)) btns.push(`<button class="ghost sm" data-act="fcopy" data-k="slot">Same ${SLOT_NAME[F.slot].toLowerCase()} as ${from} ${kcal(meal)}</button>`);
-  if (!here.length) btns.push(`<button class="ghost sm" data-act="fcopy" data-k="day">Copy all of ${from} ${kcal(src)}</button>`);
-  return btns.length ? `<div class="fcopy">${btns.join('')}</div>` : '';
+  const row = (k: string, name: string, es: typeof src) => {
+    const sub = `${es.length} food${es.length === 1 ? '' : 's'} · ${fmt(val(totals(es), 'kcal'))} kcal`;
+    return `<div class="rq"><button class="ri" data-act="fcopy" data-k="${k}"><b>${name}</b><small>${sub}</small></button><button class="radd" data-act="fcopy" data-k="${k}" aria-label="Copy: ${name}, ${sub}">${plusSvg}</button></div>`;
+  };
+  const rows: string[] = [];
+  if (meal.length && !here.some((e) => e.slot === F.slot)) rows.push(row('slot', `Same ${SLOT_NAME[F.slot].toLowerCase()} as ${from}`, meal));
+  if (!here.length) rows.push(row('day', `Copy all of ${from}`, src));
+  return rows.join('');
 }
+
+/** Keeps the keyboard's Search key from leaving results hidden behind the keyboard: it closes the keyboard instead.
+ * An Enter that only confirms a word being composed (some Indian language keyboards) leaves it open. */
+export const closesKeyboardOn = (key: string, id: string, composing = false) => !composing && key === 'Enter' && (id === 'fq' || id === 'rq');
 
 function resultsHtml() {
   if (!F.q.trim()) {
     const q = quick.get(S.recent, S.myFoods, S.used);
     results = [...q.meals, ...q.most, ...q.rest];
-    const copy = copyHtml();
-    if (!results.length) return `${copy}<p class="empty">Type any food: roti, dal, paneer, egg, banana. The foods you log most will show up here.</p>`;
-    const sec = (title: string, list: Food[], from: number) => (list.length ? `<p class="note" style="margin:10px 0 0">${title}</p><div class="res">${list.map((f, i) => foodRow(f, from + i)).join('')}</div>` : '');
-    return `${copy}${sec('Your meals', q.meals, 0)}${sec('Most used', q.most, q.meals.length)}${sec('Recent and your own foods', q.rest, q.meals.length + q.most.length)}`;
+    const copy = copyRows();
+    if (!results.length && !copy) return `<p class="empty">Type any food: roti, dal, paneer, egg, banana. The foods you log most will show up here.</p>`;
+    const sec = (title: string, list: Food[], from: number, extra = '') => (list.length || extra ? `<p class="note" style="margin:10px 0 0">${title}</p><div class="res">${extra}${list.map((f, i) => foodRow(f, from + i)).join('')}</div>` : '');
+    return `${sec('Your meals', q.meals, 0)}${sec(q.most.length ? 'Most used' : 'Copy', q.most, q.meals.length, copy)}${sec('Recent and your own foods', q.rest, q.meals.length + q.most.length)}`;
   }
   results = search(F.q, S.myFoods, S.recent.map((r) => r.id), 40, S.used);
   const loadingNote = !dbReady() ? `<p class="note">${dbError ? 'The food database could not load. Check your connection; your own foods still work.' : 'Loading the food database...'}</p>` : '';
@@ -226,7 +233,7 @@ function swapBody() {
 const forDay = () => (F.date ? forDayLabel(F.date, today()) : '') || undefined;
 // Search shows the day as chips, so the line under the title is only needed on the other screens.
 sheetView('food', () => ({ ...foodSheet(), sub: F.mode === 'search' ? undefined : forDay() }));
-function foodSheet(): { title: string; body: string } {
+export function foodSheet(): { title: string; body: string } {
   const where = SLOT_NAME[F.slot].toLowerCase();
   switch (F.mode) {
     case 'detail':
@@ -244,7 +251,7 @@ function foodSheet(): { title: string; body: string } {
       return {
         title: `Add to ${where}`,
         body: `${addedHtml()}${dayChips()}${slotChips()}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search 13,000+ foods" aria-label="Search foods" value="${esc(F.q)}">
-        <div class="row" style="margin-top:10px;gap:8px"><button class="ghost sm" data-act="fmode" data-k="scan">Scan barcode</button><button class="ghost sm" data-act="fmode" data-k="custom">From label</button><button class="ghost sm" data-act="fmode" data-k="quick">Quick add</button><button class="ghost sm" data-act="recipe">Home recipe</button></div>
+        <div class="chips tools" role="group" aria-label="Other ways to add"><button class="chip" data-act="fmode" data-k="scan">Scan barcode</button><button class="chip" data-act="fmode" data-k="custom">From label</button><button class="chip" data-act="fmode" data-k="quick">Quick add</button><button class="chip" data-act="recipe">Home recipe</button></div>
         <div id="fres">${resultsHtml()}</div>`,
       };
   }
@@ -254,6 +261,14 @@ function foodSheet(): { title: string; body: string } {
 document.addEventListener('change', (e) => {
   const t = e.target as HTMLInputElement;
   if (t?.name === 'fdate' && t.value) setDay(pickedDay(t.value, today()));
+});
+// The keyboard's Search key closes the keyboard, so the results are not left behind it.
+document.addEventListener('keydown', (e) => {
+  const t = e.target as HTMLElement;
+  if (closesKeyboardOn(e.key, t?.id, e.isComposing)) {
+    e.preventDefault();
+    t.blur();
+  }
 });
 let qTimer: number | undefined;
 document.addEventListener('input', (e) => {

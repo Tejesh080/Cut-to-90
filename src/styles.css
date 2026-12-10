@@ -277,8 +277,6 @@ details.card>summary{margin:-4px 0}
 .exownf{margin-top:12px}
 .exownf:first-child{margin-top:0}
 /* Yesterday's food offered at the top of the log sheet. */
-.fcopy{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.fcopy .ghost small{margin-left:6px;color:var(--mute);font-weight:500}
 .slots{display:grid;gap:12px}
 .slot{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 14px 10px}
 .sloth{display:flex;align-items:center;gap:10px;margin-bottom:6px}
@@ -299,6 +297,7 @@ details.card>summary{margin:-4px 0}
 .micros+.note{margin-top:10px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scroll-snap-type:x mandatory;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
+.chips.tools{margin-top:2px}
 .chips.wrapc{flex-wrap:wrap;overflow:visible}
 .chip{flex:none;min-height:42px;min-width:52px;padding:0 15px;border-radius:21px;border:1px solid var(--line);background:var(--card);font-weight:500;font-size:14px;scroll-snap-align:start;transition:background-color 200ms,color 200ms,transform 160ms var(--out)}
 .chip[aria-pressed=true],.chip.on{background:var(--ink);border-color:var(--ink);color:var(--onink);font-weight:600}
