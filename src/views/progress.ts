@@ -4,7 +4,7 @@ import { avg7, dayTotals, deleteSession, isGymSession, reopenSession, sessionNam
 import { EDIT_DAYS_BACK } from '../entryedit';
 import { pickedDay } from '../foodlog';
 import type { Session } from '../state';
-import { exOf, planOf } from '../session';
+import { exOf, planOf, setText } from '../session';
 import { stepGoal, stepsShown } from '../steps';
 import { waterGoal, waterOf } from '../water';
 import { axisNum, goalDate, trendSeries, trendSummary, type Metric, type TrendPt } from '../trend';
@@ -289,9 +289,9 @@ sheetView('pastw', () => {
   const gym = isGymSession(s);
   const rows = gym
     ? planOf(s)
-        .map(([k]) => {
+        .map(([k, , range]) => {
           const done = (s.ex[k] ?? []).filter((x) => x.ok);
-          return done.length ? `<li class="row sb"><span>${esc(exOf(k).n)}</span><span class="num">${done.map((x) => `${x.kg || 0} × ${x.r || 0}`).join(', ')}</span></li>` : '';
+          return done.length ? `<li class="row sb"><span>${esc(exOf(k).n)}</span><span class="num">${done.map((x) => setText(x, /s$/.test(String(range)))).join(', ')}</span></li>` : '';
         })
         .join('')
     : '';
