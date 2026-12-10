@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // Found in the screen-by-screen check at 360 and 393 px, light and dark, 100%, 130% and 150% text (NEXT.md item 7).
 // Android's text size grows fonts but not px boxes, so text in a fixed box must wrap, or size itself with --ts.
@@ -342,5 +342,45 @@ describe('tab bar and header show where you are', () => {
     expect(rule('.top::after')).toContain('var(--line)');
     expect(rule('.top::after')).toMatch(/transition:opacity 160ms/);
     expect(rule('.top.scrolled::after')).toContain('opacity:1');
+  });
+});
+
+// Section labels: Progress, Train and Meals group their cards under the same small uppercase label Today uses.
+describe('section labels', () => {
+  const labels = (html: string) => [...html.matchAll(/<div class="sec"><h2>([^<]*)<\/h2><\/div>/g)].map((m) => m[1]);
+  async function render() {
+    const { setState } = await import('../src/app');
+    const { defaultState } = await import('../src/state');
+    const s = defaultState();
+    s.profile = { sex: 'm', age: 30, heightCm: 178, startKg: 100, goalKg: 90, activity: 1.55, pace: 0.5, diet: 'veg' };
+    setState(s);
+    vi.stubGlobal('document', { addEventListener: () => {} });
+    try {
+      const { vTrain } = await import('../src/views/train');
+      const { vProgress } = await import('../src/views/progress');
+      const { vMeals } = await import('../src/views/meals');
+      return { train: vTrain(), progress: vProgress(), meals: vMeals() };
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+  it('puts short sentence-case labels above the groups on all three screens', async () => {
+    const { train, progress, meals } = await render();
+    expect(labels(train)).toEqual(['This week', 'Up next', 'Coming up', 'Your programme', 'Good to know']);
+    expect(labels(progress)).toEqual(['Trends', 'Weight', 'Strength', 'Workouts']);
+    expect(labels(meals)).toEqual(['Meal ideas', 'Prep', 'Good to know']);
+    for (const l of [...labels(train), ...labels(progress), ...labels(meals)]) {
+      expect(l.split(' ').length).toBeLessThanOrEqual(3);
+      expect(l).toBe(l[0] + l.slice(1).toLowerCase());
+    }
+  });
+  it('drops a card title that only repeats its label, and folds the reading cards under Good to know', async () => {
+    const { train, progress, meals } = await render();
+    expect(progress).not.toContain('<h3>Recent workouts</h3>');
+    expect(progress).not.toContain('<h3>Strength');
+    expect(train).not.toContain('<h3>Your programme</h3>');
+    expect(train).not.toContain('class="upill"');
+    expect(train).toMatch(/<details class="card"><summary>[^<]*How a workout runs/);
+    expect(meals).toMatch(/<details class="card"><summary>[^<]*About these numbers/);
   });
 });

@@ -215,11 +215,15 @@ export function vProgress() {
   }).join('');
   const ck = checkIn();
   return `<section class="wrap">
-  ${ck ? checkinCard(ck) : ''}
+  ${ck ? `<div class="sec"><h2>This week</h2></div>${checkinCard(ck)}` : ''}
+  <div class="sec"><h2>Trends</h2></div>
   ${trendCard()}
+  <div class="sec"><h2>Weight</h2></div>
   ${weightCard(!ck)}
-  <div class="card" style="margin-top:12px"><h3>Strength <small>estimated 1-rep max</small></h3>${lifts || emptyState('rack', 'Finish a workout to start tracking your main lifts.')}</div>
-  <div class="card" style="margin-top:12px"><h3>Recent workouts</h3>${done.length ? `<ul class="list">${done.slice(0, pastShown).map((s) => {
+  <div class="sec"><h2>Strength</h2></div>
+  <div class="card" style="margin-top:12px"><p class="note" style="margin:0 0 6px">Estimated 1-rep max</p>${lifts || emptyState('rack', 'Finish a workout to start tracking your main lifts.')}</div>
+  <div class="sec"><h2>Workouts</h2></div>
+  <div class="card" style="margin-top:12px">${done.length ? `<ul class="list">${done.slice(0, pastShown).map((s) => {
     const sets = Object.values(s.ex).flat().filter((x) => x.ok),
       vol = sum(sets, (x) => (+x.kg || 0) * (+x.r || 0));
     const right = isGymSession(s) ? `${sets.length} set${sets.length === 1 ? '' : 's'}<br><small>${fmt(vol)} kg moved</small>` : `${s.min ?? 0} min<br><small>Activity</small>`;

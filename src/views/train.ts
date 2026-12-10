@@ -118,23 +118,27 @@ export function vTrain() {
     est = aboutMinutes(next.x);
   const doneN = did.size;
   return `<section class="wrap">
+  <div class="sec"><h2>This week</h2></div>
   <div class="wk tw" role="list" aria-label="This week">${trainWeek(d, days, did, firstDay(d))
     .map((w) => `<div role="listitem" class="${w.now ? 'now' : ''}" aria-label="${w.label}">${w.letter}<span class="r ${w.cls}">${w.cls === 'did' ? tickSvg : w.day}</span></div>`)
     .join('')}</div>
   <p class="note">${doneN} of ${days.length} workouts this week</p>
-  <div class="card nextup"><span class="upill">Up next</span><h2>${esc(next.n)}</h2><p class="note" style="margin:0">${esc(next.t)} · ${next.x.length} exercises${est ? ` · ${est}` : ''}</p>
-  ${exl(nd)}<div class="row" style="margin-top:10px">${goBtn(nd, true)}<button class="ghost" data-act="progedit" data-k="${esc(nd)}" aria-label="Edit ${esc(next.n)}">Edit</button></div></div>
   ${muscleCard(d)}
+  <div class="sec"><h2>Up next</h2></div>
+  <div class="card nextup"><h2>${esc(next.n)}</h2><p class="note" style="margin:0">${esc(next.t)} · ${next.x.length} exercises${est ? ` · ${est}` : ''}</p>
+  ${exl(nd)}<div class="row" style="margin-top:10px">${goBtn(nd, true)}<button class="ghost" data-act="progedit" data-k="${esc(nd)}" aria-label="Edit ${esc(next.n)}">Edit</button></div></div>
   <div class="card actcard"><span><b>Other activity</b></span><button class="ghost" data-act="actopen">Log a walk or sport</button></div>
   <div class="sec"><h2>Coming up</h2></div>
   <div class="stack12">${p.order
     .filter((k) => k !== nd)
     .map((k) => `<details class="card sesd"><summary><span><b>${esc(p.s[k].n)}</b><small>${esc(p.s[k].t)} · ${p.s[k].x.length} exercises</small></span></summary>${exl(k)}<div class="row" style="margin-top:10px">${goBtn(k, false)}<button class="ghost" data-act="progedit" data-k="${esc(k)}" aria-label="Edit ${esc(p.s[k].n)}">Edit</button></div></details>`)
     .join('')}</div>
-  <div class="card" style="margin-top:12px"><h3>Your programme</h3>
+  <div class="sec"><h2>Your programme</h2></div>
+  <div class="card" style="margin-top:12px">
   <div class="row"><button class="ghost" data-act="progadd">${plusSvg}Add a workout</button>${sameAsDefault(S.prog) ? '' : `<button class="ghost danger" data-act="progreset">${isArmed('progreset') ? 'Tap again to reset' : 'Reset to default'}</button>`}</div></div>
-  <div class="card" style="margin-top:12px"><h3>How a workout runs</h3><ul class="cues"><li>Warm up: 5 min bike, then 2 light sets</li><li>Stop each set with 1 to 2 reps left</li><li>All sets at the top of the range: add 2.5 kg next time</li><li>Finish: 10 to 15 min incline walk</li></ul>
-  <p class="note">New to lifting, injured or have a health condition? Ask a trainer or physio to check your form first.</p></div></section>`;
+  <div class="sec"><h2>Good to know</h2></div>
+  <details class="card"><summary>How a workout runs</summary><ul class="cues"><li>Warm up: 5 min bike, then 2 light sets</li><li>Stop each set with 1 to 2 reps left</li><li>All sets at the top of the range: add 2.5 kg next time</li><li>Finish: 10 to 15 min incline walk</li></ul>
+  <p class="note">New to lifting, injured or have a health condition? Ask a trainer or physio to check your form first.</p></details></section>`;
 }
 
 const elapsed = (t0: number, now = Date.now()) => Math.max(1, Math.floor((now - t0) / 60000));
