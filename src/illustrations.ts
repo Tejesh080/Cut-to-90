@@ -504,3 +504,27 @@ export const emptyArt = (k: EmptyKind) =>
 /** An empty state: the drawing, then the message (already escaped HTML). */
 export const emptyState = (k: EmptyKind, html: string) =>
   `<div class="emptyart">${emptyArt(k)}<p class="empty">${html}</p></div>`;
+
+/**
+ * The drawing at the top of the finish sheet: a figure holding a bar overhead, with a tick badge that pops once.
+ * Decorative: the sheet's title says what happened.
+ */
+export const finishArt = () =>
+  `<svg class="art" viewBox="0 0 120 90" aria-hidden="true" focusable="false">${floor()}<path class="q" d="M20 8H100"/>${plate([20, 8], 7)}${plate([100, 8], 7)}` +
+  fig({
+    head: [60, 24],
+    neck: [60, 33],
+    hip: [60, 56],
+    arms: two(
+      [
+        [70, 22],
+        [66, 8],
+      ],
+      [
+        [50, 22],
+        [54, 8],
+      ],
+    ),
+    legs: standLegs(56),
+  }) +
+  `<g class="fok"><circle cx="98" cy="62" r="13"/><path d="M91 62.5l5 5 10-11"/></g></svg>`;

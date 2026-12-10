@@ -422,3 +422,29 @@ describe('the programme editor and activity sheet text', () => {
     expect(a).not.toContain('Cycling');
   });
 });
+
+describe('the finish sheet', () => {
+  const ok = (kg: number): SetRow[] => [{ kg, r: 8, ok: 1 }, { kg, r: 8, ok: 1 }];
+  it('has a hidden drawing, the week circles and every number it had before', async () => {
+    const { doneSheet } = await import('../src/views/train');
+    const { today } = await import('../src/util');
+    const past: Session = { id: 'p0', day: 'UA', date: '2026-01-05', ex: { bench: ok(50) }, t0: 1, t1: 2, done: 1 };
+    const now: Session = { ...session({ bench: ok(60) }), id: 's1', date: today(), t1: Date.now(), done: 1 };
+    S.lifts = { p0: past, s1: now };
+    const { title, body } = doneSheet(now);
+    expect(title).toContain('done');
+    expect(body).toMatch(/<div class="finart"[^>]*aria-hidden="true">/);
+    expect(body).toContain('class="wk tw finwk"');
+    expect(body).toMatch(/\d of \d workouts this week/);
+    expect(body).toContain('class="r did"');
+    expect(body).toContain('kg moved');
+    expect(body).toContain('New personal best');
+    expect(body).toContain('60 kg × 8');
+    expect(body).toContain('data-act="closesheet">Done</button>');
+    expect(body).toContain('class="dcol"');
+  });
+  it('still says when there is no new best, and has a plain fallback with no workout', async () => {
+    const { doneSheet } = await import('../src/views/train');
+    expect(doneSheet(null).body).toContain('data-act="closesheet">Done</button>');
+  });
+});

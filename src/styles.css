@@ -942,3 +942,17 @@ button.pastw{width:100%;border:0;background:none;padding:0;font:inherit;color:in
 .musc .msbar i{display:block;height:100%;border-radius:4px;background:color-mix(in srgb,var(--pro) 50%,var(--track))}
 .musc .msbar i.ok{background:var(--pro)}
 .musc b{min-width:2.4em;text-align:right}
+
+/* ---------- finish sheet ---------- */
+.finart{width:120px;height:90px;margin:0 auto 6px}
+.finart .fok circle{fill:var(--okc);stroke:none}
+.finart .fok path{stroke:var(--onink);stroke-width:3.5}
+.finart .fok{transform-box:fill-box;transform-origin:center;animation:tickPop 300ms var(--bouncy) both}
+.finwk{margin:14px -2px 4px}
+.finwk .now .r.did{animation:tickPop 300ms var(--bouncy) both}
+.finnote{text-align:center;margin:0 0 12px}
+.prs li{animation:landed 160ms var(--out) both}
+.prs li:nth-child(2){animation:landed 160ms var(--out) 60ms both}
+.prs li:nth-child(n+3){animation:landed 160ms var(--out) 120ms both}
+.dstats b .dcol,.dstats b .dsep{vertical-align:top}
+.dstats b{white-space:nowrap}
