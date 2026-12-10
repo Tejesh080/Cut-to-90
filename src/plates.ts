@@ -24,12 +24,12 @@ export function plates(total: number, bar = BAR): { side: number[]; left: number
 
 const kg = (n: number) => String(n);
 
-/** The line under a barbell exercise: "Each side: 25 + 15 on a 20 kg bar". */
+/** The line under a barbell exercise: "Plates each side: 25 + 15 (20 kg bar)". */
 export function plateText(total: number, bar = BAR): string {
   const p = plates(total, bar);
   if (!p) return `Less than the ${bar} kg bar`;
   if (!p.side.length && !p.left) return 'Just the bar';
-  const each = p.side.length ? `Each side: ${p.side.map(kg).join(' + ')} on a ${bar} kg bar` : 'Just the bar';
+  const each = p.side.length ? `Plates each side: ${p.side.map(kg).join(' + ')} (${bar} kg bar)` : 'Just the bar';
   return p.left ? `${each}, plus ${kg(p.left)} kg the plates can't make` : each;
 }
 
@@ -53,8 +53,8 @@ export function warmups(work: number, bar = BAR): [number, number][] {
   return out;
 }
 
-/** "Warm up: 20 × 10, 40 × 5, 60 × 3, 80 × 2", or nothing when no warm-up is needed. */
+/** "Warm up: 20 kg × 10, 40 × 5, 60 × 3, 80 × 2", or nothing when no warm-up is needed. */
 export function warmupText(work: number, bar = BAR): string {
   const w = warmups(work, bar);
-  return w.length ? `Warm up: ${w.map(([kg, r]) => `${kg} × ${r}`).join(', ')}` : '';
+  return w.length ? `Warm up: ${w.map(([kg, r], i) => (i ? `${kg} × ${r}` : `${kg} kg × ${r}`)).join(', ')}` : '';
 }

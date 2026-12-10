@@ -354,7 +354,9 @@ describe('the Train screen', () => {
     swapExercise(s, 'bench', 'incline');
     const html = vSession(s);
     expect(html).toContain('data-act="keepplan"');
-    expect(html).toContain('Keep this change for next time');
+    expect(html).toContain('Keep for next time');
+    expect(html).toContain('This workout differs from your programme');
+    expect(html).not.toContain('Keep this change for next time');
   });
 });
 

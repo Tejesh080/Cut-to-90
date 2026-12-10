@@ -37,8 +37,8 @@ import {
   customKey,
   exOf,
   fillWeight,
-  setText,
   nextStep,
+  lastText,
   nextWeight,
   planOf,
   pairedNext,
@@ -158,7 +158,7 @@ export function vSession(s: Session) {
     cur = sessionProgress(s, plan).current;
   // A workout changed from the programme can hand its list back, so the next one starts from it.
   const keep = planChanged(s)
-    ? `<div class="card actcard" style="margin-top:12px"><span><b>Changed from your programme?</b><small>Keep this workout's exercises for next time.</small></span><button class="ghost" data-act="keepplan">Keep this change for next time</button></div>`
+    ? `<div class="card actcard" style="margin-top:12px"><span><b>This workout differs from your programme</b></span><button class="ghost" data-act="keepplan">Keep for next time</button></div>`
     : '';
   return `<section class="wrap">
   ${progressCard(s)}
@@ -169,14 +169,20 @@ export function vSession(s: Session) {
   <div class="row sfin" style="margin:18px 0"><button class="btn" data-act="finish">${s.t1 ? 'Save changes' : 'Finish workout'}</button><button class="ghost${s.t1 ? ' danger' : ''}" data-act="discard">${isArmed('discard') ? `Tap again to ${s.t1 ? 'delete' : 'discard'}` : s.t1 ? 'Delete workout' : 'Discard'}</button></div></section>`;
 }
 
+/** The words on the demo button, and what a screen reader hears after them, so its spoken name starts with what is shown. */
+export function playerText(name: string, photo: boolean, online: boolean) {
+  if (photo) return { shown: 'Start position', sr: `. Photos of ${name}, tap to hide them` };
+  return { shown: online ? 'Play video' : 'Offline: tap for photos', sr: `: ${name}` };
+}
+
 function player(k: string) {
   const e = exOf(k);
   const src = videoSrc(e.v, isNative());
   if (videoOn.has(k) && src)
     return `<div class="player"><iframe src="${src}" title="${esc(e.n)} technique video" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
   const photo = photoOn.has(k);
-  const label = photo ? 'Start position' : navigator.onLine ? 'Tap to play video' : 'Offline: tap for start and end positions';
-  return `<button class="player ${photo ? 'photo' : ''}" data-act="vplay" data-k="${esc(k)}" aria-label="${photo ? 'Stop demo' : 'Play ' + esc(e.n) + ' video'}"><i class="f0" style="background-image:url(demos/${esc(k)}.jpg)"></i><i class="f1" style="background-image:url(demos/${esc(k)}.jpg)"></i><span class="ph">${label}</span>${photo ? '' : '<span class="pb"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg></span>'}</button>`;
+  const t = playerText(e.n, photo, navigator.onLine);
+  return `<button class="player ${photo ? 'photo' : ''}" data-act="vplay" data-k="${esc(k)}"><i class="f0" style="background-image:url(demos/${esc(k)}.jpg)"></i><i class="f1" style="background-image:url(demos/${esc(k)}.jpg)"></i><span class="ph">${t.shown}</span><span class="sr">${esc(t.sr)}</span>${photo ? '' : '<span class="pb"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg></span>'}</button>`;
 }
 
 /** Working sets per muscle group this week, against the 10 to 20 a week most people grow well on. */
@@ -189,13 +195,13 @@ function muscleCard(d: string) {
     .join('')}</ul><p class="note" style="margin:8px 0 0">Most people grow well on about 10 to 20 hard sets per muscle a week. The mark is 10 sets. A muscle listed second on an exercise counts half.</p></div>`;
 }
 
-/** "Superset: straight on to Rope pushdown" or "Superset with Bench press" for an exercise in a pair. */
+/** "Superset: go straight to Rope pushdown" or "Superset: rest after this one" for an exercise in a pair. */
 function ssLine(s: Session, k: string) {
   const plan = planOf(s),
     nx = pairedNext(plan, k),
     pv = pairedPrev(plan, k);
-  if (nx) return `<p class="ssl">Superset: after each set, straight on to ${esc(exOf(nx).n)}</p>`;
-  if (pv) return `<p class="ssl">Superset with ${esc(exOf(pv).n)}: rest after this one</p>`;
+  if (nx) return `<p class="ssl">Superset: go straight to ${esc(exOf(nx).n)}</p>`;
+  if (pv) return `<p class="ssl">Superset: rest after this one</p>`;
   return '';
 }
 
@@ -220,7 +226,7 @@ const RIR_OPTS: [number, string][] = [
 /** The question under set `i` (`x`), with the answer it already has pressed when it is asked again. */
 export function rirAsk(ek: string, i: number, x: SetRow) {
   const r = rirOf(x);
-  return `<div class="rirq" role="group" aria-label="Set ${i + 1}: how many more reps could you have done?"><span>Reps left in you?</span>${RIR_OPTS.map(([n, t]) => `<button class="chip" data-act="setrir" data-k="${ek}|${i}|${n}" aria-pressed="${r === n}">${t}</button>`).join('')}</div>`;
+  return `<div class="rirq" role="group" aria-label="Set ${i + 1}: how many more reps could you have done?"><span>Reps left?</span>${RIR_OPTS.map(([n, t]) => `<button class="chip" data-act="setrir" data-k="${ek}|${i}|${n}" aria-pressed="${r === n}">${t}</button>`).join('')}</div>`;
 }
 
 /**
@@ -247,11 +253,11 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
     last = lastSets(k, s.id),
     tp = topOfRange(range),
     sec = /s$/.test(range);
-  let hint = 'First time: pick a weight you could lift for 2 more reps than the target.';
+  let hint = 'First time: go light enough to have 2 reps left.';
   if (last) {
     // A hold reads in seconds, with the weight only when some was added: "40 s" or "10 kg × 40 s".
-    const ls = last.map((x) => `${setText(x, sec)}${rirOf(x) != null ? ` (${rirOf(x) === 3 ? '3+' : rirOf(x)} left)` : ''}`).join(', ');
-    hint = `Last time: ${ls}. ${nextStep(last, n, tp, sec)}`;
+    const ls = lastText(last, sec);
+    hint = `Last: ${ls}<br>${nextStep(last, n, tp, sec)}`;
     // When the advice is to add weight, one tap puts it in every set still to do.
     const kg = nextWeight(last, n, tp, sec);
     if (kg != null && sets.some((x) => !x.ok && (+x.kg || 0) < kg))
@@ -264,8 +270,8 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
   ${exVisual(k, e.n, e.m)}<p class="hint">${hint}</p>${!sec && isBarbell(k, e.n) ? `<p class="plates num" aria-live="polite">${plateLine(k, sets)}</p><p class="plates warm num">${warmLine(k, sets)}</p>` : ''}
   <div class="sets"><div class="set seth"><span></span><span>${sec ? 'Added kg' : 'kg'}</span><span>${sec ? 'Seconds' : 'Reps'}</span><span></span></div>
   ${sets.map((x, i) => `<div class="set ${x.ok ? 'done' : ''}">${setNo(x, i, ek, sec)}<input aria-label="Set ${i + 1} weight" type="number" inputmode="decimal" step="0.5" min="0" value="${x.kg ?? ''}" data-set="${ek}|${i}|kg" placeholder="kg"><input aria-label="Set ${i + 1} reps" type="number" inputmode="numeric" min="0" value="${x.r ?? ''}" data-set="${ek}|${i}|r" placeholder="${tp ?? ''}"><button class="chk" data-act="tickset" data-k="${ek}|${i}" aria-pressed="${!!x.ok}" aria-label="Set ${i + 1} done">${tickSvg}</button></div>${askRir?.ex === k && askRir.i === i ? rirAsk(ek, i, x) : ''}`).join('')}</div>
-  <div class="row exacts" style="margin-top:10px">${e.c.length ? `<button class="ghost" data-act="form" data-k="${ek}" aria-expanded="${open}">${open ? 'Hide how-to' : 'How to do it'}</button>` : ''}<button class="ghost" data-act="addset" data-k="${ek}">Add set</button><button class="ghost" data-act="exchg" data-k="${ek}" aria-label="Change ${esc(e.n)}: swap or remove it">Change</button></div>
-  ${open && e.c.length ? `${player(k)}<ul class="cues">${e.c.map((c) => `<li>${c}</li>`).join('')}</ul>${videoOn.has(k) ? `<button class="link" data-act="vstop" data-k="${ek}">Close video</button>` : `<button class="link" data-act="vphoto" data-k="${ek}">${photoOn.has(k) ? 'Stop photo demo' : 'Show start and end positions instead'}</button>`}` : ''}</div>`;
+  <div class="row exacts" style="margin-top:10px">${e.c.length ? `<button class="ghost" data-act="form" data-k="${ek}" aria-expanded="${open}">${open ? 'Hide how to' : 'How to'}</button>` : ''}<button class="ghost" data-act="addset" data-k="${ek}">Add set</button><button class="ghost" data-act="exchg" data-k="${ek}" aria-label="Change ${esc(e.n)}: swap or remove it">Change</button></div>
+  ${open && e.c.length ? `${player(k)}<ul class="cues">${e.c.map((c) => `<li>${c}</li>`).join('')}</ul>${videoOn.has(k) ? `<button class="link" data-act="vstop" data-k="${ek}">Close video</button>` : `<button class="link" data-act="vphoto" data-k="${ek}">${photoOn.has(k) ? 'Hide photos' : 'Show photos instead'}</button>`}` : ''}</div>`;
 }
 
 view('train', vTrain, undefined, () => {
@@ -363,8 +369,8 @@ sheetView('done', () => {
     [fmt(out.volume), 'kg moved'],
   ];
   const prs = out.prs.length
-    ? `<div class="card prs"><h3>${trophy}New personal best${out.prs.length > 1 ? 's' : ''}</h3><ul>${out.prs.map((r) => `<li><span>${esc(exOf(r.k).n)}</span><b class="num">${kgText(r.kg)} kg × ${r.r}</b></li>`).join('')}</ul><p class="note">Judged on estimated one-rep max, so more weight or more reps both count.</p></div>`
-    : `<p class="note donenote">No new bests this time. Next session, beat last time by one rep on at least one set.</p>`;
+    ? `<div class="card prs"><h3>${trophy}New personal best${out.prs.length > 1 ? 's' : ''}</h3><ul>${out.prs.map((r) => `<li><span>${esc(exOf(r.k).n)}</span><b class="num">${kgText(r.kg)} kg × ${r.r}</b></li>`).join('')}</ul><p class="note">A best is more weight or more reps than before.</p></div>`
+    : `<p class="note donenote">No new bests this time.</p>`;
   return {
     title: `${esc(sessionName(s))} done`,
     sub: `${t ? `${esc(t)} · ` : ''}${nice(s.date)}`,
