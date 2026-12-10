@@ -58,6 +58,58 @@ describe('the round + during a workout', () => {
   });
 });
 
+describe('last time and next time on an exercise card', () => {
+  const past = (ex: Session['ex']): Session => ({ id: 'p1', day: 'UA', date: '2026-11-23', ex, t0: 1, t1: 2, done: 1 });
+  const show = async (s: Session) => {
+    const { vSession } = await import('../src/views/train');
+    S.lifts.s1 = s;
+    S.active = 's1';
+    return vSession(s);
+  };
+  const plank: Session['plan'] = [['plank', 3, '30-45 s', 45]];
+  const bench: Session['plan'] = [['bench', 4, '5-8', 150]];
+  const sets = (n: number, kg: number | '', r: number, rir?: number): SetRow[] => Array.from({ length: n }, () => ({ kg, r, ok: 1, ...(rir != null ? { rir } : {}) }));
+  const todo = (n: number, kg: number | ''): SetRow[] => Array.from({ length: n }, () => ({ kg, r: '', ok: 0 }));
+
+  it('reads a hold in seconds, not as reps of nothing', async () => {
+    S.lifts.p1 = past({ plank: sets(3, '', 40) });
+    const html = await show(session({ plank: empty(3) }, plank));
+    expect(html).toContain('Last time: 40 s, 40 s, 40 s.');
+    expect(html).not.toContain('0 × 40');
+    expect(html).toContain('Hold 5 seconds longer on at least one set.');
+  });
+
+  it('shows the weight added to a hold', async () => {
+    S.lifts.p1 = past({ plank: sets(3, 10, 40) });
+    const html = await show(session({ plank: empty(3) }, plank));
+    expect(html).toContain('Last time: 10 kg × 40 s, 10 kg × 40 s, 10 kg × 40 s.');
+  });
+
+  it('offers the heavier weight for every set in one tap once the top of the range was reached', async () => {
+    S.lifts.p1 = past({ bench: sets(4, 62.5, 8) });
+    const html = await show(session({ bench: todo(4, 62.5) }, bench));
+    expect(html).toMatch(/<button class="chip"[^>]*data-act="usekg" data-k="bench\|65">Use 65 kg for all sets<\/button>/);
+  });
+
+  it('offers 5 kg more when every set had reps to spare, and only for the sets left once one is done', async () => {
+    S.lifts.p1 = past({ bench: sets(4, 62.5, 8, 2) });
+    const html = await show(session({ bench: [{ kg: 62.5, r: 8, ok: 1 }, ...todo(3, 62.5)] }, bench));
+    expect(html).toContain('data-k="bench|67.5">Use 67.5 kg for the sets left</button>');
+  });
+
+  it('offers no weight once the sets left already have it, or when the advice is not to add weight', async () => {
+    S.lifts.p1 = past({ bench: sets(4, 62.5, 8) });
+    expect(await show(session({ bench: todo(4, 65) }, bench))).not.toContain('data-act="usekg"');
+    S.lifts.p1 = past({ bench: [...sets(3, 62.5, 8), { kg: 62.5, r: 6, ok: 1 }] });
+    expect(await show(session({ bench: todo(4, 62.5) }, bench))).not.toContain('data-act="usekg"');
+    S.lifts.p1 = past({ plank: sets(3, '', 45) });
+    expect(await show(session({ plank: empty(3) }, plank))).not.toContain('data-act="usekg"');
+    // Sets already heavier than the suggestion are never offered a lighter weight.
+    S.lifts.p1 = past({ bench: sets(4, 62.5, 8) });
+    expect(await show(session({ bench: todo(4, 70) }, bench))).not.toContain('data-act="usekg"');
+  });
+});
+
 describe('the Train screen between workouts', () => {
   it('asks for the person’s own step goal on rest days', async () => {
     const { vTrain } = await import('../src/views/train');

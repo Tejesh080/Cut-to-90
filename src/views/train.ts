@@ -25,7 +25,26 @@ import {
 } from '../logic';
 import { forDayLabel, pickedDay } from '../foodlog';
 import { EDIT_DAYS_BACK } from '../entryedit';
-import { addExercise, alternatives, customKey, exOf, nextStep, planOf, pairedNext, pairedPrev, removeExercise, restLeft, rirOf, sessionProgress, sessionSummary, swapExercise } from '../session';
+import {
+  addExercise,
+  alternatives,
+  carryWeight,
+  customKey,
+  exOf,
+  fillWeight,
+  setText,
+  nextStep,
+  nextWeight,
+  planOf,
+  pairedNext,
+  pairedPrev,
+  removeExercise,
+  restLeft,
+  rirOf,
+  sessionProgress,
+  sessionSummary,
+  swapExercise,
+} from '../session';
 import { flash, reduced, scrollBehavior, tw, twAttr } from '../motion';
 import { exVisual } from '../illustrations';
 import type { Session, SetRow } from '../state';
@@ -211,8 +230,13 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
     sec = /s$/.test(range);
   let hint = 'First time: pick a weight you could lift for 2 more reps than the target.';
   if (last) {
-    const ls = last.map((x) => `${x.kg || 0}${sec ? '' : ' kg'} × ${x.r || 0}${rirOf(x) != null ? ` (${rirOf(x) === 3 ? '3+' : rirOf(x)} left)` : ''}`).join(', ');
+    // A hold reads in seconds, with the weight only when some was added: "40 s" or "10 kg × 40 s".
+    const ls = last.map((x) => `${setText(x, sec)}${rirOf(x) != null ? ` (${rirOf(x) === 3 ? '3+' : rirOf(x)} left)` : ''}`).join(', ');
     hint = `Last time: ${ls}. ${nextStep(last, n, tp, sec)}`;
+    // When the advice is to add weight, one tap puts it in every set still to do.
+    const kg = nextWeight(last, n, tp, sec);
+    if (kg != null && sets.some((x) => !x.ok && (+x.kg || 0) < kg))
+      hint += `<button class="chip" data-act="usekg" data-k="${ek}|${kg}">Use ${kg} kg for ${sets.some((x) => x.ok) ? 'the sets left' : 'all sets'}</button>`;
   }
   const open = openEx.has(k),
     fin = sets.length > 0 && sets.every((x) => x.ok);
@@ -761,6 +785,19 @@ act({
     render(true);
     if (x.ok) popTick(k);
   },
+  usekg(k) {
+    // The heavier weight the advice suggests, in every set still to do.
+    const j = k.lastIndexOf('|');
+    const rows = cur()?.ex[k.slice(0, j)],
+      kg = num(k.slice(j + 1));
+    if (!rows || kg == null || kg <= 0) return;
+    // Typing the weight may already have carried it to every set, so the chip is redrawn away even when nothing changed.
+    if (!fillWeight(rows, kg)) return render(true);
+    haptic('tap');
+    save();
+    render(true);
+    toast(`Changed to ${kg} kg`);
+  },
   setrir(k) {
     const j = k.lastIndexOf('|'),
       h = k.lastIndexOf('|', j - 1);
@@ -855,22 +892,36 @@ if (typeof document !== 'undefined') {
     const wl = s ? document.querySelector(`#${CSS.escape(exDomId(k))} .warm`) : null;
     if (wl && s) wl.textContent = warmLine(k, s.ex[k] ?? []);
   });
+  // The weight a set had when its box took focus. Typing changes the set as it goes, so this is what tells the
+  // later sets that still had the old weight from one changed on purpose.
+  let kgWas: { key: string; kg: SetRow['kg'] } | null = null;
+  document.addEventListener('focusin', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (!t.dataset?.set?.endsWith('|kg')) return;
+    const [ex, i] = t.dataset.set.split('|');
+    const row = cur()?.ex[ex]?.[+i];
+    kgWas = row ? { key: t.dataset.set, kg: row.kg } : null;
+  });
   document.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
     if (!t.dataset?.set) return;
     const s = setField(t);
     if (!s) return;
     const [ex, i, f] = t.dataset.set.split('|');
-    if (f === 'kg' && t.value !== '') {
-      // Carry the weight down to later empty sets. Update the inputs in place: re-rendering here would
+    if (f === 'kg') {
+      // Carry the new weight on to the later sets. Update the inputs in place: re-rendering here would
       // swallow the tap on the tick button that caused this blur.
-      s.ex[ex].forEach((x, j) => {
-        if (j > +i && !x.ok && x.kg === '') {
-          x.kg = num(t.value) ?? '';
-          const el = document.querySelector<HTMLInputElement>(`[data-set="${CSS.escape(`${ex}|${j}|kg`)}"]`);
-          if (el) el.value = String(x.kg);
-        }
-      });
+      const rows = s.ex[ex];
+      const was = kgWas?.key === t.dataset.set ? kgWas.kg : '';
+      const moved = carryWeight(rows, +i, was, rows[+i].kg);
+      for (const j of moved) {
+        const el = document.querySelector<HTMLInputElement>(`[data-set="${CSS.escape(`${ex}|${j}|kg`)}"]`);
+        if (el) el.value = String(rows[j].kg);
+      }
+      // The plates line follows the next set to do, which may be one that just took the new weight.
+      const pl = moved.length ? document.querySelector(`#${CSS.escape(exDomId(ex))} .plates`) : null;
+      if (pl) pl.textContent = plateLine(ex, rows);
+      kgWas = { key: t.dataset.set, kg: rows[+i].kg }; // a second change in the same box carries from here
     }
     save();
   });

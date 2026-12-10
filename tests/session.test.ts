@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Session, SetRow } from '../src/state';
 import type { Prescription } from '../src/data/workouts';
-import { restLeft, sessionProgress, sessionPrs, nextStep, restAlert, rirOf, sessionSummary } from '../src/session';
+import { carryWeight, fillWeight, setText, restLeft, sessionProgress, sessionPrs, nextStep, nextWeight, restAlert, rirOf, sessionSummary } from '../src/session';
 
 const PLAN: Prescription[] = [
   ['bench', 2, '5-8', 150],
@@ -225,5 +225,80 @@ describe('what to do next time', () => {
   });
   it('adds time for timed exercises', () => {
     expect(nextStep([set(45), set(45), set(45)], 3, 45, true)).toBe('Add 10 seconds or a plate on your back.');
+  });
+  it('talks in seconds, not reps, for a hold short of the top of the range', () => {
+    const hold = { kg: '' as const, r: 40, ok: 1 as const };
+    const tip = nextStep([hold, hold, hold], 3, 45, true);
+    expect(tip).toMatch(/seconds/);
+    expect(tip).not.toMatch(/rep/);
+    // Even when the last hold had nothing left, there is no rep to add.
+    expect(nextStep([hold, hold, { ...hold, rir: 0 }], 3, 45, true)).not.toMatch(/rep/);
+  });
+});
+
+describe('the weight to use next time', () => {
+  const set = (kg: number | '', r: number, rir?: number) => ({ kg, r, ok: 1 as const, ...(rir != null ? { rir } : {}) });
+  it('adds 2.5 kg to last time when every set reached the top of the range', () => {
+    expect(nextWeight([set(62.5, 8), set(62.5, 8), set(62.5, 8), set(62.5, 8)], 4, 8, false)).toBe(65);
+  });
+  it('adds 5 kg when every set had 2 or more reps left', () => {
+    expect(nextWeight([set(60, 12, 2), set(60, 12, 3), set(60, 12, 2)], 3, 12, false)).toBe(65);
+  });
+  it('starts from the heaviest set', () => {
+    expect(nextWeight([set(60, 8), set(62.5, 8), set(60, 8)], 3, 8, false)).toBe(65);
+  });
+  it('suggests nothing when the advice is not to add weight', () => {
+    expect(nextWeight([set(60, 12), set(60, 10), set(60, 9)], 3, 12, false)).toBeNull(); // short of the top
+    expect(nextWeight([set(60, 12), set(60, 12)], 3, 12, false)).toBeNull(); // a set was missed
+    expect(nextWeight([set(10, 45), set(10, 45)], 2, 45, true)).toBeNull(); // a hold
+    expect(nextWeight([set('', 12), set('', 12)], 2, 12, false)).toBeNull(); // body weight only
+    expect(nextWeight([set(60, 12)], 1, null, false)).toBeNull(); // no range to reach
+  });
+});
+
+describe('a new weight carried to the later sets', () => {
+  const row = (kg: number | '', ok: 0 | 1 = 0): SetRow => ({ kg, r: ok ? 8 : '', ok });
+  it('moves every later set that still had the old weight', () => {
+    const rows = [row(65), row(62.5), row(62.5), row(62.5)];
+    expect(carryWeight(rows, 0, 62.5, 65)).toEqual([1, 2, 3]);
+    expect(rows.map((x) => x.kg)).toEqual([65, 65, 65, 65]);
+  });
+  it('leaves done sets, earlier sets and a set changed on purpose alone, and fills empty ones', () => {
+    const rows = [row(62.5), row(65), row(62.5, 1), row(50), row(''), row(62.5)];
+    expect(carryWeight(rows, 1, 62.5, 65)).toEqual([4, 5]);
+    expect(rows.map((x) => x.kg)).toEqual([62.5, 65, 62.5, 50, 65, 65]);
+  });
+  it('carries a weight typed into an empty set to the empty sets after it', () => {
+    const rows = [row(40), row(''), row('')];
+    expect(carryWeight(rows, 0, '', 40)).toEqual([1, 2]);
+    expect(rows.map((x) => x.kg)).toEqual([40, 40, 40]);
+  });
+  it('carries nothing when the weight was cleared', () => {
+    const rows = [row(''), row(62.5), row('')];
+    expect(carryWeight(rows, 0, 62.5, '')).toEqual([]);
+    expect(rows.map((x) => x.kg)).toEqual(['', 62.5, '']);
+  });
+});
+
+describe('one weight for every set left', () => {
+  it('fills the sets still to do and leaves done ones as they were', () => {
+    const rows: SetRow[] = [{ kg: 62.5, r: 8, ok: 1 }, { kg: 62.5, r: '', ok: 0 }, { kg: '', r: '', ok: 0 }];
+    expect(fillWeight(rows, 65)).toBe(2);
+    expect(rows.map((x) => x.kg)).toEqual([62.5, 65, 65]);
+    expect(fillWeight(rows, 65)).toBe(0);
+  });
+  it('never lowers a set already heavier than the suggestion', () => {
+    const rows = [set(70, '', 0), set('', '', 0), set(60, '', 0)];
+    expect(fillWeight(rows, 65)).toBe(2);
+    expect(rows.map((x) => x.kg)).toEqual([70, 65, 65]);
+  });
+});
+
+describe('a done set in words', () => {
+  it('reads a lift as kg times reps and a hold in seconds, with any added weight', () => {
+    expect(setText(set(62.5, 8), false)).toBe('62.5 kg × 8');
+    expect(setText(set('', 40), true)).toBe('40 s');
+    expect(setText(set(10, 40), true)).toBe('10 kg × 40 s');
+    expect(setText(set('', 12), false)).toBe('0 kg × 12');
   });
 });

@@ -90,20 +90,67 @@ export function pairedPrev(plan: Prescription[], k: string): string | null {
   return i > 0 && plan[i - 1][4] === 1 ? plan[i - 1][0] : null;
 }
 
+/** Every one of the `n` planned sets reached `top`, the top of the rep range (seconds for a timed exercise). */
+const hitTop = (last: SetRow[], n: number, top: number | null) => top != null && last.length >= n && last.every((x) => +x.r >= top);
+/** Every set had 2 or more reps left in the tank. */
+const toSpare = (last: SetRow[]) => last.every((x) => (rirOf(x) ?? 0) >= 2);
+
 /**
  * The advice for next time from last time's sets: `n` sets were planned and `top` is the top of the rep range
  * (seconds for a timed exercise). Reps left in the tank, when given, push the jump up or explain a stall.
  */
 export function nextStep(last: SetRow[], n: number, top: number | null, timed: boolean): string {
-  const hit = top != null && last.length >= n && last.every((x) => +x.r >= top);
+  const hit = hitTop(last, n, top);
   if (hit && timed) return 'Add 10 seconds or a plate on your back.';
-  if (hit) {
-    const easy = last.every((x) => (rirOf(x) ?? 0) >= 2);
-    return easy ? 'You hit the top of the range with reps to spare: add 5 kg or two dumbbell steps.' : 'You hit the top of the range: add 2.5 kg or the next dumbbell.';
-  }
+  if (hit) return toSpare(last) ? 'You hit the top of the range with reps to spare: add 5 kg or two dumbbell steps.' : 'You hit the top of the range: add 2.5 kg or the next dumbbell.';
+  if (timed) return 'Hold 5 seconds longer on at least one set.';
   const end = last[last.length - 1];
-  if (!timed && end && rirOf(end) === 0) return 'Same weight again and aim for one more rep. If reps keep dropping, rest a little longer.';
+  if (end && rirOf(end) === 0) return 'Same weight again and aim for one more rep. If reps keep dropping, rest a little longer.';
   return 'Beat it by one rep on at least one set.';
+}
+
+/**
+ * The weight for every set this time when nextStep() says to add weight: last time's heaviest set plus 2.5 kg, or
+ * 5 kg when every set had 2 or more reps left. Null when the advice is something else or nothing was lifted.
+ */
+export function nextWeight(last: SetRow[], n: number, top: number | null, timed: boolean): number | null {
+  if (timed || !hitTop(last, n, top)) return null;
+  const kg = Math.max(0, ...last.map((x) => +x.kg || 0));
+  return kg > 0 ? +(kg + (toSpare(last) ? 5 : 2.5)).toFixed(2) : null;
+}
+
+/** A done set as words: "62.5 kg × 8", or for a hold "40 s", with the weight only when some was added ("10 kg × 40 s"). */
+export function setText(x: SetRow, timed: boolean): string {
+  return timed ? `${+x.kg > 0 ? `${x.kg} kg × ` : ''}${x.r || 0} s` : `${x.kg || 0} kg × ${x.r || 0}`;
+}
+
+/**
+ * Carries a weight just typed into set `i` on to the later sets still to do. A later set takes it when it is empty
+ * or still has `was`, the weight set `i` had before the change, so a lighter back-off set changed on purpose keeps
+ * its own. Returns the sets that changed, so their boxes can be updated where they are.
+ */
+export function carryWeight(rows: SetRow[], i: number, was: number | '', kg: number | ''): number[] {
+  const out: number[] = [];
+  if (kg === '') return out;
+  rows.forEach((x, j) => {
+    if (j <= i || x.ok || x.kg === kg) return;
+    if (x.kg === '' || (was !== '' && +x.kg === +was)) {
+      x.kg = kg;
+      out.push(j);
+    }
+  });
+  return out;
+}
+
+/** Puts a heavier weight in every set still to do that is empty or lighter. Returns how many changed. */
+export function fillWeight(rows: SetRow[], kg: number): number {
+  let n = 0;
+  for (const x of rows)
+    if (!x.ok && (x.kg === '' || +x.kg < kg)) {
+      x.kg = kg;
+      n++;
+    }
+  return n;
 }
 
 // ---------- the person's own programme ----------
