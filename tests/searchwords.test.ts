@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { rewriteQuery, search, setDB } from '../src/foods';
+import { amountSaid, amountStep, portionCount, rewriteQuery, search, setDB } from '../src/foods';
 
 setDB(JSON.parse(readFileSync(new URL('../public/foods.json', import.meta.url), 'utf8')));
 const top = (q: string) => search(q)[0]?.name ?? '(nothing)';
@@ -70,5 +70,34 @@ describe('foods you have logged come first', () => {
     const used = { [String(pick.id)]: [13, 150, Date.now()] as [number, number, number] };
     expect(search('chicken', [], [], 40, used)[0].id).toBe(pick.id);
     expect(search('chicken', [], [], 40).map((f) => f.id)).toEqual(base.map((f) => f.id));
+  });
+});
+
+describe('counting in pieces', () => {
+  const roti = { portions: [['1 chapati', 36]] as [string, number][] };
+  it('says how many pieces an amount is', () => {
+    expect(portionCount(roti, 72)).toEqual({ n: 2, label: 'chapati' });
+    expect(portionCount(roti, 108.4)).toEqual({ n: 3, label: 'chapati' });
+    expect(portionCount({ portions: [['1 bowl (150 g)', 150]] }, 300)).toEqual({ n: 2, label: 'bowl' });
+  });
+  it('leaves a single portion, a miss and a huge count alone', () => {
+    expect(portionCount(roti, 36)).toBeNull();
+    expect(portionCount(roti, 80)).toBeNull();
+    expect(portionCount(roti, 36 * 21)).toBeNull();
+    expect(portionCount({ portions: [] }, 72)).toBeNull();
+  });
+  it('counts small pieces only when the amount is close to a whole number of them', () => {
+    const almond = { portions: [['1 almond', 1.2]] as [string, number][] };
+    expect(portionCount(almond, 12)).toEqual({ n: 10, label: 'almond' });
+    expect(portionCount(almond, 10)).toBeNull();
+  });
+  it('words an amount for the list', () => {
+    expect(amountSaid(roti, 72)).toBe('2 × chapati (72 g)');
+    expect(amountSaid(roti, 80)).toBe('80 g');
+  });
+  it('steps by the portion only while the amount is a whole number of them', () => {
+    expect(amountStep(roti, 72)).toBe(36);
+    expect(amountStep(roti, 36)).toBe(36);
+    expect(amountStep(roti, 80)).toBe(10);
   });
 });

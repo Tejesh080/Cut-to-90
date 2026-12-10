@@ -1,7 +1,7 @@
 import { estNote } from '../estimate';
 import { closestFood } from '../ai';
 import { S, act, arm, closeSheet, disarm, drawSheet, forms, isArmed, openSheet, render, renderSheet, save, sheetClosers, sheetView, tab, toast } from '../app';
-import { SRC_LABEL, chipLabel, dbReady, forGrams, loadDB, lookupBarcode, search, type Food } from '../foods';
+import { SRC_LABEL, amountSaid, amountStep, chipLabel, dbReady, forGrams, loadDB, lookupBarcode, portionCount, search, type Food } from '../foods';
 import { activePlan, copyEntries, forgetFood, logFood, logPlanMeal, logQuick, peekDay, planDayFor, removeEntry, scaledPlanDay, totals } from '../logic';
 import { lastGrams, frozenQuickList, usedBefore } from '../usage';
 import { addedSummary, dayChoice, forDayLabel, pickedDay, typedGrams, whereLabel } from '../foodlog';
@@ -75,7 +75,7 @@ function foodRow(f: Food, i: number) {
   // A food logged before is offered at the amount eaten last time; a new one at its usual portion.
   const g = lastGrams(S.used, f),
     v = forGrams(f, g),
-    por = usedBefore(S.used, f) ? `${fmt(g)} g, as last time` : f.portions[0] ? esc(f.portions[0][0]) : '100 g';
+    por = usedBefore(S.used, f) ? `${esc(amountSaid(f, g))}, as last time` : f.portions[0] ? esc(f.portions[0][0]) : '100 g';
   // The row opens the amount screen; the + beside it adds the usual portion straight away.
   return `<div class="rq"><button class="ri" data-act="fpick" data-k="${i}"><b>${dietMark(f)}${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</b><small><span class="tag">${SRC_LABEL[f.src]}</span>${por} · ${Math.round(val(v, 'protein'))} g protein</small><span class="num">${fmt(val(v, 'kcal'))}<small style="display:block;font-size:11px;font-weight:500">kcal</small></span></button><button class="radd" data-act="fquick" data-k="${i}" aria-label="Add ${por} of ${esc(f.name)} now">${plusSvg}</button></div>`;
 }
@@ -141,17 +141,28 @@ function dietMark(f: Food) {
   return `<i class="diet d${f.diet}" role="img" aria-label="${label}" title="${label}"></i>`;
 }
 
+/** "2 × chapati" under the amount when it is whole portions; an empty line keeps the sheet from jumping. */
+const piecesText = (f: Food, g: number) => {
+  const p = portionCount(f, g);
+  return p ? `${p.n} × ${esc(p.label)}` : '&nbsp;';
+};
+
 function detailBody() {
   const f = F.sel!;
-  const chips = [['100 g', 100] as [string, number], ...f.portions]
-    .map(([l, g], i) => `<button class="chip" data-act="fpor" data-k="${g}" aria-pressed="${Math.abs(F.grams - g) < 0.01}">${esc(i ? chipLabel(l, g) : l)}${i ? ` <small>${fmt(g)} g</small>` : ''}</button>`)
+  // A recipe or saved meal is counted in servings, so it has no "100 g" chip.
+  const recipe = !!S.myFoods.find((m) => m.id === f.id)?.recipe;
+  const chips = [...(recipe ? [] : [['100 g', 100] as [string, number]]), ...f.portions]
+    .map(([l, g], i) => `<button class="chip" data-act="fpor" data-k="${g}" aria-pressed="${Math.abs(F.grams - g) < 0.01}">${esc(i || recipe ? chipLabel(l, g) : l)}${i || recipe ? ` <small>${fmt(g)} g</small>` : ''}</button>`)
     .join('');
+  const step = amountStep(f, F.grams);
   return `<p style="margin-top:4px"><span class="tag">${SRC_LABEL[f.src]}</span>${dietMark(f)}<b>${esc(f.name)}</b>${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</p>
-  <label>Amount in grams<input id="fg" type="number" inputmode="decimal" min="1" step="1" value="${Math.round(F.grams * 10) / 10}"></label>
+  <label for="fg">Amount in grams</label>
+  <div class="estep"><button type="button" data-act="fstep" data-k="${-step}" aria-label="${fmt(step)} g less"${F.grams - step <= 0 ? ' disabled' : ''}>−</button><input id="fg" type="number" inputmode="decimal" min="1" step="any" value="${Math.round(F.grams * 10) / 10}"><button type="button" data-act="fstep" data-k="${step}" aria-label="${fmt(step)} g more">+</button></div>
+  <small id="fpieces" class="fpieces" aria-live="polite">${piecesText(f, F.grams)}</small>
   <div class="chips" style="margin-top:8px" aria-label="Portions">${chips}</div>
   <div id="fprev">${nutriBoxes(forGrams(f, F.grams))}</div>
   ${slotChips()}
-  <button class="btn wide" data-act="fadd">Add to ${SLOT_NAME[F.slot].toLowerCase()}</button>
+  <button class="btn wide" data-act="fadd">Add to ${where()}</button>
   <button class="ghost wide" data-act="faddmore" style="margin-top:8px">Add and pick another</button>
   <div class="row" style="justify-content:center;margin-top:4px"><button class="link" data-act="fmode" data-k="search">Back to search</button>${
     S.myFoods.find((m) => m.id === f.id)?.recipe ? '<button class="link" data-act="redit">Edit recipe</button>' : ''
@@ -258,6 +269,7 @@ document.addEventListener('input', (e) => {
       const v = forGrams(F.sel, g);
       $('#fprev')!.innerHTML = nutriBoxes(v);
       $('#fmic')!.innerHTML = nutriKv(v);
+      $('#fpieces')!.innerHTML = piecesText(F.sel, g);
       document.querySelectorAll('[data-act=fpor]').forEach((c) => c.setAttribute('aria-pressed', String(Math.abs(+(c as HTMLElement).dataset.k! - g) < 0.01)));
     }
   }
@@ -340,6 +352,12 @@ act({
     toast(`Deleted ${f.name}. Meals you already logged keep it.`);
     setMode('search');
     focusSoon('#fq');
+  },
+  fstep(k) {
+    if (!F.sel) return;
+    // Re-worked from the amount now in the box, so a typed amount steps by its own size.
+    F.grams = Math.max(1, Math.round((F.grams + Math.sign(+k) * amountStep(F.sel, F.grams)) * 10) / 10);
+    renderSheet();
   },
   fpor(k) {
     F.grams = +k;
