@@ -28,6 +28,81 @@ describe('large text', () => {
   it('lets a card with a long button put the button under its text', () => {
     expect(rule('.actcard')).toContain('flex-wrap:wrap');
   });
+  // The large text audit at 1.5 times (December 2026): what overlapped or was cut off at 360 and 393 px.
+  it('keeps a day name in the food log clear of its totals, which go under it when both do not fit', () => {
+    // flex:1 let "Today" shrink below its own width, so "1,490 kcal" was drawn on top of it
+    expect(rule('.fldh b')).toMatch(/flex:1 0 auto/);
+    // and the arrow stays at the right edge, never on a line of its own under the totals
+    expect(rule('.fldh svg')).toContain('position:absolute');
+    expect(rule('.fldh')).toMatch(/padding:6px 28px 6px 2px/);
+  });
+  it('puts the date and the time one under the other when both do not fit, so the time keeps its am or pm', () => {
+    // px times --ts, not em: Android's text size grows the letters but not em lengths (src/textscale.ts)
+    expect(rule('.ewhen')).toMatch(/grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,calc\(\d+px \* var\(--ts,1\)\)\),1fr\)\)/);
+  });
+  it('keeps the calorie ring beside the number: the ring grows only a little, so the card never wraps it under', () => {
+    expect(rule('.cring')).toMatch(/width:calc\(108px \* min\(var\(--ts,1\), ?1\.15\)\)/);
+    expect(rule('.htop')).toContain('flex-wrap:nowrap');
+    // and its label grows no more than the ring, so "112%" never reaches the ring itself at 1.8 or 2 times text
+    expect(rule('.cring .c b')).toMatch(/font-size:calc\(17px \* min\(var\(--ts,1\), ?1\.15\) \/ var\(--ts,1\)\)/);
+    expect(rule('.cring .c small')).toMatch(/font-size:calc\(10px \* min\(var\(--ts,1\), ?1\.15\) \/ var\(--ts,1\)\)/);
+  });
+  it('keeps protein, carbs and fat on one row', () => {
+    expect(rule('.nmac')).toContain('grid-template-columns:repeat(3,minmax(0,1fr))');
+    // in a narrow column the unit wraps with its number, never alone
+    expect(readFileSync('src/views/today.ts', 'utf8')).toContain('</b> / ${max}&nbsp;g</span>');
+  });
+  it('keeps each date inside its ring in the week strip, and the screen title on one line', () => {
+    expect(rule('.wk .r')).toMatch(/font-size:calc\(11px \* min\(var\(--ts,1\), ?1\.15\) \/ var\(--ts,1\)\)/);
+    expect(rule('.ttl b')).toMatch(/font-size:calc\(21px \* min\(var\(--ts,1\), ?1\.2\) \/ var\(--ts,1\)\)/);
+  });
+  it('gives the rest bar label a row of its own at large text, so the exercise is never cut to "Rest, then..."', () => {
+    expect(rule('.bigtext .rest')).toContain('flex-wrap:wrap');
+    expect(rule('.bigtext .rest .rl')).toContain('order:3');
+    expect(rule('.bigtext .rest .rl')).toContain('flex-basis:100%');
+  });
+  it('keeps toasts and the end of the page clear of the rest bar, at normal and at large text', () => {
+    // The bar's height from its rules: padding, the clock or the buttons, and at large text the label's row under them.
+    const px = (text: string, re: RegExp) => {
+      const m = text.match(re);
+      expect(m, String(re)).not.toBeNull();
+      return Number(m![1]);
+    };
+    const lineHeight = px(css, /\nbody\{[^}]*font:\d+px\/([\d.]+)/);
+    const bottom = px(rule('.rest'), /bottom:calc\((\d+)px/);
+    const pad = 2 * px(rule('.rest'), /padding:(\d+)px/);
+    const clock = px(rule('.rest b'), /font-size:calc\((\d+)px \* min\(var\(--ts,1\), ?1\.15\)/) * 1.15 * lineHeight;
+    const row = Math.max(clock, px(rule('.rest button'), /min-height:(\d+)px/));
+    const rl = rule('.rest .rl');
+    const label = 2 * px(rl, /font-size:calc\((\d+)px \* min\(var\(--ts,1\), ?1\.2\)/) * 1.2 * px(rl, /line-height:([\d.]+)/);
+    const top = bottom + pad + row; // one row: the label sits beside the clock (144 px up at 1.5 times text)
+    const bigTop = top + px(rule('.bigtext .rest'), /row-gap:(\d+)px/) + label; // two lines of label under the clock (187 px up)
+    expect(bigTop).toBeGreaterThan(top + 40);
+    // a toast shown while resting sits above the bar, and the last button on the page can be scrolled above it
+    expect(px(rule('body.resting .toast'), /bottom:calc\((\d+)px/)).toBeGreaterThanOrEqual(top + 6);
+    expect(px(rule('body.resting'), /padding-bottom:calc\((\d+)px/)).toBeGreaterThanOrEqual(top + 12);
+    expect(px(rule('.bigtext body.resting:not(.locked) .toast'), /bottom:calc\((\d+)px/)).toBeGreaterThanOrEqual(bigTop + 6);
+    expect(px(rule('.bigtext body.resting'), /padding-bottom:calc\((\d+)px/)).toBeGreaterThanOrEqual(bigTop + 12);
+  });
+  it('wraps small chip groups onto a second row instead of scrolling a chip out of sight', () => {
+    const src = (f: string) => readFileSync(`src/views/${f}.ts`, 'utf8');
+    // the meal chips hid Dinner, and the chosen meal with it, in the log, AI, edit and move sheets
+    for (const f of ['food', 'ai', 'edit', 'mealmove']) {
+      expect(src(f), f).toMatch(/class="chips wrapc[^"]*" role="group" aria-label="Meal"/);
+      expect(src(f), f).not.toMatch(/class="chips( full)?" role="group" aria-label="Meal"/);
+    }
+    expect(src('edit')).toContain('class="chips wrapc" aria-label="Change the amount"');
+    // "90 days" was cut to "90 da" on Progress
+    expect(src('progress')).toContain('class="chips wrapc" role="group" aria-label="Range"');
+  });
+  it('keeps the Pace choices short enough for their box, with the advice in a note under it', () => {
+    const settings = readFileSync('src/views/settings.ts', 'utf8');
+    expect(settings).not.toContain("' (recommended)'");
+    expect(settings).not.toContain("' (aggressive)'");
+    // and a screen reader hears the advice on the box itself
+    expect(settings).toContain('<select name="pace" aria-describedby="pacenote">');
+    expect(settings).toMatch(/<\/select><\/label>\s*<p class="note full" id="pacenote">[^<]*0\.5 kg a week is recommended/);
+  });
 });
 
 describe('the hidden attribute', () => {

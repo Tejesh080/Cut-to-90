@@ -12,9 +12,13 @@ export function textScaleFrom(bodyFontPx: number): number {
   return Math.min(2, Math.max(1, s));
 }
 
+/** From this text scale up, the root gets the bigtext class: a fixed bar (the rest timer) gives its label a row of its own. */
+export const BIG_TEXT = 1.3;
+
 /** Measures the text scale and stores it in --ts on the root element. Cheap enough to call on every resume. */
 export function applyTextScale() {
   if (typeof document === 'undefined' || !document.body) return;
   const s = textScaleFrom(parseFloat(getComputedStyle(document.body).fontSize));
   document.documentElement.style.setProperty('--ts', String(s));
+  document.documentElement.classList.toggle('bigtext', s >= BIG_TEXT);
 }

@@ -195,7 +195,7 @@ function nutritionCard(d: string) {
     const x = val(tot, key),
       ov = x > max,
       id = `t-${key}`;
-    return `<span class="mc"><em>${label}</em><span class="num"><b${ov ? ' class="ov"' : ''}>${Math.round(x)}</b> / ${max} g</span><i class="track"><i ${twAttr(id)} style="--c:${ov ? 'var(--over)' : c};${tw(id, 'width', clamp((x / (max || 1)) * 100, 0, 100).toFixed(1) + '%', '0%')}"></i></i></span>`;
+    return `<span class="mc"><em>${label}</em><span class="num"><b${ov ? ' class="ov"' : ''}>${Math.round(x)}</b> / ${max}&nbsp;g</span><i class="track"><i ${twAttr(id)} style="--c:${ov ? 'var(--over)' : c};${tw(id, 'width', clamp((x / (max || 1)) * 100, 0, 100).toFixed(1) + '%', '0%')}"></i></i></span>`;
   };
   const rings = nutrientRings(tot, dayGaps(d));
   const vit = rings.find((r) => r.key === 'vitamins');

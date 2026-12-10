@@ -70,7 +70,7 @@ function landOnDay() {
 }
 
 const slotChips = (act = 'fslot') =>
-  `<div class="chips" role="group" aria-label="Meal">${SLOTS.map((s) => `<button class="chip" data-act="${act}" data-k="${s}" aria-pressed="${s === F.slot}">${SLOT_NAME[s]}</button>`).join('')}</div>`;
+  `<div class="chips wrapc" role="group" aria-label="Meal">${SLOTS.map((s) => `<button class="chip" data-act="${act}" data-k="${s}" aria-pressed="${s === F.slot}">${SLOT_NAME[s]}</button>`).join('')}</div>`;
 
 function foodRow(f: Food, i: number) {
   // A food logged before is offered at the amount eaten last time; a new one at its usual portion.
