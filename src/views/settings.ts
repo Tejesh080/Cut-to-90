@@ -1,6 +1,6 @@
 import { remindCard } from './remind';
 import { S, act, flushSave, forms, go, render, reportError, save, setState, toast, view } from '../app';
-import { ACTIVITY, DIETS, PACES, calcTargets, calculatedTargets, checkCustomTargets, dietOf, kcalFloor, profileTargets, type Diet, type Profile, type Sex, type Targets } from '../nutrients';
+import { ACTIVITY, DIETS, PACES, calcTargets, calculatedTargets, checkCustomTargets, dietOf, kcalFloor, profileTargets, slowAtFloor, type Diet, type Profile, type Sex, type Targets } from '../nutrients';
 import { defaultState, isValidBackup, migrate } from '../state';
 import { haptic, isNative, saveText, setHaptics } from '../native';
 import { setCrashReports } from '../crash';
@@ -69,8 +69,16 @@ function targetPreview(p: Profile | string, inUse?: Targets) {
       : inUse.kcal !== t.kcal || inUse.protein !== t.protein
         ? inUseLine(inUse, 'Saving your profile changes them to:')
         : '';
+  // At the calorie floor the deficit can fall short of the pace asked for: say what it really gives.
+  const slow = slowAtFloor(p, t.kcal);
+  const pace =
+    slow == null
+      ? `Eating ${fmt(t.kcal)} gives a steady ${p.pace} kg a week.`
+      : slow
+        ? `${fmt(t.kcal)} kcal is the lowest Cals and Reps suggests, so expect about ${slow} kg a week. More steps or a more active routine will speed that up.`
+        : `At ${fmt(t.kcal)} kcal and this activity level, your weight may barely move. Walking more is the way to speed it up.`;
   return `${lead}<div class="nutri"><div><b>${fmt(t.kcal)}</b><small>kcal</small></div><div><b>${t.protein}</b><small>protein g</small></div><div><b>${t.carbs}</b><small>carbs g</small></div><div><b>${t.fat}</b><small>fat g</small></div></div>
-  <p class="note">Your body burns about ${fmt(t.tdee)} kcal a day (resting ${fmt(t.bmr)}). Eating ${fmt(t.kcal)} gives a steady ${p.pace} kg a week. Protein is set at 2 g per kg of goal weight to protect muscle.</p>${
+  <p class="note">Your body burns about ${fmt(t.tdee)} kcal a day (resting ${fmt(t.bmr)}). ${pace} Protein is set at 2 g per kg of goal weight to protect muscle.</p>${
     kept ? `<button type="button" class="ghost wide" data-act="userecalc" style="margin-top:12px">Use ${fmt(t.kcal)} kcal from my profile</button>` : ''
   }`;
 }

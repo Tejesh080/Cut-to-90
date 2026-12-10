@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ACTIVITY, calcTargets, microTargets, bmr, I, checkCustomTargets, kcalFloor, dietOf, profileTargets, type Profile } from '../src/nutrients';
+import { ACTIVITY, calcTargets, microTargets, bmr, I, checkCustomTargets, kcalFloor, dietOf, expectedLoss, profileTargets, slowAtFloor, type Profile } from '../src/nutrients';
 import { retarget } from '../src/checkin';
 import { setDB, search, forGrams, fromOFF, tokens, getFood, defaultGrams } from '../src/foods';
 import { avg7, weeklyRate, stalled, wEntries } from '../src/trend';
@@ -29,6 +29,35 @@ describe('targets', () => {
   it('never goes below a safe floor', () => {
     const t = calcTargets({ ...me, sex: 'f', heightCm: 150, startKg: 55, goalKg: 50, age: 60, activity: 1.2, pace: 1 });
     expect(t.kcal).toBe(1200);
+  });
+  it('works out the weekly loss the targets really give, which the floor can cut short', () => {
+    // A smaller woman with a desk job burns about 1,373 kcal, so the 1,200 floor leaves a deficit of about 173.
+    const her: Profile = { sex: 'f', age: 45, heightCm: 152, startKg: 58, goalKg: 52, activity: 1.2, pace: 0.5 };
+    expect(calcTargets(her).kcal).toBe(1200);
+    expect(expectedLoss(her, 1200)).toBeCloseTo(0.16, 2);
+    expect(slowAtFloor(her, 1200)).toBe(0.15);
+    // Away from the floor the targets give the pace asked for.
+    expect(Math.abs(expectedLoss(me, calcTargets(me).kcal) - me.pace)).toBeLessThan(0.01);
+    expect(slowAtFloor(me, calcTargets(me).kcal)).toBeNull();
+    // Eating more than the body burns loses nothing, never a negative amount.
+    expect(expectedLoss(her, 2000)).toBe(0);
+  });
+  it('says when the floor leaves almost no deficit, and keeps the pace when the floor costs little', () => {
+    // Burns about 1,232 kcal: 1,200 is a deficit of about 32 a day.
+    const small: Profile = { sex: 'f', age: 60, heightCm: 150, startKg: 55, goalKg: 50, activity: 1.2, pace: 0.5 };
+    expect(calcTargets(small).kcal).toBe(1200);
+    expect(expectedLoss(small, 1200)).toBeGreaterThan(0);
+    expect(expectedLoss(small, 1200)).toBeLessThan(0.05);
+    expect(slowAtFloor(small, 1200)).toBe(0);
+    // The floor for men is 1,500.
+    const man: Profile = { sex: 'm', age: 60, heightCm: 160, startKg: 55, goalKg: 50, activity: 1.2, pace: 0.5 };
+    expect(calcTargets(man).kcal).toBe(1500);
+    expect(slowAtFloor(man, 1500)).toBe(0);
+    // At 0.25 kg a week the floor costs this woman only about 30 kcal a day, so the pace still stands.
+    const near: Profile = { sex: 'f', age: 30, heightCm: 155, startKg: 55, goalKg: 50, activity: 1.2, pace: 0.25 };
+    expect(calcTargets(near).kcal).toBe(1200);
+    expect(expectedLoss(near, 1200)).toBeGreaterThan(near.pace - 0.05);
+    expect(slowAtFloor(near, 1200)).toBeNull();
   });
   it('custom targets respect the calorie floor', () => {
     const ok = { kcal: 1500, protein: 150, carbs: 120, fat: 50, fibre: 30 };
@@ -354,6 +383,13 @@ describe('Settings wiring for targets and diet', () => {
   it('saves the profile through profileTargets, so your own or check-in targets stay', () => {
     expect(body('profile')).toContain('profileTargets(');
     expect(body('profile')).not.toContain('calcTargets(');
+  });
+  it('promises the weekly loss the calorie floor really gives, not the pace asked for', () => {
+    const i = src.indexOf('function targetPreview(');
+    const preview = src.slice(i, src.indexOf('\n}\n', i));
+    expect(preview).toContain('slowAtFloor(p, t.kcal)');
+    expect(preview).toContain('is the lowest Cals and Reps suggests, so expect about');
+    expect(preview).toContain('your weight may barely move');
   });
   it('saves a diet tap at once and leaves the targets alone', () => {
     expect(body('pdiet')).toMatch(/S\.profile\.diet = d\.v;\s*save\(\);/);
