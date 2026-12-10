@@ -671,7 +671,7 @@ body.locked .toast{bottom:auto;top:calc(12px + var(--safe-t))}
 .steps i{flex:1;height:4px;border-radius:2px;background:var(--track)}
 .steps i.on{background:var(--ink)}
 footer{padding:30px 0 10px;font-size:var(--fs-note);color:var(--mute)}
-@media(max-width:600px){table{font-size:var(--fs-note)}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:var(--fs-note)}.stack td:empty{display:none}.stack td.n{text-align:start}}
+@media(max-width:600px){table{font-size:var(--fs-note)}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:var(--fs-note)}.stack td.h{padding-inline-start:0;padding-bottom:0}.stack td.h::before{content:none}.stack td:empty{display:none}.stack td.n{text-align:start}}
 
 /* ---------- bottom sheet ---------- */
 .sheet-bg{position:fixed;inset:0;z-index:60;background:rgba(41,40,30,.4);background:light-dark(rgba(41,40,30,.4),rgba(0,0,0,.6));display:flex;align-items:flex-end;justify-content:center;animation:fadeIn 240ms var(--out) both}
