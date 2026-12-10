@@ -1,7 +1,7 @@
 import { estNote } from '../estimate';
 import { closestFood } from '../ai';
 import { S, act, arm, closeSheet, disarm, drawSheet, forms, isArmed, openSheet, render, renderSheet, save, sheetClosers, sheetView, tab, toast } from '../app';
-import { SRC_LABEL, amountSaid, amountStep, chipLabel, dbReady, forGrams, loadDB, lookupBarcode, portionCount, search, type Food } from '../foods';
+import { SRC_LABEL, amountSaid, rowTag, amountStep, chipLabel, dbReady, forGrams, loadDB, lookupBarcode, portionCount, search, type Food } from '../foods';
 import { activePlan, copyEntries, forgetFood, logFood, logPlanMeal, logQuick, peekDay, planDayFor, removeEntry, scaledPlanDay, totals } from '../logic';
 import { lastGrams, frozenQuickList, usedBefore } from '../usage';
 import { addedSummary, dayChoice, forDayLabel, pickedDay, typedGrams, whereLabel } from '../foodlog';
@@ -75,9 +75,9 @@ function foodRow(f: Food, i: number) {
   // A food logged before is offered at the amount eaten last time; a new one at its usual portion.
   const g = lastGrams(S.used, f),
     v = forGrams(f, g),
-    por = usedBefore(S.used, f) ? `${esc(amountSaid(f, g))}, as last time` : f.portions[0] ? esc(f.portions[0][0]) : '100 g';
+    por = usedBefore(S.used, f) ? `${esc(amountSaid(f, g))}` : f.portions[0] ? esc(f.portions[0][0]) : '100 g';
   // The row opens the amount screen; the + beside it adds the usual portion straight away.
-  return `<div class="rq"><button class="ri" data-act="fpick" data-k="${i}"><b>${dietMark(f)}${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</b><small><span class="tag">${SRC_LABEL[f.src]}</span>${por} · ${Math.round(val(v, 'protein'))} g protein</small><span class="num">${fmt(val(v, 'kcal'))}<small style="display:block;font-size:11px;font-weight:500">kcal</small></span></button><button class="radd" data-act="fquick" data-k="${i}" aria-label="Add ${por} of ${esc(f.name)} now">${plusSvg}</button></div>`;
+  return `<div class="rq"><button class="ri" data-act="fpick" data-k="${i}"><b>${dietMark(f)}${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</b><small>${rowTag(f)}${por} · ${Math.round(val(v, 'protein'))} g protein</small><span class="num">${fmt(val(v, 'kcal'))}<small style="display:block;font-size:11px;font-weight:500">kcal</small></span></button><button class="radd" data-act="fquick" data-k="${i}" aria-label="Add ${por} of ${esc(f.name)} now">${plusSvg}</button></div>`;
 }
 
 /** What has been added since the sheet opened, with a way out and a way back. */
@@ -108,6 +108,10 @@ function copyRows() {
  * An Enter that only confirms a word being composed (some Indian language keyboards) leaves it open. */
 export const closesKeyboardOn = (key: string, id: string, composing = false) => !composing && key === 'Enter' && (id === 'fq' || id === 'rq');
 
+export const loadingNote = (failed: boolean) => (failed ? 'Foods could not load. Check your connection. Your foods still work.' : 'Loading foods...');
+export const noMatchHtml = (q: string, ready: boolean) =>
+  `<p class="empty">${ready ? 'No match. Try fewer words.' : ''}</p><button class="ghost" data-act="fmode" data-k="custom">Add "${esc(q.slice(0, 30))}" from label</button>`;
+
 function resultsHtml() {
   if (!F.q.trim()) {
     const q = quick.get(S.recent, S.myFoods, S.used);
@@ -115,13 +119,12 @@ function resultsHtml() {
     const copy = copyRows();
     if (!results.length && !copy) return `<p class="empty">Type any food: roti, dal, paneer, egg, banana. The foods you log most will show up here.</p>`;
     const sec = (title: string, list: Food[], from: number, extra = '') => (list.length || extra ? `<p class="note" style="margin:10px 0 0">${title}</p><div class="res">${extra}${list.map((f, i) => foodRow(f, from + i)).join('')}</div>` : '');
-    return `${sec('Your meals', q.meals, 0)}${sec(q.most.length ? 'Most used' : 'Copy', q.most, q.meals.length, copy)}${sec('Recent and your own foods', q.rest, q.meals.length + q.most.length)}`;
+    return `${sec('Your meals', q.meals, 0)}${sec(q.most.length ? 'Most used, at your last amount' : 'Copy', q.most, q.meals.length, copy)}${sec('Recent and your foods', q.rest, q.meals.length + q.most.length)}`;
   }
   results = search(F.q, S.myFoods, S.recent.map((r) => r.id), 40, S.used);
-  const loadingNote = !dbReady() ? `<p class="note">${dbError ? 'The food database could not load. Check your connection; your own foods still work.' : 'Loading the food database...'}</p>` : '';
-  if (!results.length)
-    return `${loadingNote}<p class="empty">${dbReady() ? 'No match. Try fewer words, or create it from the nutrition label.' : ''}</p><button class="ghost" data-act="fmode" data-k="custom">Create "${esc(F.q.slice(0, 30))}" from a label</button>`;
-  return `${loadingNote}<div class="res">${results.map(foodRow).join('')}</div>`;
+  const note = !dbReady() ? `<p class="note">${loadingNote(dbError)}</p>` : '';
+  if (!results.length) return `${note}${noMatchHtml(F.q, dbReady())}`;
+  return `${note}<div class="res">${results.map(foodRow).join('')}</div>`;
 }
 function updateResults() {
   const el = $('#fres');
@@ -163,7 +166,7 @@ function detailBody() {
     .join('');
   const step = amountStep(f, F.grams);
   return `<p style="margin-top:4px"><span class="tag">${SRC_LABEL[f.src]}</span>${dietMark(f)}<b>${esc(f.name)}</b>${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</p>
-  <label for="fg">Amount in grams</label>
+  <label for="fg">Amount (g)</label>
   <div class="estep"><button type="button" data-act="fstep" data-k="${-step}" aria-label="${fmt(step)} g less"${F.grams - step <= 0 ? ' disabled' : ''}>−</button><input id="fg" type="number" inputmode="decimal" min="1" step="any" value="${Math.round(F.grams * 10) / 10}"><button type="button" data-act="fstep" data-k="${step}" aria-label="${fmt(step)} g more">+</button></div>
   <small id="fpieces" class="fpieces" aria-live="polite">${piecesText(f, F.grams)}</small>
   <div class="chips" style="margin-top:8px" aria-label="Portions">${chips}</div>
@@ -174,15 +177,15 @@ function detailBody() {
   <div class="row" style="justify-content:center;margin-top:4px"><button class="link" data-act="fmode" data-k="search">Back to search</button>${
     S.myFoods.find((m) => m.id === f.id)?.recipe ? '<button class="link" data-act="redit">Edit recipe</button>' : ''
   }${
-    S.myFoods.some((m) => m.id === f.id) ? `<button class="link danger" data-act="fforget">${isArmed('fforget') ? 'Tap again to delete' : 'Delete from my foods'}</button>` : ''
+    S.myFoods.some((m) => m.id === f.id) ? `<button class="link danger" data-act="fforget">${isArmed('fforget') ? 'Tap again to delete' : 'Delete from your foods'}</button>` : ''
   }</div>
-  <h3 style="font-size:19px;margin-top:8px">Vitamins and minerals</h3><div id="fmic">${nutriKv(forGrams(f, F.grams))}</div>
-  ${f.src === 'r' ? '<p class="note">Home recipe estimate, worked out from USDA ingredients for a typical home version.</p>' : ''}
-  ${f.src === 'o' ? '<p class="note">From Open Food Facts, a crowd-sourced database. Check it against the label.</p>' : ''}
-  ${f.src === 'n' ? '<p class="note">From the Indian Food Composition Tables (IFCT 2017, ICMR-NIN). Nutrients they don\'t give are left out.</p>' : ''}
+  <h3 style="font-size:19px;margin-top:8px">More nutrients</h3><div id="fmic">${nutriKv(forGrams(f, F.grams))}</div>
+  ${f.src === 'r' ? '<p class="note">Estimate for a typical home recipe.</p>' : ''}
+  ${f.src === 'o' ? '<p class="note">From Open Food Facts, added by users. Check it against the pack.</p>' : ''}
+  ${f.src === 'n' ? '<p class="note">Measured Indian food data (IFCT 2017). Missing nutrients are left blank.</p>' : ''}
   ${f.est ? `<p class="note">${esc(estNote(f.est))}</p>` : ''}
   ${f.x?.length ? `<p class="note">Some ingredients have no data for ${f.x.map((k) => META[k].label.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())).join(', ')}, so those are at least the amounts shown.</p>` : ''}
-  ${f.src === 'i' ? '<p class="note">Standard Indian recipe from the Indian Nutrient Databank. Home cooking varies, especially oil and ghee, so treat these as estimates. Vitamin B12 is not measured in this data.</p>' : ''}`;
+  ${f.src === 'i' ? '<p class="note">Estimate for a standard recipe (Indian Nutrient Databank). Your oil and ghee may differ. No vitamin B12 data.</p>' : ''}`;
 }
 
 const field = (name: string, label: string, opt = '') => `<label>${label}<input name="${name}" type="number" inputmode="decimal" step="any" min="0" ${opt}></label>`;

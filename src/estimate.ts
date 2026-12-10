@@ -45,7 +45,7 @@ export function mergeEst(items: readonly { est?: Est }[]): Est | undefined {
   if (!marked.length) return undefined;
   const k = NKEYS.filter((key) => marked.some((i) => i.est!.k.includes(key)));
   const names = [...new Set(marked.map((i) => i.est!.from))];
-  return { from: names.length === 1 ? names[0] : 'similar foods in the database', k };
+  return { from: names.length === 1 ? names[0] : 'similar foods', k };
 }
 
 /** An estimate mark from a save or a sync record made safe, or undefined when it cannot be read. */
@@ -57,4 +57,4 @@ export function cleanEst(x: unknown): Est | undefined {
 }
 
 /** "Estimated from Butter chicken" for a food's note, naming the database food. */
-export const estNote = (e: Est) => `Vitamins and minerals not given for this food are estimated from ${e.from}, scaled by energy.`;
+export const estNote = (e: Est) => `Missing vitamins and minerals are estimated from ${e.from}.`;
