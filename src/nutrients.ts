@@ -197,11 +197,16 @@ export function microAmount(v: NVec, key: NKey | 'omega3') {
   return key === 'omega3' ? omega3mg(v) : val(v, key);
 }
 
+/** An amount as shown: whole numbers from 10 up, with thousands grouped whatever the unit ("1,026 µg" like "1,794 mg"). */
 export function fmtAmount(x: number, unit: string) {
   if (x === 0) return '0';
-  if (unit === 'kcal' || (unit === 'mg' && x >= 100)) return Math.round(x).toLocaleString('en-IN');
-  if (x >= 100) return Math.round(x).toString();
+  if (unit === 'kcal' || x >= 100) return Math.round(x).toLocaleString('en-IN');
   if (x >= 10) return x.toFixed(0);
   if (x >= 1) return x.toFixed(1);
   return x.toFixed(2);
 }
+/**
+ * The number fmtAmount() shows for an amount. "At target" and "past the limit" are decided from this, never from
+ * the amount before rounding, so a row that reads "2.5 / 2.5 mg" counts as reached.
+ */
+export const shownAmount = (x: number, unit: string) => Number(fmtAmount(x, unit).replace(/,/g, ''));

@@ -204,6 +204,8 @@ button.hero:active{transform:scale(.985)}
 .mrow .of{font-size:13px;color:var(--mute);white-space:nowrap;margin-left:auto}
 .mrow .of b{color:var(--ink)}
 .mrow.over small:first-of-type{color:var(--over)}
+/* Protein past its target is good news: in ink, never the warning colour, and the bar keeps its sage. */
+.mrow.past small:first-of-type{color:var(--ink)}
 .track{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
 .track i{display:block;height:100%;border-radius:3px;background:var(--c);transition:width 300ms var(--gentle)}
 .mrow.over .track i{background:var(--over)}

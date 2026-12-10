@@ -298,6 +298,112 @@ describe('the calorie card', () => {
   });
 });
 
+describe('macros past their target', () => {
+  it('never calls protein over, because it is a minimum; carbs and fat are over only past their target', async () => {
+    const { macroOver } = await import('../src/views/todaybits');
+    expect(macroOver('protein', 297, 156)).toBe(false);
+    expect(macroOver('fat', 71, 62)).toBe(true);
+    expect(macroOver('carbs', 200, 264)).toBe(false);
+    // Decided from the whole grams on screen: "62 / 62 g" is not over, "63 / 62 g" is.
+    expect(macroOver('fat', 62.4, 62)).toBe(false);
+    expect(macroOver('fat', 62.6, 62)).toBe(true);
+  });
+  it('keeps protein past its target in its own colour on Today and in the Macros sheet, and says how far past it is', async () => {
+    const { S } = await import('../src/app');
+    const { today } = await import('../src/util');
+    const { nutritionCard, nutritionSheet } = await views();
+    const T = S.targets,
+      v = NV(1800, T.protein + 141);
+    v[2] = T.carbs - 64;
+    v[3] = T.fat + 9;
+    S.days[today()] = { e: [{ ...entry('d', 0, 0), v }] };
+    // Today: the protein number stays in ink and its bar sage; fat past its target is red.
+    const card = nutritionCard(today());
+    expect(card).toMatch(new RegExp(`<em>Protein</em><span class="num"><b>${T.protein + 141}</b>`));
+    expect(card).toMatch(/<em>Protein<\/em>.*?--c:var\(--pro\)/);
+    expect(card).toMatch(new RegExp(`<em>Fat</em><span class="num"><b class="ov">${T.fat + 9}</b>`));
+    expect(card).toMatch(/<em>Fat<\/em>.*?--c:var\(--over\)/);
+    // The Macros sheet: "past target" for protein, never "over"; fat is over, carbs have some left.
+    const rows = nutritionSheet('m').body;
+    expect(rows).toMatch(/<div class="mrow past"><div class="mh"><span><b>Protein<\/b><small class="num">141 g past target<\/small>/);
+    expect(rows).toMatch(/<div class="mrow"><div class="mh"><span><b>Carbs<\/b><small class="num">64 g left<\/small>/);
+    expect(rows).toMatch(/<div class="mrow over"><div class="mh"><span><b>Fat<\/b><small class="num">9 g over<\/small>/);
+    // "Past target" reads in ink, and the bar keeps the protein colour.
+    const css = (await import('node:fs')).readFileSync('src/styles.css', 'utf8');
+    expect(css).toContain('.mrow.past small:first-of-type{color:var(--ink)}');
+  });
+  it('says "0 g left", not "0 g over", for a macro that shows exactly at its target', async () => {
+    const { S } = await import('../src/app');
+    const { today } = await import('../src/util');
+    const { nutritionSheet } = await views();
+    const T = S.targets,
+      v = NV(1800, T.protein + 0.4);
+    v[3] = T.fat + 0.4;
+    S.days[today()] = { e: [{ ...entry('d', 0, 0), v }] };
+    const rows = nutritionSheet('m').body;
+    expect(rows).toMatch(/<b>Protein<\/b><small class="num">0 g left<\/small>/);
+    expect(rows).toMatch(/<div class="mrow"><div class="mh"><span><b>Fat<\/b><small class="num">0 g left<\/small>/);
+  });
+});
+
+describe('reaching the protein target', () => {
+  it('says "reached" in the toast, the word the note on Today uses', async () => {
+    const { S } = await import('../src/app');
+    const { logged } = await import('../src/feedback');
+    const box = { innerHTML: '', firstElementChild: null };
+    S.days['2026-11-26'] = { e: [entry('b', 600, S.targets.protein - 10)] };
+    vi.stubGlobal('document', { querySelector: (q: string) => (q === '#toastbox' ? box : null) });
+    vi.stubGlobal('window', { setTimeout: () => 0 });
+    vi.stubGlobal('CSS', { escape: (x: string) => x });
+    try {
+      logged('2026-11-26', () => S.days['2026-11-26'].e.push(entry('d', 600, 30)), 'Dinner logged');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(box.innerHTML).toContain('Protein target reached for today. Nice work.');
+  });
+});
+
+describe('the Nutrients sheet', () => {
+  it('leads with the vitamins and minerals, before the chart and the food', async () => {
+    const { S } = await import('../src/app');
+    const { today } = await import('../src/util');
+    const { nutritionSheet } = await views();
+    S.days[today()] = { e: [entry('b', 600, 40)] };
+    const n = nutritionSheet('n');
+    expect(n.title).toBe('Nutrients');
+    const rings = n.body.indexOf('class="card nsum"'),
+      vit = n.body.indexOf('Vitamins and minerals'),
+      chart = n.body.indexOf('class="card ntrend"'),
+      food = n.body.indexOf('Food today');
+    expect(rings).toBeGreaterThan(-1);
+    expect(rings).toBeLessThan(vit);
+    expect(vit).toBeLessThan(chart);
+    expect(chart).toBeLessThan(food);
+    // The Macros sheet has no vitamins list and keeps its order: the rows, the chart, the food.
+    const m = nutritionSheet('m');
+    expect(m.title).toBe('Macros');
+    expect(m.body).not.toContain('Vitamins and minerals');
+    expect(m.body.indexOf('class="card ntrend"')).toBeLessThan(m.body.indexOf('Food today'));
+  });
+  it('counts the same vitamins at target on Today as in the list it opens', async () => {
+    const { nutrientRings } = await import('../src/views/todaybits');
+    const { microRows } = await import('../src/views/micro');
+    const { I, zero } = await import('../src/nutrients');
+    const v = zero();
+    // Shown as "2.5 / 2.5 mg" and "80 / 80 mg" for a man of 30: both count, on Today and in the list.
+    v[I.riboflavin] = 2.47;
+    v[I.vitC] = 79.6;
+    // Shown as "24 g" against a 24 g limit: not over. One more gram is.
+    v[I.satfat] = 24.4;
+    expect(nutrientRings(v)[3]).toMatchObject({ on: 2, of: 20 });
+    expect(microRows(v)).toMatchObject({ onTarget: 2, counted: 20 });
+    expect(nutrientRings(v)[1]).toMatchObject({ text: '24', over: false });
+    v[I.satfat] = 24.6;
+    expect(nutrientRings(v)[1]).toMatchObject({ text: '25', over: true });
+  });
+});
+
 describe('the amount on every logged food', () => {
   it('says how much was logged in grams, and nothing for a quick add with no amount', async () => {
     const { amountText } = await import('../src/views/todaybits');

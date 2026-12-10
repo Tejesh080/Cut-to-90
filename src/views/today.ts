@@ -1,7 +1,7 @@
 import { emptyState } from '../illustrations';
 import { S, act, go, openSheet, render, renderSheet, save, sheetView, tab, toast, view } from '../app';
 import { copyEntries, dayEst, dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, programme, sessionName, totals, weekLogged, trainedDays, avg7, wEntries } from '../logic';
-import { dietOf, hasGap, microTargets, val, type NKey } from '../nutrients';
+import { dietOf, hasGap, microTargets, shownAmount, val, type NKey } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Entry, type Slot } from '../state';
 import { DAYN, LOCALE, addDays, clamp, clock12, dayLabel, daysBetween, esc, fmt, nice, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
 import { prepFor } from '../data/plan';
@@ -13,7 +13,7 @@ import { microRows } from './micro';
 import { logged } from '../feedback';
 import { haptic } from '../native';
 import { rollDigits, tw, twAttr } from '../motion';
-import { CAL_C, amountText, calArcs, clampDay, dayButtonLabel, firstWords, greeting, latestWeight, nudgeMeals, nutrientRings, ringOff, sparkPath, stripEnd, unhidePlan, weekStrip } from './todaybits';
+import { CAL_C, amountText, calArcs, clampDay, dayButtonLabel, firstWords, greeting, latestWeight, macroOver, nudgeMeals, nutrientRings, ringOff, sparkPath, stripEnd, unhidePlan, weekStrip } from './todaybits';
 import { stepGoal, stepsDone, stepsOf, stepsShown } from '../steps';
 import { openMealMove } from './mealmove';
 import { openSteps } from './steps';
@@ -95,17 +95,23 @@ function heroHtml(k: number, p: number, isToday: boolean) {
   ${hit ? `<div class="hitnote" role="status">${tick()}Protein target reached${isToday ? ' for today' : ''}</div>` : ''}`;
 }
 
-/** The three macro rows with what is left or over, as shown in the Nutrition sheet. */
+/**
+ * The three macro rows with what is left or over, as shown in the Macros sheet. Left and over are worked out from
+ * the whole grams beside them. Protein is a minimum, so past its target it keeps its colour and reads "past target".
+ */
 function macroRows(d: string) {
   const T = S.targets,
     tot = dayTotals(d),
     gaps = dayGaps(d);
   const row = (label: string, key: NKey, max: number, c: string) => {
     const x = val(tot, key),
-      diff = max - x,
+      diff = max - Math.round(x),
       gap = hasGap(gaps, key);
     const id = `m-${key}`;
-    return `<div class="mrow${diff < 0 ? ' over' : ''}"><div class="mh"><span><b>${label}</b><small class="num">${diff >= 0 ? Math.round(diff) + ' g left' : Math.round(-diff) + ' g over'}</small></span><span class="of num">${gap ? 'at least ' : ''}<b>${Math.round(x)}</b> of ${max} g</span></div>
+    const over = macroOver(key, x, max),
+      past = diff < 0 && !over,
+      n = Math.round(Math.abs(diff));
+    return `<div class="mrow${over ? ' over' : past ? ' past' : ''}"><div class="mh"><span><b>${label}</b><small class="num">${n} g ${over ? 'over' : past ? 'past target' : 'left'}</small></span><span class="of num">${gap ? 'at least ' : ''}<b>${Math.round(x)}</b> of ${max} g</span></div>
    <div class="track"><i ${twAttr(id)} style="--c:${c};${tw(id, 'width', clamp((x / (max || 1)) * 100, 0, 100).toFixed(1) + '%', '0%')}"></i></div></div>`;
   };
   return `${row('Protein', 'protein', T.protein, 'var(--pro)')}${row('Carbs', 'carbs', T.carbs, 'var(--carb)')}${row('Fat', 'fat', T.fat, 'var(--fat)')}`;
@@ -145,7 +151,7 @@ function trendCard(mode: 'm' | 'n') {
   const bars = s.pts
     .map((p) => {
       const h = p.v != null ? Math.max(3, (p.v / top) * 100) : 0;
-      const over = aim?.limit && p.v != null && p.v > aim.v;
+      const over = aim?.limit && p.v != null && shownAmount(p.v, unit) > shownAmount(aim.v, unit);
       const text = `${weekly ? 'Week of ' : ''}${dayLabel(p.d, t)}, ${p.v != null ? `${fmt(Math.round(p.v))} ${unit}` : 'nothing logged'}`;
       const bar = `<span><i class="${over ? 'over' : ''}" style="height:${h.toFixed(1)}%"></i></span>`;
       // A day opens on Today when tapped. A week is only a summary.
@@ -164,10 +170,14 @@ function trendCard(mode: 'm' | 'n') {
   ${seg('nkey', NKEYSETS[mode].map(([k, l]): [string, string] => [k, l]), key, 'Nutrient')}</section>`;
 }
 const nchips = (e: Pick<Entry, 'v'>) => `<span class="pcf num">${nutrientChips(e.v).map((c) => `<i class="${c.k}">${c.text}</i>`).join('')}</span>`;
-sheetView('nutrition', () => {
+/**
+ * The Macros or the Nutrients sheet for the day on screen. Nutrients leads with what its button on Today promised:
+ * the rings, then the vitamins and minerals list, and only then the chart and the day's food.
+ */
+export function nutritionSheet(mode: 'm' | 'n') {
   const d = viewDay(),
     isToday = d === today(),
-    n = nutriMode === 'n',
+    n = mode === 'n',
     m = microRows(dayTotals(d), dayGaps(d), dayEst(d));
   const es = [...(peekDay(d)?.e ?? [])].sort((a, b) => a.t - b.t);
   const top = n
@@ -179,8 +189,9 @@ sheetView('nutrition', () => {
       : emptyState('food', `Nothing logged ${isToday ? 'yet today' : 'on this day'}.`)
   }`;
   const micros = n && m ? `<div class="sec"><h2>Vitamins and minerals</h2><small>${m.onTarget} of ${m.counted} at target</small></div><div class="card"><div class="micros">${m.rows}</div></div><p class="note" style="margin:10px 2px 0">${m.note}</p>` : '';
-  return { title: n ? 'Nutrients' : 'Macros', sub: `${esc(dayLabel(d))}${es.length ? ' · tap a food to change it' : ''}`, body: `${top}${trendCard(nutriMode)}${food}${micros}` };
-});
+  return { title: n ? 'Nutrients' : 'Macros', sub: `${esc(dayLabel(d))}${es.length ? ' · tap a food to change it' : ''}`, body: `${top}${micros}${trendCard(mode)}${food}` };
+}
+sheetView('nutrition', () => nutritionSheet(nutriMode));
 
 // ---------- dashboard tiles ----------
 const chev = '<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
@@ -188,12 +199,12 @@ const chev = '<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9
 const RING_COLOR = { fibre: 'var(--fib)', satfat: 'var(--fib)', sodium: 'var(--fib)', vitamins: 'var(--pro)' };
 
 /** Macros, then fibre, saturated fat, sodium and vitamins, in one card; each half opens the food behind it. */
-function nutritionCard(d: string) {
+export function nutritionCard(d: string) {
   const T = S.targets,
     tot = dayTotals(d);
   const mac = (label: string, key: NKey, max: number, c: string) => {
     const x = val(tot, key),
-      ov = x > max,
+      ov = macroOver(key, x, max),
       id = `t-${key}`;
     return `<span class="mc"><em>${label}</em><span class="num"><b${ov ? ' class="ov"' : ''}>${Math.round(x)}</b> / ${max}&nbsp;g</span><i class="track"><i ${twAttr(id)} style="--c:${ov ? 'var(--over)' : c};${tw(id, 'width', clamp((x / (max || 1)) * 100, 0, 100).toFixed(1) + '%', '0%')}"></i></i></span>`;
   };
