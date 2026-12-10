@@ -86,7 +86,8 @@ view('shop', vShop, undefined, () => ({ sub: 'Weekly groceries', title: 'Shoppin
 act({
   splan() {
     const had = S.shop.items.some((i) => i.id.startsWith('plan-'));
-    const fresh = planShopItems([0, 1, 2, 3, 4, 5, 6].map((d) => scaledPlanDay(d)), '') // typical prices, not checked by the user, so no date;
+    // Typical prices, not checked by the user, so no date.
+    const fresh = planShopItems([0, 1, 2, 3, 4, 5, 6].map((d) => scaledPlanDay(d)), '', dietOf(S.profile ?? {}));
     S.shop.items = mergePlanItems(S.shop.items, fresh);
     haptic('press');
     save();
