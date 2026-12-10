@@ -221,6 +221,9 @@ describe('the Train screen between workouts', () => {
     const html = vTrain();
     expect(html).toContain('Aim for 10 to 20 sets a week. The line marks 10. A muscle listed second counts half.');
     expect(html).not.toContain('Most people grow well');
+    // The next workout and its Start button come before the muscle card.
+    expect(html.indexOf('<h2>Up next</h2>')).toBeLessThan(html.indexOf('<h2>Sets per muscle</h2>'));
+    expect(html).not.toContain('Sets per muscle this week');
   });
   it('says how long the next session takes from its own sets and rests, not a fixed hour', async () => {
     const { vTrain } = await import('../src/views/train');
