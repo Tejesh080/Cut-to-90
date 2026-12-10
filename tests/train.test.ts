@@ -170,6 +170,21 @@ describe('the Train screen between workouts', () => {
     expect(html).toContain('8,000 steps');
     expect(html).not.toContain('10,000');
   });
+  it('says how long the next session takes from its own sets and rests, not a fixed hour', async () => {
+    const { vTrain } = await import('../src/views/train');
+    const { sessionMinutes } = await import('../src/session');
+    const { defaultProgramme } = await import('../src/data/workouts');
+    const html = vTrain();
+    expect(html).not.toContain('about an hour');
+    expect(html).toContain('Strength · 7 exercises · about 50 min</p>');
+    expect(sessionMinutes([])).toBe(0);
+    // An empty session of the person's own has no time to give.
+    S.prog = defaultProgramme();
+    S.prog.s.UA.x = [];
+    const empty = vTrain();
+    expect(empty).toContain('Strength · 0 exercises</p>');
+    expect(empty).not.toContain('about 0 min');
+  });
 });
 
 describe('changing an exercise', () => {

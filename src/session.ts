@@ -61,6 +61,32 @@ export function sessionSummary(s: Session, history: Session[], plan: Prescriptio
   return { sets: p.done, volume: p.volume, minutes: Math.max(1, Math.floor(ms / 60000)), prs: sessionPrs(s, history, plan) };
 }
 
+/** A workout left open for longer than this many minutes has no meaningful duration. */
+export const MAX_MIN = 240;
+
+/** Whole minutes a finished workout took, at least 1, or null with no end time, a bad one, or more than MAX_MIN. */
+export function tookMinutes(s: Session): number | null {
+  const ms = (s.t1 ?? NaN) - s.t0;
+  return ms >= 0 && ms <= MAX_MIN * 60000 ? Math.max(1, Math.floor(ms / 60000)) : null;
+}
+
+/** Seconds a set itself takes, on top of its rest. */
+const SET_SEC = 40;
+/**
+ * About how many minutes a list of exercises takes: every set with its rest, to the nearest 5 minutes and never
+ * less than 5 once there is a set. The first exercise of a superset has no rest of its own. 0 for an empty list.
+ */
+export function sessionMinutes(x: Prescription[]): number {
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+  const sec = x.reduce((a, [, sets, , rest, ss], i) => a + n(sets) * ((ss === 1 && x[i + 1] ? 0 : n(rest)) + SET_SEC), 0);
+  return sec > 0 ? Math.max(5, Math.round(sec / 300) * 5) : 0;
+}
+/** "about 50 min" for a list of exercises, or nothing for an empty one. */
+export const aboutMinutes = (x: Prescription[]): string => {
+  const m = sessionMinutes(x);
+  return m ? `about ${m} min` : '';
+};
+
 /** Seconds left on a rest (negative once over) and the share still to go, for the draining bar. */
 export function restLeft(r: { end: number; total: number }, now: number) {
   const ms = r.end - now;

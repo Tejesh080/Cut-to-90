@@ -1,7 +1,8 @@
 import { S } from '../app';
-import { dayTotals, peekDay, planDayFor } from '../logic';
+import { dayTotals, isGymSession, nextDay, peekDay, planDayFor, sessions } from '../logic';
 import { META, hasGap, microAmount, microTargets, shownAmount, val, type NKey, type NVec } from '../nutrients';
-import { SLOTS, type Entry, type Slot } from '../state';
+import { tookMinutes } from '../session';
+import { SLOTS, type Entry, type Session, type Slot } from '../state';
 import { DAYS, addDays, clamp, fmt, nice, parseDate } from '../util';
 
 // Today's building blocks that need no page, kept apart from the view so tests can run them.
@@ -94,6 +95,36 @@ export function firstWords(s: string, n = 5): string {
 export function nudgeMeals(d: string): Slot[] {
   const pend = pendingPlan(d);
   return pend.length === 2 ? pend : [];
+}
+
+// ---------- training ----------
+
+/** What Today's Training card is about. `next` is the key of the next session in the rotation. */
+export type TrainToday = { kind: 'active'; s: Session } | { kind: 'done'; s: Session; next: string } | { kind: 'gym'; next: string } | { kind: 'rest'; next: string };
+/**
+ * What there is to say about training on the day `t`: a workout in progress, a workout or activity finished that
+ * day, or else the next session on a gym day or a rest day. With several things finished, a gym workout comes
+ * before a walk or a sport, and the latest before an earlier one.
+ */
+export function trainToday(t: string): TrainToday {
+  const a = S.active ? S.lifts[S.active] : null;
+  if (a) return { kind: 'active', s: a };
+  const done = sessions().filter((s) => s.done && s.date === t);
+  const s = done.find(isGymSession) ?? done[0];
+  const next = nextDay();
+  if (s) return { kind: 'done', s, next };
+  return { kind: S.prefs.gymDays.includes(planDayFor(t)) ? 'gym' : 'rest', next };
+}
+
+/**
+ * The line under "Done today": "52 min, 18 sets. Next time: Upper B" for a gym workout, "30 min. Next session:
+ * Upper A" for a walk or a sport. Minutes that are not known, or of a workout left open for hours, are left out.
+ */
+export function doneNote(s: Session, next: string): string {
+  if (!isGymSession(s)) return `${typeof s.min === 'number' && s.min > 0 ? `${fmt(s.min)} min. ` : ''}Next session: ${next}`;
+  const sets = Object.values(s.ex).flat().filter((x) => x?.ok).length,
+    min = tookMinutes(s);
+  return `${min != null ? `${min} min, ` : ''}${sets} set${sets === 1 ? '' : 's'}. Next time: ${next}`;
 }
 
 // ---------- dashboard tiles ----------

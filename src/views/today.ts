@@ -1,6 +1,6 @@
 import { emptyState } from '../illustrations';
 import { S, act, go, openSheet, render, renderSheet, save, sheetView, tab, toast, view } from '../app';
-import { copyEntries, dayEst, dayGaps, dayLog, dayTotals, logPlanMeal, nextDay, peekDay, planDayFor, planFactor, planMeal, programme, sessionName, totals, weekLogged, trainedDays, avg7, wEntries } from '../logic';
+import { copyEntries, dayEst, dayGaps, dayLog, dayTotals, isGymSession, logPlanMeal, peekDay, planDayFor, planFactor, planMeal, programme, sessionName, totals, weekLogged, trainedDays, avg7, wEntries } from '../logic';
 import { dietOf, hasGap, microTargets, shownAmount, val, type NKey } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Entry, type Slot } from '../state';
 import { DAYN, LOCALE, addDays, clamp, clock12, dayLabel, daysBetween, esc, fmt, nice, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
@@ -13,7 +13,8 @@ import { microRows } from './micro';
 import { logged } from '../feedback';
 import { haptic } from '../native';
 import { rollDigits, tw, twAttr } from '../motion';
-import { CAL_C, amountText, calArcs, clampDay, dayButtonLabel, firstWords, greeting, latestWeight, macroOver, nudgeMeals, nutrientRings, ringOff, sparkPath, stripEnd, unhidePlan, weekStrip } from './todaybits';
+import { CAL_C, amountText, calArcs, clampDay, dayButtonLabel, doneNote, firstWords, greeting, latestWeight, macroOver, nudgeMeals, nutrientRings, ringOff, sparkPath, stripEnd, trainToday, unhidePlan, weekStrip } from './todaybits';
+import { aboutMinutes } from '../session';
 import { stepGoal, stepsDone, stepsOf, stepsShown } from '../steps';
 import { openMealMove } from './mealmove';
 import { openSteps } from './steps';
@@ -316,6 +317,32 @@ function nudgeHtml(d: string, p: number) {
   return `<div class="card nudge"><span>${SLOT_NAME[pend[0]]} and ${SLOT_NAME[pend[1]].toLowerCase()} from your plan add ${Math.round(add)} g protein${reach}.</span><button class="btn" data-act="logrest">Log both</button></div>`;
 }
 
+/**
+ * The Training section on Today, under its own header with the days trained this week: a workout in progress, the
+ * workout or activity done today (one tap from seeing it and fixing it), or the next session on a gym day or a
+ * rest day. A finished workout is never offered again the same day, which would read as if it had been lost.
+ */
+export function trainCard(t: string) {
+  const tt = trainToday(t),
+    days = S.prefs.gymDays.length,
+    n = trainedDays(t).size;
+  let body: string;
+  if (tt.kind === 'active')
+    body = `<h3>${esc(sessionName(tt.s))} in progress</h3><p class="note">Started ${new Date(tt.s.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}</p><a class="btn" href="#train">Continue workout</a>`;
+  else {
+    const nd = esc(tt.next),
+      nds = programme().s[tt.next];
+    if (tt.kind === 'done')
+      body = `<h3>Done today: ${esc(sessionName(tt.s))}</h3><p class="note">${esc(doneNote(tt.s, nds.n))}</p><button class="ghost" data-act="pastw" data-k="${esc(tt.s.id)}">See ${isGymSession(tt.s) ? 'workout' : 'activity'}</button>`;
+    else if (tt.kind === 'gym') {
+      const est = aboutMinutes(nds.x);
+      body = `<h3>Gym day: ${esc(nds.n)}</h3><p class="note">${esc(nds.t)}, ${nds.x.length} exercises${est ? `, ${est}` : ''}.</p><button class="btn" data-act="start" data-k="${nd}">Start ${esc(nds.n)}</button>`;
+    } else body = `<h3>Rest day</h3><p class="note">Walk your ${fmt(stepGoal(S.prefs))} steps. Next session is ${esc(nds.n)}.</p><button class="ghost" data-act="start" data-k="${nd}">Train anyway</button>`;
+  }
+  return `<div class="sec"><h2>Training</h2><small>${days ? `${n} of ${days}` : n} this week</small></div>
+  <div class="card">${body}</div>`;
+}
+
 function vToday() {
   const t = today(),
     d = viewDay(),
@@ -324,25 +351,15 @@ function vToday() {
     tot = dayTotals(d);
   const p = val(tot, 'protein'),
     k = val(tot, 'kcal');
-  const act0 = S.active ? S.lifts[S.active] : null;
-  const gym = S.prefs.gymDays.includes(dow),
-    nd = nextDay(),
-    nds = programme().s[nd];
-  const thisWeek = trainedDays(t).size;
-  const train = act0
-    ? `<h3>${esc(sessionName(act0))} in progress</h3><p class="note">Started ${new Date(act0.t0).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' })}</p><a class="btn" href="#train">Continue workout</a>`
-    : gym
-      ? `<h3>Gym day: ${esc(nds.n)}</h3><p class="note">${esc(nds.t)}, ${nds.x.length} exercises, about an hour plus a 10 to 15 minute incline walk.</p><button class="btn" data-act="start" data-k="${esc(nd)}">Start ${esc(nds.n)}</button>`
-      : `<h3>Rest day</h3><p class="note">Walk your ${fmt(stepGoal(S.prefs))} steps. Next session is ${esc(nds.n)}.</p><button class="ghost" data-act="start" data-k="${esc(nd)}">Train anyway</button>`;
   return `<section class="wrap">${weekHtml(d)}
   ${heroHtml(k, p, isToday)}
   ${nutritionCard(d)}
   <div class="sec"><h2>Meals</h2><button class="link seclink" data-act="foodlog">Food log</button></div>
   <ul class="card mlist" aria-label="Meals on ${isToday ? 'today' : esc(dayLabel(d, t))}">${SLOTS.map((s, i) => mealRow(d, s, i)).join('')}</ul>
   ${isToday ? nudgeHtml(d, p) : ''}
-  <div class="sec"><h2>${isToday ? 'Body and habits' : 'That day'}</h2><small>${isToday ? `${thisWeek} of ${S.prefs.gymDays.length} sessions this week` : esc(dayLabel(d, t))}</small></div>
+  <div class="sec"><h2>${isToday ? 'Body and habits' : 'That day'}</h2>${isToday ? '' : `<small>${esc(dayLabel(d, t))}</small>`}</div>
   ${habitTiles(d, t)}
-  ${isToday ? `<div class="card" style="margin-top:10px">${train}</div>` : ''}
+  ${isToday ? trainCard(t) : ''}
   ${isToday && dow === 6 && S.prefs.plan ? prepCard(d) : ''}</section>`;
 }
 
