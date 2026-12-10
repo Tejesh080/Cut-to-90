@@ -3,7 +3,7 @@ import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
 import '@fontsource/inter/700.css';
 import './styles.css';
-import { ACT, FORMS, S, closeSheet, flushSave, go, render, reportError, route, setAfterSave, setState, sheet, tab } from './app';
+import { ACT, FORMS, S, closeSheet, flushSave, go, markScrolled, render, reportError, route, setAfterSave, setState, sheet, tab } from './app';
 import { pushWidget } from './widget';
 import { cancelRestAlert, initNative, isNative, scheduleRestAlert, setHaptics } from './native';
 import { restAlert } from './session';
@@ -73,6 +73,7 @@ document.addEventListener('focusin', (e) => {
 
 // Benign browser noise that is not our bug: cross-origin "Script error." and ResizeObserver loop notices.
 const NOISE = /^(Script error\.?|ResizeObserver loop)/;
+window.addEventListener('scroll', markScrolled, { passive: true });
 window.addEventListener('error', (e) => {
   if (!e.error && NOISE.test(e.message ?? '')) return;
   reportError(e.error ?? e.message);

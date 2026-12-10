@@ -99,6 +99,18 @@ function renderHead() {
   }
 }
 
+/** The header gets a hairline once the page has scrolled more than this many px. */
+export const SCROLLED_PX = 4;
+export const headScrolled = (y: number) => y > SCROLLED_PX;
+let wasScrolled = false;
+/** Cheap: touches the class only when the answer changes. */
+export function markScrolled() {
+  const s = headScrolled(window.scrollY);
+  if (s === wasScrolled) return;
+  wasScrolled = s;
+  document.querySelector('.top')?.classList.toggle('scrolled', s);
+}
+
 /** The round + is hidden on Train while a workout is open: it sits over the tick column, so a tap meant for a set
  * opened Quick add instead. */
 export const fabHidden = (t: Tab, active: string | null | undefined) => t === 'train' && !!active;
