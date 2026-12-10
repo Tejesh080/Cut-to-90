@@ -28,6 +28,26 @@ describe('plan to groceries', () => {
     expect(weeklyGrams(week('nonveg')).get('chicken')).toBeGreaterThan(0);
   });
 
+  it('never suggests onion, garlic or roots on a Jain list', () => {
+    // What a line asks you to buy, leaving out a note of what not to buy, such as "(no onion or roots)".
+    const says = (i: ShopItem) => `${i.name} ${i.product}`.replace(/\(no [^)]*\)/g, '');
+    const ROOTS = /onion|garlic|potato|aloo|carrot|beetroot|radish|ginger/i;
+    const jain = planShopItems(week('jain'), '', 'jain');
+    expect(jain.filter((i) => ROOTS.test(says(i))).map(says)).toEqual([]);
+    expect(jain.find((i) => i.id === 'plan-veg')!.product).toMatch(/no onion or roots/);
+    for (const d of ['veg', 'egg', 'nonveg'] as Diet[]) expect(planShopItems(week(d), '', d).find((i) => i.id === 'plan-veg')!.product, d).toMatch(/onion/i);
+  });
+
+  it('gives a Jain list built before the fix the Jain vegetables on update, but keeps a product the person typed', () => {
+    const old = planShopItems(week('jain'), '', 'jain').map((i) => (i.id === 'plan-veg' ? { ...i, product: 'Onion, tomato, greens, seasonal sabzi' } : i));
+    const veg = (items: ShopItem[]) => items.find((i) => i.id === 'plan-veg')!.product;
+    expect(veg(mergePlanItems(old, planShopItems(week('jain'), '', 'jain')))).toMatch(/no onion or roots/);
+    const typed = old.map((i) => (i.id === 'plan-veg' ? { ...i, product: 'Mandi sabzi mix' } : i));
+    expect(veg(mergePlanItems(typed, planShopItems(week('jain'), '', 'jain')))).toBe('Mandi sabzi mix');
+    // Moving from Jain to another plan brings the usual vegetables back.
+    expect(veg(mergePlanItems(planShopItems(week('jain'), '', 'jain'), planShopItems(week('veg'), '', 'veg')))).toMatch(/^Onion/);
+  });
+
   it('turns cooked staples back into raw amounts', () => {
     expect(partsFor('i-ASC096')).toEqual([['atta', 0.75], ['oil', 0.02]]); // roti
     expect(partsFor('i-ASC113')[0]).toEqual(['rice', 0.35]); // boiled rice
@@ -36,7 +56,7 @@ describe('plan to groceries', () => {
 
   it('gives a believable weekly bill for one person', () => {
     for (const d of DIETS) {
-      const items = planShopItems(week(d, 2200), '2026-11-26');
+      const items = planShopItems(week(d, 2200), '2026-11-26', d);
       const total = items.reduce((a, i) => a + weeklyCost(i), 0);
       expect(total, d).toBeGreaterThan(700);
       expect(total, d).toBeLessThan(3000);
@@ -55,10 +75,10 @@ describe('plan to groceries', () => {
   });
 
   it('refreshes plan lines but keeps the user prices, stores and own items', () => {
-    const fresh = planShopItems(week('veg'), '2026-11-26');
+    const fresh = planShopItems(week('veg'), '2026-11-26', 'veg');
     const mine: ShopItem = { id: 'i-x', name: 'Masala chai', qty: '250 g', store: 'Local kirana', product: '', pack: 140, use: 0.25 };
     const edited = fresh.map((i) => (i.id === 'plan-paneer' ? { ...i, pack: 420, store: 'DMart' } : i));
-    const merged = mergePlanItems([...edited, mine], planShopItems(week('veg', 2600), '2026-12-03'));
+    const merged = mergePlanItems([...edited, mine], planShopItems(week('veg', 2600), '2026-12-03', 'veg'));
     const paneer = merged.find((i) => i.id === 'plan-paneer')!;
     expect(paneer.pack).toBe(420);
     expect(paneer.store).toBe('DMart');

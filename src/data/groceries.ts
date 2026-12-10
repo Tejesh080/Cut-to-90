@@ -1,5 +1,6 @@
 import { PLAN_FOODS, type PlanMeal } from './plan';
 import type { ShopItem } from './shop';
+import type { Diet } from '../nutrients';
 
 // The weekly grocery list worked out from the meal plan, for rupee (India) lists.
 // Plan meals are cooked dishes, so each dish is turned into what you buy raw: cooked dal back to dry dal,
@@ -46,6 +47,20 @@ export const GROCERIES: Record<string, Grocery> = Object.fromEntries(
     g('oil', 'Cooking oil and ghee', 'DMart', 'Groundnut or mustard oil 1 L', 170, 'L', 920),
   ].map((x) => [x.id, x]),
 );
+
+/** Jain meals leave out onion, garlic and root vegetables, so a line whose usual product names them says what to buy instead. */
+const JAIN_PRODUCT: Partial<Record<string, string>> = {
+  veg: 'Tomato, greens, bhindi, lauki, seasonal sabzi (no onion or roots)',
+};
+
+/** What to buy for a grocery line on this diet's plan. */
+export const productFor = (gr: Grocery, diet: Diet): string => (diet === 'jain' && JAIN_PRODUCT[gr.id]) || gr.product;
+
+/** True when a plan line's product is one the app wrote (for any diet), not one the person typed. */
+const stockProduct = (id: string, product: string) => {
+  const gr = GROCERIES[id.slice('plan-'.length)];
+  return !!gr && (product === gr.product || product === JAIN_PRODUCT[gr.id]);
+};
 
 type Part = [string, number]; // grocery id, grams bought per gram of the plan food
 /** First match wins. Each pattern is matched against the plan food's label. */
@@ -120,7 +135,7 @@ export function qtyText(gr: Grocery, grams: number): string {
 }
 
 /** Shop list lines for a week of plan days, in rupees. Ids start with "plan-" so they can be refreshed later. */
-export function planShopItems(days: PlanMeal[][], checked: string): ShopItem[] {
+export function planShopItems(days: PlanMeal[][], checked: string, diet: Diet): ShopItem[] {
   const grams = weeklyGrams(days);
   return Object.values(GROCERIES)
     .filter((gr) => (grams.get(gr.id) ?? 0) > 0)
@@ -131,7 +146,7 @@ export function planShopItems(days: PlanMeal[][], checked: string): ShopItem[] {
         name: gr.name,
         qty: qtyText(gr, gm),
         store: gr.store,
-        product: gr.product,
+        product: productFor(gr, diet),
         pack: gr.price,
         use: weekUnits(gr, gm),
         unit: gr.unit === 'egg' ? '/egg' : `/${gr.unit}`,
@@ -141,14 +156,15 @@ export function planShopItems(days: PlanMeal[][], checked: string): ShopItem[] {
 }
 
 /**
- * Puts plan lines into an existing list: plan lines are replaced with fresh amounts but keep any price or store
- * the user set; the user's own lines are left alone.
+ * Puts plan lines into an existing list: plan lines are replaced with fresh amounts but keep any price, store or
+ * product the user set; the user's own lines are left alone. A product the app wrote is refreshed, so a change of
+ * diet (or a Jain list built before Jain lines left out onion) gets the right vegetables.
  */
 export function mergePlanItems(current: ShopItem[], fresh: ShopItem[]): ShopItem[] {
   const old = new Map(current.filter((i) => i.id.startsWith('plan-')).map((i) => [i.id, i]));
   const merged = fresh.map((f) => {
     const o = old.get(f.id);
-    return o ? { ...f, pack: o.pack ?? f.pack, store: o.store, product: o.product || f.product, checked: o.checked ?? f.checked } : f;
+    return o ? { ...f, pack: o.pack ?? f.pack, store: o.store, product: o.product && !stockProduct(o.id, o.product) ? o.product : f.product, checked: o.checked ?? f.checked } : f;
   });
   return [...merged, ...current.filter((i) => !i.id.startsWith('plan-'))];
 }
