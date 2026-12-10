@@ -83,8 +83,12 @@ jobs:
           # Android 14 and later freeze background processes. On 10 December the Android 35 emulator logged
           # "freezing ... webview:sandboxed_process" and then "Sending oneway calls to frozen process" before it
           # stopped answering, in several runs. Switch the freezer off for the check (it needs a restart).
+          # With the freezer off, the normal-size runs then died right after the Settings screen, each time just
+          # after Android's autofill service was asked about its form. The check never fills a form from
+          # autofill, so it is switched off too.
           script: |
             adb shell settings put global cached_apps_freezer disabled
+            adb shell settings put secure autofill_service null
             adb reboot
             adb wait-for-device
             until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
