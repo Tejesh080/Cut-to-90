@@ -18,6 +18,7 @@ and see your weight trend. Your log stays on your phone, and it works offline.
 ![Vite 8](https://img.shields.io/badge/Vite-8-29281E?logo=vite&logoColor=white)
 ![Foods](https://img.shields.io/badge/foods-13%2C000%2B-E0A575)
 ![Nutrients](https://img.shields.io/badge/nutrients-29-568876)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-29281E)](LICENSE)
 ![Works offline](https://img.shields.io/badge/works-offline-C17E58)
 
 [**Open the web app**](https://cut-to-90.vercel.app) · [Screens](#screens) · [Features](#features) · [Foods](#foods-the-whole-world-knows) · [Get started](#get-started) · [Roadmap](#roadmap)
@@ -334,7 +335,7 @@ Ideas and bug reports are welcome as issues. Before a pull request, read [CONTRI
 
 ## Licence
 
-There is no licence file yet, so the code is shared to read and all rights are reserved for now. Please ask before reusing it.
+The code is open source under the [MIT licence](LICENSE): use it, change it and share it, keeping the copyright notice. The food data, exercise photos and font listed under Credits keep their own terms.
 
 ---
 

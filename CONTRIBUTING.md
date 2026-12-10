@@ -54,3 +54,7 @@ All three must pass. Continuous integration runs them again, along with the Andr
 
 Open an issue with the bug or idea form, or the code of conduct form if someone's behaviour here worries you. For anything security related, please follow [SECURITY.md](SECURITY.md)
 instead of opening a public issue.
+
+## Licence
+
+By sending a pull request, you agree that your work is shared under the [MIT licence](LICENSE), like the rest of the code.
