@@ -172,6 +172,18 @@ export function weekLogged(todayIso: string, days: Record<string, DayLog> = S.da
   return n;
 }
 
+/**
+ * The first day the person used the app: the earliest day with food, a weigh-in or a finished workout, or today when
+ * there is none. Days before it are "before you started", never missed.
+ */
+export function firstDay(todayIso: string = iso(new Date()), st: Pick<State, 'days' | 'weights' | 'lifts'> = S): string {
+  let first = todayIso;
+  for (const [k, v] of Object.entries(st.days)) if (v.e.length && k < first) first = k;
+  for (const k of Object.keys(st.weights)) if (k < first) first = k;
+  for (const v of Object.values(st.lifts)) if (v.done && v.date < first) first = v.date;
+  return first;
+}
+
 /** Drop food logs older than ~13 months to keep storage small (weights and workouts are kept). */
 export function prune(todayIso: string) {
   const cut = addDays(todayIso, -400);

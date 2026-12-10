@@ -21,6 +21,7 @@ import {
   resetProgramme,
   sessionName,
   sessions,
+  firstDay,
   trainedDays,
 } from '../logic';
 import { forDayLabel, pickedDay } from '../foodlog';
@@ -77,13 +78,13 @@ export function setsReps(sets: number, reps: string) {
   return `<span class="nw">${sets} × ${m[1]}</span>${m[2] ?? ''}`;
 }
 
-export function trainWeek(d: string, gymDays: number[], did: Set<number>) {
+export function trainWeek(d: string, gymDays: number[], did: Set<number>, since = '') {
   const ws = weekStart(d);
   return DAYS.map((n, i) => {
     const day = addDays(ws, i),
       gym = gymDays.includes(i),
       done = did.has(i),
-      missed = gym && !done && day < d;
+      missed = gym && !done && day < d && day >= since;
     return {
       letter: n[0],
       day: parseDate(day).getDate(),
@@ -117,7 +118,7 @@ export function vTrain() {
     est = aboutMinutes(next.x);
   const doneN = did.size;
   return `<section class="wrap">
-  <div class="wk tw" role="list" aria-label="This week">${trainWeek(d, days, did)
+  <div class="wk tw" role="list" aria-label="This week">${trainWeek(d, days, did, firstDay(d))
     .map((w) => `<div role="listitem" class="${w.now ? 'now' : ''}" aria-label="${w.label}">${w.letter}<span class="r ${w.cls}">${w.cls === 'did' ? tickSvg : w.day}</span></div>`)
     .join('')}</div>
   <p class="note">Ringed days are gym days. ${doneN} of ${days.length} sessions done this week.</p>

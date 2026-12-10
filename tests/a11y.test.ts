@@ -56,7 +56,7 @@ describe('week strip', () => {
   it('reads each day by the number shown on it, then what was eaten', () => {
     const days = weekStrip('2026-11-28');
     for (const w of days) expect(dayButtonLabel(w)).toMatch(new RegExp(`^${w.day} Nov, `));
-    expect(dayButtonLabel(days[0])).toBe('22 Nov, nothing logged');
+    expect(dayButtonLabel(days[0])).toBe('22 Nov, before you started');
     expect(dayButtonLabel(days[6])).toBe('28 Nov, today, 0 kcal');
   });
 });

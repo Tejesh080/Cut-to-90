@@ -72,6 +72,25 @@ describe('rings and week strip', () => {
   });
 });
 
+describe('days before the person started', () => {
+  it('marks week strip days before the first logged day, and labels them', async () => {
+    const { S } = await import('../src/app');
+    const { dayButtonLabel } = await import('../src/views/todaybits');
+    S.days['2026-11-24'] = { e: [entry('b', 600, 40)] };
+    const w = weekStrip('2026-11-26');
+    expect(w.map((d) => d.before)).toEqual([true, true, true, true, false, false, false]);
+    expect(dayButtonLabel(w[0])).toContain('before you started');
+    expect(dayButtonLabel(w[5])).toContain('nothing logged');
+  });
+  it('starts a new person today, and counts a weigh-in or finished workout', async () => {
+    const { S } = await import('../src/app');
+    const { firstDay } = await import('../src/logic');
+    expect(firstDay('2026-11-26')).toBe('2026-11-26');
+    S.weights['2026-11-20'] = 90;
+    expect(firstDay('2026-11-26')).toBe('2026-11-20');
+  });
+});
+
 describe('plan nudge', () => {
   it('offers plan meals that are neither logged nor hidden, and none with the plan off', async () => {
     const { S } = await import('../src/app');
