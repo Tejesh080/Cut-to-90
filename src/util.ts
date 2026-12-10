@@ -82,3 +82,21 @@ export function signedKg(change: number, digits = 1): string {
   if (+t === 0) return t;
   return (change < 0 ? '-' : '+') + t;
 }
+
+/** The parts of an input that decide whether tapping it selects what is in it. */
+export interface BoxLike {
+  type: string;
+  value: string;
+  inputMode?: string;
+  readOnly?: boolean;
+  disabled?: boolean;
+}
+/**
+ * Whether a box should select its value when it takes focus, so the first key typed replaces it: a number box
+ * (type number, or a text box with a number keyboard, like steps) that has something in it and can be typed in.
+ * Correcting this morning's 84.5 to 84.2 is then a tap and "84.2", not four backspaces first.
+ */
+export function selectOnFocus(el: BoxLike): boolean {
+  if (el.readOnly || el.disabled || el.value === '') return false;
+  return el.type === 'number' || (el.type === 'text' && (el.inputMode === 'numeric' || el.inputMode === 'decimal'));
+}
