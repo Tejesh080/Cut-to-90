@@ -1,0 +1,69 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { statBlock, statGrid } from '../src/views/statblock';
+
+const read = (f: string) => readFileSync(f, 'utf8');
+const css = read('src/styles.css');
+
+// One way to show a number: the same block on Progress, Meals and Settings (audit C3).
+describe('the stat block', () => {
+  it('draws number, grey unit and grey label, with a tick only when the target is reached', () => {
+    const b = statBlock('5', 'of 7', 'days logged', { hit: true });
+    expect(b).toContain('<b class="num">5</b>');
+    expect(b).toContain('<span class="sbu"> of 7</span>');
+    expect(b).toMatch(/<svg[^>]*>.*<\/svg>days logged/);
+    expect(statBlock('5', 'of 7', 'days logged')).not.toContain('<svg');
+    expect(statBlock('5', '', 'x')).not.toContain('sbu');
+  });
+  it('puts blocks in a grid of 2 or 4 columns', () => {
+    expect(statGrid(['<div></div>'], 2)).toContain('class="sbg c2"');
+    expect(statGrid([], 4)).toContain('class="sbg c4"');
+  });
+  it('has one rule set: 28 px number, 13 px grey unit and label, hairlines, no box', () => {
+    const at = (sel: string) => css.match(new RegExp(`\\n${sel.replace(/[.[\]>+()]/g, '\\$&')}\\{([^}]*)\\}`))?.[1] ?? '';
+    expect(at('.stb b')).toMatch(/font-size:calc\(var\(--fs-tile\) \/ var\(--ts,1\)\)/);
+    expect(at('.sbu')).toMatch(/font-size:calc\(var\(--fs-note\) \/ var\(--ts,1\)\)/);
+    expect(at('.sbu')).toMatch(/color:var\(--mute\)/);
+    expect(at('.stb')).not.toMatch(/background|border-radius/);
+    expect(css).toContain('.sbg.c2>.stb:nth-child(n+3){border-top:1px solid var(--line)}');
+  });
+});
+
+describe('where numbers are shown', () => {
+  const progress = read('src/views/progress.ts'),
+    checkin = read('src/views/checkin.ts'),
+    meals = read('src/views/meals.ts'),
+    settings = read('src/views/settings.ts');
+  it('uses the stat block on the weigh-ins card, check-in card, Meals totals and the targets', () => {
+    expect(progress).toContain('statGrid(');
+    expect(checkin).toContain('statBlock(');
+    expect(meals).toContain('statGrid(');
+    expect(settings).toContain('statGrid(');
+    for (const old of ['class="stats"', 'class="ckgrid"', 'class="nutri"']) {
+      expect(progress + checkin + meals + settings, old).not.toContain(old);
+    }
+  });
+  it('says "of", never a slash, between a count and its total', () => {
+    expect(checkin).not.toMatch(/<span>\/\$?\{?/);
+    expect(checkin).not.toContain('/7');
+    expect(checkin).toContain("'of 7'");
+  });
+  it('uses a real minus sign and a grey unit for weigh-in changes', () => {
+    expect(progress).toContain('signedKg(-lost)');
+    expect(progress).not.toMatch(/`-\$\{/);
+  });
+  it('leads a meal card with calories, and shows its protein in sage underneath', () => {
+    expect(meals).toMatch(/<div class="mn"><b>\$\{fmt\(val\(m\.v, 'kcal'\)\)\}<span class="sbu"> kcal<\/span><\/b>/);
+    expect(meals).toContain('class="mp"');
+    expect(css).toMatch(/\n\.meal \.mn \.mp\{[^}]*--pro/);
+  });
+});
+
+describe('one name per thing in the stat blocks', () => {
+  it('labels calories as calories, never energy', () => {
+    for (const f of ['src/views/meals.ts', 'src/views/settings.ts']) {
+      const src = readFileSync(f, 'utf8');
+      expect(src, f).not.toContain("'energy'");
+    }
+  });
+});

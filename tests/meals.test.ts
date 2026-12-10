@@ -24,7 +24,8 @@ describe('Meals text', () => {
     const html = vMeals();
     expect(html).toContain('Show meal plan on Today');
     expect(html).toContain('Veg plan. Ideas, not rules.');
-    expect(html).toMatch(/<b>\d+ g<\/b><br><small>protein<br>/);
+    expect(html).toMatch(/<div class="mn"><b>[\d,]+<span class="sbu"> kcal<\/span><\/b><small class="mp">\d+ g protein<\/small><\/div>/);
+    expect(html).toContain('class="sbg c2"');
     expect(html).toMatch(/This week: [\d,]+ to [\d,]+ kcal and \d+ to \d+ g protein a day, sized for your [\d,]+ kcal target\./);
     expect(html).toContain('General meal ideas, not medical advice. Talk to a doctor or dietitian if you have a medical condition, or if hunger or tiredness gets severe.');
     expect(html).toContain('Sunday prep (45 min)');
