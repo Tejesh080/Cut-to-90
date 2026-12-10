@@ -20,7 +20,7 @@ const line = (f: Food, g: number) => {
   return `${fmt(val(v, 'kcal'))} kcal · ${fmt(val(v, 'protein'))} g protein`;
 };
 function itemsHtml() {
-  if (!R.items.length) return '<p class="empty" style="margin:6px 0 10px">No ingredients yet. Search below and tap one to add it.</p>';
+  if (!R.items.length) return '<p class="empty" style="margin:6px 0 10px">Add your first ingredient</p>';
   return `<div class="rlist">${R.items
     .map(
       (it, i) => `<div class="ritem"><span><b>${esc(it.f.name)}</b><small id="rl-${i}">${line(it.f, it.g)}</small></span>
@@ -52,10 +52,10 @@ sheetView('recipe', () => ({
   body: `<label>Recipe name<input id="rname" maxlength="60" autocomplete="off" placeholder="e.g. Mum's dal tadka" value="${esc(R.name)}"></label>
   <div class="sec2"><b>Ingredients</b><small>raw weights</small></div>
   <div id="ritems">${itemsHtml()}</div>
-  <input id="rq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Add an ingredient: toor dal, ghee, onion" aria-label="Search ingredients" value="${esc(R.q)}">
+  <input id="rq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search ingredients" aria-label="Search ingredients" value="${esc(R.q)}">
   <div id="rres">${foundHtml()}</div>
   <div class="rgrid"><label>Servings<input id="rserv" type="number" inputmode="numeric" min="1" max="50" step="1" value="${R.servings}"></label><label>Cooked weight (g)<input id="rcook" type="number" inputmode="decimal" min="1" step="any" placeholder="Optional" value="${R.cooked ?? ''}"></label></div>
-  <p class="note">For the truest servings, weigh the whole pot after cooking. Left empty, servings split the raw weight.</p>
+  <p class="note">Weigh the pot after cooking for exact servings</p>
   <div id="rtot">${totHtml()}</div>
   <button class="btn wide" data-act="rsave" style="margin-top:4px">${R.editId != null ? 'Save changes' : 'Save and log a serving'}</button>
   <div class="row" style="justify-content:center;margin-top:4px"><button class="link" data-act="rback">Back to search</button></div>`,

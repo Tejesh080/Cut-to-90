@@ -38,10 +38,10 @@ function done() {
 const MAIN: NKey[] = ['kcal', 'protein', 'carbs', 'fat'];
 const MORE: NKey[] = ['fibre', 'sugar', 'satfat', 'sodium'];
 const FRACTIONS: [number, string][] = [
-  [0.5, 'Half'],
-  [0.75, '¾'],
-  [1.5, '1½ times'],
-  [2, 'Double'],
+  [0.5, '× ½'],
+  [0.75, '× ¾'],
+  [1.5, '× 1½'],
+  [2, '× 2'],
 ];
 const xSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
@@ -102,7 +102,7 @@ function amountHtml(d: Draft, fid: number | string | null) {
     <div class="estep"><button type="button" data-act="estep" data-k="${-step}" aria-label="${step} g less" ${d.g - step <= 0 ? 'disabled' : ''}>−</button><input id="eg" type="number" inputmode="decimal" min="1" step="any" value="${d.g}"><button type="button" data-act="estep" data-k="${step}" aria-label="${step} g more">+</button></div>
     ${chips}${fractions}`;
   }
-  return `<p class="note" style="margin:12px 2px 4px">This was logged without a weight${d.serv !== 1 ? `, now ${d.serv} times what you logged` : ''}. Scale it, or type the numbers below.</p>${fractions}`;
+  return `<p class="note" style="margin:12px 2px 4px">No weight logged${d.serv !== 1 ? ` (now ${d.serv} times)` : ''}. Scale it or type the numbers.</p>${fractions}`;
 }
 
 function body() {
@@ -116,8 +116,8 @@ function body() {
   ${amountHtml(d, hit.e.fid)}
   <h3 class="eh">Nutrition</h3>
   <div class="evals">${MAIN.map((k) => field(d, k)).join('')}</div>
-  <details class="emore"><summary>Fibre, sugars, saturated fat and sodium</summary><div class="evals">${MORE.map((k) => field(d, k)).join('')}</div></details>
-  ${d.items ? '<p class="note" style="margin-top:6px">Changing an item above recounts these from the food data.</p>' : ''}
+  <details class="emore"><summary>More nutrients</summary><div class="evals">${MORE.map((k) => field(d, k)).join('')}</div></details>
+  ${d.items ? '<p class="note" style="margin-top:6px">These update when you change an item above.</p>' : ''}
   ${d.est ? `<p class="note" style="margin-top:6px">${esc(estNote(d.est))}</p>` : ''}
   <h3 class="eh">Meal</h3>
   <div class="chips wrapc" role="group" aria-label="Meal">${SLOTS.map((s) => `<button type="button" class="chip" data-act="emeal" data-k="${s}" aria-pressed="${s === d.slot}">${SLOT_NAME[s]}</button>`).join('')}</div>

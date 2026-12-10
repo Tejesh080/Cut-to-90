@@ -62,11 +62,11 @@ const leftLine = () => withDay(A.left != null ? `${A.left} AI log${A.left === 1 
 function describeBody() {
   return `${slotChips()}
   <label class="sr" for="ait">What did you eat?</label>
-  <textarea id="ait" class="aitext" maxlength="500" rows="4" placeholder="What did you eat? For example: 2 rotis, a bowl of dal tadka and some cucumber raita">${esc(A.text)}</textarea>
+  <textarea id="ait" class="aitext" maxlength="500" rows="4" placeholder="What did you eat?">${esc(A.text)}</textarea>
   <div class="chips aiex" aria-label="Examples">${EXAMPLES.map((e, i) => `<button class="chip" data-act="aiex" data-k="${i}">${esc(e)}</button>`).join('')}</div>
   <button class="btn wide aigo" data-act="aiask">${spark}Estimate</button>
   <p class="note ailblhint">Packaged food? <button class="link" data-act="aitophoto">Take a photo of the label</button> for the exact numbers.</p>
-  <p class="note" style="margin-top:10px">Only what you type is sent to the AI, never your name or weight. You check every item before it's saved.</p>`;
+  <p class="note" style="margin-top:10px">Only your words go to the AI, never your name or weight.</p>`;
 }
 
 function photoBody() {
@@ -189,12 +189,12 @@ function reviewBody() {
   ${slotChips()}
   <button class="btn wide" data-act="aisave" ${kept ? '' : 'disabled'}>Add ${kept} to ${SLOT_NAME[A.slot].toLowerCase()}</button>
   <div class="row" style="justify-content:center;gap:16px;margin-top:4px"><button class="link" data-act="airestart">Start again</button><button class="link" data-act="aisearch">Search instead</button></div>
-  <p class="note">AI estimates can be off, especially oil and portion sizes. Type the exact grams or numbers from a label.</p>${timing}`;
+  <p class="note">AI estimates can be off, most of all on oil and portions. Correct the grams if you know them.</p>${timing}`;
 }
 
 /** "Not accurate?": words for the AI to try again with, using one more AI log. */
 const fixHtml = () =>
-  `<div class="aifix"><label>Not accurate? Tell the AI what's wrong<input id="aifix" maxlength="200" autocomplete="off" placeholder="e.g. It's the whole 415 g pack, use the label" value="${esc(A.fix)}"></label><button class="ghost" data-act="aiagain">Check again</button></div>`;
+  `<div class="aifix"><label>Not accurate? Tell the AI what's wrong<input id="aifix" maxlength="200" autocomplete="off" placeholder="e.g. It was 2 rotis, not 3" value="${esc(A.fix)}"></label><button class="ghost" data-act="aiagain">Check again</button></div>`;
 
 const gramsLine = (r: AiRow) => `kcal for ${fmt(Math.round(r.g * 10) / 10)} g`;
 

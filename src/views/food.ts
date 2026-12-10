@@ -189,31 +189,31 @@ function detailBody() {
 }
 
 const field = (name: string, label: string, opt = '') => `<label>${label}<input name="${name}" type="number" inputmode="decimal" step="any" min="0" ${opt}></label>`;
-function customBody() {
+export function customBody() {
   return `<form data-form="customfood" class="form">
   <label class="full">Food name<input name="name" required maxlength="80" value="${esc(F.q)}" placeholder="e.g. Amul paneer"></label>
-  <div class="full"><small>Values from the nutrition label are</small><div class="seg" role="group" style="margin-top:4px"><button type="button" data-act="cbasis" data-k="100" aria-pressed="true">Per 100 g</button><button type="button" data-act="cbasis" data-k="serv" aria-pressed="false">Per serving</button></div></div>
+  <div class="full"><small>Numbers on the pack are</small><div class="seg" role="group" style="margin-top:4px"><button type="button" data-act="cbasis" data-k="100" aria-pressed="true">Per 100 g</button><button type="button" data-act="cbasis" data-k="serv" aria-pressed="false">Per serving</button></div></div>
   <label id="servwrap" hidden>Serving size (g)<input name="serv" type="number" inputmode="decimal" step="any" min="1" disabled></label>
-  ${field('kcal', 'Energy (kcal)', 'required')}${field('protein', 'Protein (g)', 'required')}${field('carbs', 'Carbs (g)')}${field('fat', 'Fat (g)')}
+  ${field('kcal', 'Calories (kcal)', 'required')}${field('protein', 'Protein (g)', 'required')}${field('carbs', 'Carbs (g)')}${field('fat', 'Fat (g)')}
   ${field('satfat', 'Saturated fat (g)')}${field('sugar', 'Sugars (g)')}${field('fibre', 'Fibre (g)')}${field('sodium', 'Sodium (mg)')}
   <details class="full"><summary>More nutrients (optional)</summary><div class="form">${field('calcium', 'Calcium (mg)')}${field('iron', 'Iron (mg)')}${field('potassium', 'Potassium (mg)')}${field('magnesium', 'Magnesium (mg)')}${field('zinc', 'Zinc (mg)')}${field('vitC', 'Vitamin C (mg)')}${field('vitD', 'Vitamin D (µg)')}${field('vitA', 'Vitamin A (µg)')}${field('vitB12', 'Vitamin B12 (µg)')}${field('folate', 'Folate (µg)')}</div></details>
-  <p class="note full">Energy shown in kJ? Divide by 4.184 to get kcal.</p>
+  ${S.prefs.currency === 'AUD' ? '<p class="note full">kJ on the pack? Divide by 4.2</p>' : ''}
   <button class="btn wide full">Save food</button></form>
   <div class="row" style="justify-content:center"><button class="link" data-act="fmode" data-k="search">Back to search</button></div>`;
 }
-function quickBody() {
-  return `<form data-form="quick" class="form"><label class="full">What was it? (optional)<input name="name" maxlength="60" placeholder="e.g. Dinner at a friend's"></label>
-  ${field('kcal', 'Energy (kcal)', 'required')}${field('protein', 'Protein (g)')}${field('carbs', 'Carbs (g)')}${field('fat', 'Fat (g)')}
+export function quickBody() {
+  return `<form data-form="quick" class="form"><label class="full">Name (optional)<input name="name" maxlength="60" placeholder="e.g. Samosa"></label>
+  <p class="note full" style="margin:-6px 0 0">Name a food to estimate its vitamins</p>
+  ${field('kcal', 'Calories (kcal)', 'required')}${field('protein', 'Protein (g)')}${field('carbs', 'Carbs (g)')}${field('fat', 'Fat (g)')}
   <div class="full">${slotChips()}</div><button class="btn wide full">Add</button></form>
-  <p class="note">Quick adds count the calories and macros you enter. Give it a food's name and its vitamins and minerals are estimated from that food in the database.</p>
   <div class="row" style="justify-content:center"><button class="link" data-act="fmode" data-k="search">Back to search</button></div>`;
 }
 const canScan = () => 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
-function scanBody() {
-  return `${canScan() ? '<video id="scanv" class="scan" playsinline muted></video><p class="note">Point the camera at the barcode.</p>' : '<p class="note">Camera scanning isn\'t available in this browser. Type the barcode number instead.</p>'}
+export function scanBody() {
+  return `${canScan() ? '<video id="scanv" class="scan" playsinline muted></video><p class="note">Point the camera at the barcode.</p>' : '<p class="note">The camera can\'t scan here. Type the number under the barcode.</p>'}
   <form data-form="barcode" class="row" style="align-items:flex-end;margin-top:8px"><label style="flex:1">Barcode number<input name="code" inputmode="numeric" pattern="[0-9 ]*" minlength="6" maxlength="20" required></label><button class="btn blue">Look up</button></form>
   ${F.msg ? `<p class="warn" role="status">${esc(F.msg)}</p>` : ''}
-  <p class="note">Product data comes from Open Food Facts. If it isn't found, add it from the label.</p>
+  <p class="note">Product data: Open Food Facts.</p>
   <div class="row" style="justify-content:center"><button class="link" data-act="fmode" data-k="custom">Add from label</button><button class="link" data-act="fmode" data-k="search">Back to search</button></div>`;
 }
 function swapBody() {
@@ -225,10 +225,10 @@ function swapBody() {
     .filter(({ m }) => (seen.has(m.name) ? false : (seen.add(m.name), true)))
     .map(
       ({ m, d }) =>
-        `<button class="ri" data-act="fswap" data-k="${d}"><b>${esc(m.name)}${d === dow ? ' <small>(today\'s plan)</small>' : ''}</b><small>${esc(m.text)}</small><span class="num">${fmt(val(m.v, 'kcal'))}<small style="display:block;font-size:11px;font-weight:500">${Math.round(val(m.v, 'protein'))} g P</small></span></button>`,
+        `<button class="ri" data-act="fswap" data-k="${d}"><b>${esc(m.name)}${d === dow ? ' <small>(today)</small>' : ''}</b><small>${esc(m.text)}</small><span class="num">${fmt(val(m.v, 'kcal'))}<small style="display:block;font-size:11px;font-weight:500">${Math.round(val(m.v, 'protein'))} g protein</small></span></button>`,
     )
     .join('');
-  return `<p class="note">Pick any ${SLOT_NAME[F.slot].toLowerCase()} from the plan, or log something else entirely.</p><div class="res">${rows}</div>
+  return `<div class="res">${rows}</div>
   <button class="btn blue wide" style="margin-top:12px" data-act="fmode" data-k="search">Log something else</button>`;
 }
 
@@ -496,6 +496,7 @@ forms({
   },
 });
 
+export const noProductText = (code: string) => `No product found for ${code}.`;
 async function findBarcode(code: string) {
   stopScan();
   const clean = code.replace(/\D/g, '');
@@ -506,7 +507,7 @@ async function findBarcode(code: string) {
   try {
     const food = await lookupBarcode(clean);
     if (!food) {
-      F.msg = `No product found for ${clean}. Add it from the label instead.`;
+      F.msg = noProductText(clean);
       return renderSheet();
     }
     S.myFoods.unshift(food);
