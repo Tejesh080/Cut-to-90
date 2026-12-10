@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setState } from '../src/app';
 import { defaultState } from '../src/state';
 import { dayButtonLabel, weekStrip } from '../src/views/todaybits';
@@ -47,6 +47,25 @@ describe('week strip', () => {
     for (const w of days) expect(dayButtonLabel(w)).toMatch(new RegExp(`^${w.day} Nov, `));
     expect(dayButtonLabel(days[0])).toBe('22 Nov, nothing logged');
     expect(dayButtonLabel(days[6])).toBe('28 Nov, today, 0 kcal');
+  });
+});
+
+describe('prep checklist', () => {
+  it('names each tick by its step, so no two read the same', async () => {
+    // Today brings in the food sheet, which listens on the page as it loads: a stand-in page lets it load here.
+    vi.stubGlobal('document', { addEventListener: () => {} });
+    const { prepCard } = await import('../src/views/today').finally(() => vi.unstubAllGlobals());
+    for (const currency of ['INR', 'AUD'] as const)
+      for (const diet of ['veg', 'egg', 'nonveg', 'jain'] as const) {
+        const s = defaultState();
+        s.profile = { sex: 'm', age: 30, heightCm: 178, startKg: 100, goalKg: 90, activity: 1.55, pace: 0.5, diet };
+        s.prefs.currency = currency;
+        setState(s);
+        const labels = [...prepCard('2026-11-29').matchAll(/data-act="prep"[^>]*\saria-label="([^"]*)"/g)].map((m) => m[1]);
+        expect(labels, `${currency} ${diet}`).toHaveLength(4);
+        expect(new Set(labels).size, `${currency} ${diet}: ${labels.join(' | ')}`).toBe(labels.length);
+        for (const l of labels) expect(l).toMatch(/^Done: [A-Z]\S*( \S+){2,}$/);
+      }
   });
 });
 
