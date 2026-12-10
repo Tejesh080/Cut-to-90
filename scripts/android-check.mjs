@@ -691,10 +691,10 @@ writeFileSync(
     .filter((l) => /Capacitor|chromium|AndroidRuntime|calsandreps|SplashScreen|WebView|^E\//.test(l))
     .join('\n'),
 );
+note(failedSteps.length ? `${failedSteps.length} step(s) failed: ${failedSteps.join(', ')}` : 'every step passed');
 writeFileSync(`${OUT}/run.txt`, lines.join('\n') + '\n');
-await device.close();
+await Promise.race([device.close(), sleep(15000)]);
 // Steps keep going after a failure so one run shows everything, but the run as a whole must not pass.
-if (failedSteps.length) {
-  console.log(`${failedSteps.length} step(s) failed: ${failedSteps.join(', ')}`);
-  process.exit(1);
-}
+// Exit explicitly either way: the device log recorder (live) holds a pipe open, so the script would
+// otherwise wait until the job's time limit cancels it, even after every step passed (10 December).
+process.exit(failedSteps.length ? 1 : 0);
