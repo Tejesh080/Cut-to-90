@@ -600,11 +600,20 @@ body.resting :is(.set,.rirq,.sfin){scroll-margin-bottom:calc(180px + var(--safe-
 .rg input{width:76px;min-height:44px;text-align:center;font-weight:600;padding:8px 6px}
 .rgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 /* reminders in Settings */
-.rmd{display:flex;flex-direction:column;gap:10px;margin-top:6px}
-.rmrow .switch{width:100%}
-.rmat{display:flex;flex-direction:row;align-items:center;gap:10px;margin:6px 0 2px 62px;font-size:var(--fs-body);color:var(--mute)}
+.rmd{display:flex;flex-direction:column;margin-top:6px}
+.rmrow+.rmrow{border-top:1px solid var(--rule)}
+.rmrow .srow+.srow{border-top:0}
+.rmat{display:flex;flex-direction:row;align-items:center;gap:10px;margin:0 0 10px;font-size:var(--fs-body);color:var(--mute)}
 .rmat input{width:auto;min-height:44px;padding:8px 12px;font-weight:600;color:var(--ink)}
 .switch:disabled{opacity:.5}
+.srow{width:100%;justify-content:space-between;min-height:56px;padding:6px 0;cursor:pointer}
+.srow+.srow{border-top:1px solid var(--rule)}
+.srow span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.srow b{font-size:var(--fs-body);font-weight:500;color:var(--ink)}
+.srow small{font-size:var(--fs-note);line-height:1.35}
+.about-v{margin:0 0 6px}
+.about{margin-top:12px;line-height:1.6}
+.about b{font-weight:600;color:var(--ink)}
 /* weekly check-in on Progress */
 .ckin{padding:18px}
 .ckin .sbg{margin:12px 0 10px}

@@ -1,4 +1,4 @@
-import { remindCard } from './remind';
+import { remindCard, switchRow } from './remind';
 import { S, act, arm, closeSheet, drawTab, flushSave, forms, go, isArmed, openSheet, render, reportError, save, setState, sheetClosers, sheetView, toast, view } from '../app';
 import { ACTIVITY, DIETS, PACES, calcTargets, calculatedTargets, checkCustomTargets, dietOf, kcalFloor, profileTargets, slowAtFloor, type Diet, type Profile, type Sex, type Targets } from '../nutrients';
 import { backupSummary, defaultState, isValidBackup, migrate, type BackupSummary, type State } from '../state';
@@ -140,9 +140,9 @@ function vSettings() {
     T = S.targets;
   return `<section class="wrap">
   <button class="card procard" data-act="pro"><span class="prospark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 13.6 8 18 9.5l-4.4 1.6L12 15.5l-1.6-4.4L6 9.5 10.4 8Z"/></svg></span><span><b>Cals and Reps Pro</b><small>Log meals by describing them or snapping a photo. Coming soon, ₹30 a month.</small></span><i aria-hidden="true"></i></button>
-  <form data-form="profile" class="card form" style="margin-top:12px"><h3 class="full">Profile and targets</h3>${profileFields(p)}
+  <div class="sec"><h2>Profile and targets</h2></div><form data-form="profile" class="card form">${profileFields(p)}
   <div class="full" id="tprev">${targetPreview(p, T)}</div><button class="btn blue full">Save profile</button></form>
-  <form data-form="targets" class="card form" style="margin-top:16px"><h3 class="full">Your own targets</h3>
+  <div class="sec"><h2>Your own targets</h2></div><form data-form="targets" class="card form">
   <p class="note full">Type your own numbers, for example from your dietitian.</p>
   <label>Calories (kcal)<input name="kcal" type="number" inputmode="numeric" min="${kcalFloor(S.profile?.sex ?? 'm')}" max="6000" value="${T.kcal}"></label>
   <label>Protein (g)<input name="protein" type="number" inputmode="numeric" min="30" max="400" value="${T.protein}"></label>
@@ -150,15 +150,15 @@ function vSettings() {
   <label>Fat (g)<input name="fat" type="number" inputmode="numeric" min="20" max="300" value="${T.fat}"></label>
   <label>Fibre (g)<input name="fibre" type="number" inputmode="numeric" min="10" max="80" value="${T.fibre}"></label>
   <button class="btn blue full">Save targets</button>${T.custom ? '<p class="note full">Using your own targets.</p>' : ''}</form>
-  <div class="card" style="margin-top:16px"><h3>Meals and training</h3><div style="margin-bottom:10px">${dietSeg(dietOf(p))}</div>
-  <button class="switch" data-act="plantoggle" aria-pressed="${S.prefs.plan}"><i></i><span><b>Show meal plan on Today</b></span></button>
+  <div class="sec"><h2>Meals and training</h2></div><div class="card"><div style="margin-bottom:10px">${dietSeg(dietOf(p))}</div>
+  ${switchRow('plantoggle', S.prefs.plan, 'Show meal plan on Today')}
   <label style="margin-top:10px">Shopping list currency<select id="currency"><option value="INR" ${S.prefs.currency === 'INR' ? 'selected' : ''}>Indian rupees (₹)</option><option value="AUD" ${S.prefs.currency === 'AUD' ? 'selected' : ''}>Australian dollars ($)</option></select></label>
   <p class="note" style="margin:12px 0 4px">Gym days</p>${dayChips(S.prefs.gymDays)}</div>
-  <div class="card" style="margin-top:16px"><h3>App</h3>
-  <button class="switch" data-act="haptoggle" aria-pressed="${S.prefs.haptics !== false}"><i></i><span><b>Vibration</b><br><small>A short buzz when you log or tick a set</small></span></button>
-  <button class="switch" data-act="crashtoggle" aria-pressed="${S.prefs.crash !== false}" style="margin-top:6px"><i></i><span><b>Send crash reports</b><br><small>Only the error, never your log or weight</small></span></button></div>
+  <div class="sec"><h2>App</h2></div><div class="card">
+  ${switchRow('haptoggle', S.prefs.haptics !== false, 'Vibration', 'A short buzz when you log or tick a set')}
+  ${switchRow('crashtoggle', S.prefs.crash !== false, 'Send crash reports', 'Only the error, never your log or weight')}</div>
   ${remindCard()}
-  <div class="card" style="margin-top:16px"><h3>Your data</h3>
+  <div class="sec"><h2>Your data</h2></div><div class="card">
   <p class="note">Your log, weight and workouts stay on this phone. ${isNative() ? 'Back up before you change phones or uninstall.' : 'Back up before you change phones or clear browser data. The website counts anonymous page views, nothing from your log.'}</p>
   <div class="row"><button class="ghost" data-act="export">${isNative() ? 'Save backup' : 'Download backup'}</button><button class="ghost" data-act="pickfile" data-k="importf">Restore backup</button><input id="importf" type="file" accept="application/json,.json" hidden></div>
   <div class="row" style="margin-top:10px"><button class="ghost" data-act="exportcsv">Export food log</button></div>
@@ -167,10 +167,10 @@ function vSettings() {
   <p class="note" style="margin-top:6px">Strong, Hevy or MyFitnessPal exports.</p>
   <div id="wipe"><div class="row" style="margin-top:10px"><button class="ghost danger" data-act="wipe">${isArmed('wipe') ? 'Tap again to delete everything' : 'Delete all my data'}</button></div>
   ${isArmed('wipe') ? '<p class="warn">This cannot be undone. Save a backup first if you might want it back.</p>' : ''}</div></div>
-  <div class="card" style="margin-top:16px"><h3>About</h3>
-  <p>Cals and Reps ${esc(VERSION)}</p>
+  <div class="sec"><h2>About</h2></div><div class="card">
+  <p class="note about-v">Cals and Reps ${esc(VERSION)}</p>
   <p class="note">General fitness information. Not medical advice or a medical device. <a href="privacy.html">Privacy policy</a></p>
-  <p class="note" style="margin-top:12px"><b>Food data and credits</b><br>USDA FoodData Central: SR Legacy and FNDDS 2021 to 2023, public domain<br>Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024)<br>Plain Indian foods: Indian Food Composition Tables 2017 (ICMR-NIN)<br>Barcodes: Open Food Facts (Open Database Licence)<br>Exercise photos: Free Exercise DB, public domain<br>Technique videos: played from YouTube, they belong to their creators<br>Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020</p></div></section>`;
+  <div class="note about"><b>Food data and credits</b><br>USDA FoodData Central: SR Legacy and FNDDS 2021 to 2023, public domain<br>Indian dishes: Indian Nutrient Databank (Vijayakumar, Dubasi, Awasthi and Jaacks, 2024)<br>Plain Indian foods: Indian Food Composition Tables 2017 (ICMR-NIN)<br>Barcodes: Open Food Facts (Open Database Licence)<br>Exercise photos: Free Exercise DB, public domain<br>Technique videos: played from YouTube, they belong to their creators<br>Nutrient targets: ICMR-NIN Nutrient Requirements for Indians, 2020</div></div></section>`;
 }
 view('settings', vSettings, undefined, () => ({ sub: 'Your targets, plan and data', title: 'Settings' }));
 

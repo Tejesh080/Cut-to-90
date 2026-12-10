@@ -83,3 +83,32 @@ describe('welcome and the privacy pages', () => {
     }
   });
 });
+
+describe('Settings rows', () => {
+  const css = read('src/styles.css');
+  it('switches are list rows with the label on the left and the switch on the right', async () => {
+    const { switchRow, remindCard } = await import('../src/views/remind');
+    const html = switchRow('haptoggle', true, 'Vibration', 'A short buzz');
+    expect(html).toContain('class="switch srow"');
+    expect(html).toContain('data-act="haptoggle"');
+    expect(html).toContain('aria-pressed="true"');
+    expect(html.indexOf('Vibration')).toBeLessThan(html.indexOf('<i></i>'));
+    const card = remindCard();
+    expect(card).toContain('class="switch srow"');
+    expect(card).toContain('data-k="weigh"');
+    const view = settings.slice(settings.indexOf('function vSettings'), settings.indexOf("view('settings'"));
+    expect(view).not.toContain('class="switch"');
+    expect(view.match(/switchRow\(/g)?.length).toBe(3);
+    expect(css).toMatch(/\.srow\{[^}]*min-height:56px/);
+  });
+  it('groups use the same small caps label as Today, and Delete all my data keeps its two taps', () => {
+    expect(settings).toContain('<div class="sec"><h2>Your data</h2></div>');
+    expect(settings).toContain("arm('wipe'");
+    expect(settings).toContain("isArmed('wipe') ? 'Tap again to delete everything'");
+  });
+  it('About credits are note-sized with the version on its own line', () => {
+    expect(settings).toContain('<p class="note about-v">Cals and Reps ${esc(VERSION)}</p>');
+    expect(settings).not.toContain('<p>Cals and Reps ${esc(VERSION)}</p>');
+    expect(settings).toContain('<div class="note about">');
+  });
+});
