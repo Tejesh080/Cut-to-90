@@ -267,6 +267,7 @@ details.card>summary{margin:-4px 0}
 /* Log breakfast on an empty meal: your own logging leads, so it is the filled button, sized like the plain ones. */
 .mlist .btn.sm{min-height:34px;padding:0 14px;font-size:var(--fs-note);font-weight:600;white-space:nowrap}
 .macts{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:10px}
+.bigtext .macts{row-gap:10px}
 .macts .link{min-height:34px;padding:0 4px;font-size:var(--fs-note)}
 .macts .link.q{padding:0 6px;font-weight:500;color:var(--mute);text-decoration:none}
 /* The plan meal as a suggestion under an empty meal: one tap to accept, swap or hide. */
@@ -303,7 +304,7 @@ details.card>summary{margin:-4px 0}
 .chips::-webkit-scrollbar{display:none}
 .chips.tools{margin-top:2px}
 .chips.wrapc{flex-wrap:wrap;overflow:visible}
-.chip{flex:none;min-height:42px;min-width:52px;padding:0 15px;border-radius:21px;border:1px solid var(--line);background:var(--card);font-weight:500;font-size:var(--fs-body);scroll-snap-align:start;transition:background-color 200ms,color 200ms,transform 160ms var(--out)}
+.chip{flex:none;min-height:44px;min-width:52px;padding:0 15px;border-radius:21px;border:1px solid var(--line);background:var(--card);font-weight:500;font-size:var(--fs-body);scroll-snap-align:start;transition:background-color 200ms,color 200ms,transform 160ms var(--out)}
 .chip[aria-pressed=true],.chip.on{background:var(--ink);border-color:var(--ink);color:var(--onink);font-weight:600}
 /* The day chips in the log sheet. "Another day" is a label over an invisible date field, so one tap opens the phone's own date picker. */
 .fday{margin-bottom:8px;flex-wrap:wrap;overflow:visible} /* three chips: wrap at large text instead of scrolling one out of sight */
@@ -351,7 +352,10 @@ button.tile:active{transform:scale(.98)}
 .tpc{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-label);font-weight:500;color:color-mix(in srgb,var(--pro) 75%,var(--ink))}
 .tpc svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .tplus{position:relative;width:32px;height:32px;margin:-4px -4px -4px 0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none;transition:transform 160ms var(--out)}
-.tplus::after{content:"";position:absolute;inset:-6px}
+/* Small controls keep their look; a transparent box centred on them reaches 44 px to tap. */
+/* tap44 */
+.ghost.sm,.btn.sm,.link,.seclink,.wkpill,.tplus,.pill.back,.radd,.set>.setn{position:relative}
+.ghost.sm::after,.btn.sm::after,.link::after,.seclink::after,.wkpill::after,.tplus::after,.pill.back::after,.radd::after,.set>.setn::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 .tplus:active{transform:scale(.9)}
 .tplus svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 .tv{display:flex;flex-direction:column;gap:2px}
@@ -395,8 +399,8 @@ button.tile:active{transform:scale(.98)}
 .wbtns>button{flex:1 1 0;min-width:calc(64px * var(--ts,1));min-height:48px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.15}
 .wbtns>button:first-child{flex:0 0 auto;min-width:48px;font-size:var(--fs-screen)}
 .wbtns small{font-size:var(--fs-label);font-weight:500;color:inherit;opacity:.75}
-.wtile .wbtns>button{flex:1 1 auto;min-width:0;flex-direction:row;gap:4px;min-height:40px;padding:0 8px;font-size:var(--fs-note);font-weight:500;white-space:nowrap;box-shadow:none}
-.wtile .wbtns>button:first-child{flex:0 0 auto;min-width:40px;padding:0;font-size:var(--fs-title)}
+.wtile .wbtns>button{flex:1 1 auto;min-width:0;flex-direction:row;gap:4px;min-height:44px;padding:0 8px;font-size:var(--fs-note);font-weight:500;white-space:nowrap;box-shadow:none}
+.wtile .wbtns>button:first-child{flex:0 0 auto;min-width:44px;padding:0;font-size:var(--fs-title)}
 .wtile .wbtns .ghost{background:var(--card);border:1px solid var(--line)}
 .wtile .wbtns small{font-size:var(--fs-note);opacity:.7}
 .stbars.wt i{background:var(--water);opacity:.45}.stbars.wt i.on{opacity:1}
@@ -490,7 +494,7 @@ input[type=date]{padding:10px 6px;font-size:var(--fs-body)}
 .form{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 .form .full{grid-column:1/-1}
 .seg{display:flex;padding:3px;gap:3px;border-radius:16px;background:light-dark(var(--panel2),var(--bg))}
-.seg button{flex:1;min-height:42px;padding:2px 4px;line-height:1.15;border:0;border-radius:13px;background:transparent;font-weight:500;font-size:calc(var(--fs-body) * min(var(--ts,1), 1.5) / var(--ts,1));color:var(--mute);transition:background-color 200ms,color 200ms,box-shadow 200ms}
+.seg button{flex:1;min-height:44px;padding:2px 4px;line-height:1.15;border:0;border-radius:13px;background:transparent;font-weight:500;font-size:calc(var(--fs-body) * min(var(--ts,1), 1.5) / var(--ts,1));color:var(--mute);transition:background-color 200ms,color 200ms,box-shadow 200ms}
 .seg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600}
 /* A sheet is the page colour, so in dark a switch on it gets a card track and a lighter chosen pill. */
 .sheet-p .seg{background:light-dark(var(--panel2),var(--card))}
@@ -734,7 +738,7 @@ video.scan{width:100%;border-radius:18px;background:#000;aspect-ratio:4/3;object
 
 /* ---------- AI logging ---------- */
 .aitext{min-height:112px;border-radius:18px;line-height:1.45;resize:none;margin-top:4px}
-.aiex{margin-top:8px}.aiex .chip{font-size:var(--fs-note);min-height:38px;font-weight:500;color:var(--mute)}
+.aiex{margin-top:8px}.aiex .chip{font-size:var(--fs-note);min-height:44px;font-weight:500;color:var(--mute)}
 .aigo{margin-top:10px}.aigo svg,.ainote svg,.aispark svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .aishot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:200px;border-radius:22px;border:1.5px dashed light-dark(rgba(41,40,30,.18),rgba(255,255,255,.2));background:var(--card);color:var(--ink);text-align:center;cursor:pointer;margin-top:4px;position:relative;overflow:hidden}
 .aishot .qi{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:light-dark(#F6ECE4,#33261D);color:light-dark(#A2603C,#DB9A72);margin-bottom:4px}
