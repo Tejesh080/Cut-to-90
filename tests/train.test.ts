@@ -110,6 +110,58 @@ describe('last time and next time on an exercise card', () => {
   });
 });
 
+describe('after a set is ticked', () => {
+  const bench: Session['plan'] = [['bench', 2, '5-8', 150]];
+  const show = async (s: Session) => {
+    const { vSession } = await import('../src/views/train');
+    S.lifts.s1 = s;
+    S.active = 's1';
+    return vSession(s);
+  };
+
+  it('puts Finish workout on the progress card once every set is done, and not before', async () => {
+    const { progressCard } = await import('../src/views/train');
+    const all = session({ bench: [{ kg: 60, r: 8, ok: 1 }, { kg: 60, r: 8, ok: 1 }] }, bench);
+    expect(progressCard(all)).toMatch(/<button class="btn wide[^"]*" data-act="finish">Finish workout<\/button>/);
+    const half = session({ bench: [{ kg: 60, r: 8, ok: 1 }, { kg: 60, r: '', ok: 0 }] }, bench);
+    expect(progressCard(half)).not.toContain('data-act="finish"');
+    // A past workout opened to fix it saves its changes, as the button at the bottom does.
+    expect(progressCard({ ...all, t1: Date.now() })).toContain('data-act="finish">Save changes</button>');
+  });
+
+  it('shows an answered reps left under the set number, as a button that asks again', async () => {
+    const html = await show(session({ bench: [{ kg: 60, r: 8, ok: 1, rir: 2 }, { kg: 60, r: '', ok: 0 }] }, bench));
+    // Its spoken name, "Set 1 2 left. Change reps left", holds the words on it in the same order.
+    expect(html).toContain('<button class="setn" data-act="rirask" data-k="bench|0"><span class="sr">Set </span>1 <small>2 left</small><span class="sr">. Change reps left</span></button>');
+    // A set not done yet has nothing to answer.
+    expect(html.match(/data-act="rirask"/g)).toHaveLength(1);
+  });
+
+  it('lets a done set with no reps left answered be answered later, and asks again with the answer given pressed', async () => {
+    const two = [{ kg: 60, r: 8, ok: 1 as const }, { kg: 60, r: 8, ok: 1 as const, rir: 2 }];
+    const html = await show(session({ bench: two }, bench));
+    expect(html).toContain('<button class="setn" data-act="rirask" data-k="bench|0"><span class="sr">Set </span>1<span class="sr">. Add reps left</span></button>');
+    // A timed hold asks nothing, so its number stays plain.
+    const plank = await show(session({ plank: [{ kg: '', r: 40, ok: 1 }] }, [['plank', 1, '30-45s', 60]]));
+    expect(plank).not.toContain('data-act="rirask"');
+    // Asked again, the answer it has is pressed, and only that one.
+    const { rirAsk } = await import('../src/views/train');
+    const again = rirAsk('bench', 1, two[1]);
+    expect(again).toContain('data-k="bench|1|2" aria-pressed="true">2</button>');
+    expect(again.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(rirAsk('bench', 0, two[0])).not.toContain('aria-pressed="true"');
+  });
+
+  it('keeps the next set, the question and Finish clear of the tab bar and the rest bar when they scroll into view', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('src/styles.css', 'utf8');
+    expect(css).toContain('.set,.rirq,.sfin{scroll-margin-bottom:calc(84px + var(--safe-b))}');
+    expect(css).toContain('body.resting :is(.set,.rirq,.sfin){scroll-margin-bottom:calc(180px + var(--safe-b))}');
+    const html = await show(session({ bench: [{ kg: 60, r: 8, ok: 1 }, { kg: 60, r: 8, ok: 1 }] }, bench));
+    expect(html).toContain('<div class="row sfin"');
+  });
+});
+
 describe('the Train screen between workouts', () => {
   it('asks for the person’s own step goal on rest days', async () => {
     const { vTrain } = await import('../src/views/train');

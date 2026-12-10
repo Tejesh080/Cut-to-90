@@ -27,6 +27,8 @@ import { forDayLabel, pickedDay } from '../foodlog';
 import { EDIT_DAYS_BACK } from '../entryedit';
 import {
   addExercise,
+  afterTick,
+  type AfterTick,
   alternatives,
   carryWeight,
   customKey,
@@ -135,15 +137,17 @@ export function vTrain() {
 const MAX_MIN = 240; // a session left open for hours has no meaningful duration
 const elapsed = (t0: number, now = Date.now()) => Math.max(1, Math.floor((now - t0) / 60000));
 
-function progressCard(s: Session) {
+/** Sets done, time and what is next. Once every set is done it carries the Finish button too, so it is not at the bottom only. */
+export function progressCard(s: Session) {
   const g = sessionProgress(s, planOf(s)),
     pct = g.total ? (g.done / g.total) * 100 : 0,
     mins = elapsed(s.t0),
-    next = g.current ? exOf(g.current).n : 'the incline walk';
+    next = g.current ? exOf(g.current).n : 'the incline walk',
+    all = g.total > 0 && g.done === g.total;
   return `<div class="card sprog">
   <div class="sp1"><b class="num">${g.done}</b><span>of ${g.total} sets</span>${mins <= MAX_MIN ? `<span class="spt num" id="spmin">${mins} min</span>` : ''}</div>
   <div class="prog" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax="${g.total}" aria-valuenow="${g.done}"><i ${twAttr('sprog')} style="${tw('sprog', 'width', pct.toFixed(1) + '%', '0%')}"></i></div>
-  <small>${g.volume ? `${fmt(g.volume)} kg moved · ` : ''}${g.done === g.total && g.total ? 'All sets done. Finish with the walk.' : `Up next: ${esc(next)}`}</small></div>`;
+  <small>${g.volume ? `${fmt(g.volume)} kg moved · ` : ''}${all ? 'All sets done. Finish with the walk.' : `Up next: ${esc(next)}`}</small>${all ? `<button class="btn wide spfin" data-act="finish">${s.t1 ? 'Save changes' : 'Finish workout'}</button>` : ''}</div>`;
 }
 
 export function vSession(s: Session) {
@@ -159,7 +163,7 @@ export function vSession(s: Session) {
   <button class="ghost wide exadd" data-act="exadd">${plusSvg}Add an exercise</button>
   ${keep}
   <div class="ex"><div class="exh"><h3>Finisher: incline walk</h3><span class="tgt">10 to 15 min</span></div><p class="note">Treadmill at 10 to 12% incline, about 5 km/h. Easy enough to talk.</p></div>
-  <div class="row" style="margin:18px 0"><button class="btn" data-act="finish">${s.t1 ? 'Save changes' : 'Finish workout'}</button><button class="ghost${s.t1 ? ' danger' : ''}" data-act="discard">${isArmed('discard') ? `Tap again to ${s.t1 ? 'delete' : 'discard'}` : s.t1 ? 'Delete workout' : 'Discard'}</button></div></section>`;
+  <div class="row sfin" style="margin:18px 0"><button class="btn" data-act="finish">${s.t1 ? 'Save changes' : 'Finish workout'}</button><button class="ghost${s.t1 ? ' danger' : ''}" data-act="discard">${isArmed('discard') ? `Tap again to ${s.t1 ? 'delete' : 'discard'}` : s.t1 ? 'Delete workout' : 'Discard'}</button></div></section>`;
 }
 
 function player(k: string) {
@@ -199,18 +203,32 @@ function plateLine(k: string, sets: SetRow[]) {
   return w ? plateText(+w.kg) : '';
 }
 
-/** The set just ticked, whose "reps left" question shows under it until answered or the next set is ticked. */
-let askRir: { ex: string; i: number } | null = null;
+/**
+ * The set just ticked, whose "reps left" question shows under it until answered or the next set is ticked. `wait`:
+ * the page stayed on the question instead of moving to the next set in another exercise, so it moves on once answered.
+ */
+let askRir: { ex: string; i: number; wait?: boolean } | null = null;
 const RIR_OPTS: [number, string][] = [
   [0, '0'],
   [1, '1'],
   [2, '2'],
   [3, '3+'],
 ];
-function rirAsk(k: string, ek: string) {
-  if (askRir?.ex !== k) return '';
-  const i = askRir.i;
-  return `<div class="rirq" role="group" aria-label="Set ${i + 1}: how many more reps could you have done?"><span>Reps left in you?</span>${RIR_OPTS.map(([n, t]) => `<button class="chip" data-act="setrir" data-k="${ek}|${i}|${n}">${t}</button>`).join('')}</div>`;
+/** The question under set `i` (`x`), with the answer it already has pressed when it is asked again. */
+export function rirAsk(ek: string, i: number, x: SetRow) {
+  const r = rirOf(x);
+  return `<div class="rirq" role="group" aria-label="Set ${i + 1}: how many more reps could you have done?"><span>Reps left in you?</span>${RIR_OPTS.map(([n, t]) => `<button class="chip" data-act="setrir" data-k="${ek}|${i}|${n}" aria-pressed="${r === n}">${t}</button>`).join('')}</div>`;
+}
+
+/**
+ * The set number. On a done set it is a button that asks for the reps left, again or for the first time, with an
+ * answer already given under the number ("2 left"). The space keeps the words apart ("1 2 left", not "12 left").
+ */
+function setNo(x: SetRow, i: number, ek: string, timed: boolean) {
+  if (!x.ok || timed) return `<span>${i + 1}</span>`;
+  const r = rirOf(x),
+    t = r == null ? '' : ` <small>${RIR_OPTS[r][1]} left</small>`;
+  return `<button class="setn" data-act="rirask" data-k="${ek}|${i}"><span class="sr">Set </span>${i + 1}${t}<span class="sr">. ${r == null ? 'Add' : 'Change'} reps left</span></button>`;
 }
 
 /** Warm-up sets for a barbell lift, from the first set's weight, until the first set is done. */
@@ -242,7 +260,7 @@ function exCard(s: Session, [k, n, range, rest]: Prescription, i: number, count:
   <small>${e.m} · rest ${rest >= 120 ? rest / 60 + ' min' : rest + ' s'}</small>${ssLine(s, k)}
   ${exVisual(k, e.n, e.m)}<p class="hint">${hint}</p>${!sec && isBarbell(k, e.n) ? `<p class="plates num" aria-live="polite">${plateLine(k, sets)}</p><p class="plates warm num">${warmLine(k, sets)}</p>` : ''}
   <div class="sets"><div class="set seth"><span></span><span>${sec ? 'Added kg' : 'kg'}</span><span>${sec ? 'Seconds' : 'Reps'}</span><span></span></div>
-  ${sets.map((x, i) => `<div class="set ${x.ok ? 'done' : ''}"><span>${i + 1}</span><input aria-label="Set ${i + 1} weight" type="number" inputmode="decimal" step="0.5" min="0" value="${x.kg ?? ''}" data-set="${ek}|${i}|kg" placeholder="kg"><input aria-label="Set ${i + 1} reps" type="number" inputmode="numeric" min="0" value="${x.r ?? ''}" data-set="${ek}|${i}|r" placeholder="${tp ?? ''}"><button class="chk" data-act="tickset" data-k="${ek}|${i}" aria-pressed="${!!x.ok}" aria-label="Set ${i + 1} done">${tickSvg}</button></div>${askRir?.i === i ? rirAsk(k, ek) : ''}`).join('')}</div>
+  ${sets.map((x, i) => `<div class="set ${x.ok ? 'done' : ''}">${setNo(x, i, ek, sec)}<input aria-label="Set ${i + 1} weight" type="number" inputmode="decimal" step="0.5" min="0" value="${x.kg ?? ''}" data-set="${ek}|${i}|kg" placeholder="kg"><input aria-label="Set ${i + 1} reps" type="number" inputmode="numeric" min="0" value="${x.r ?? ''}" data-set="${ek}|${i}|r" placeholder="${tp ?? ''}"><button class="chk" data-act="tickset" data-k="${ek}|${i}" aria-pressed="${!!x.ok}" aria-label="Set ${i + 1} done">${tickSvg}</button></div>${askRir?.ex === k && askRir.i === i ? rirAsk(ek, i, x) : ''}`).join('')}</div>
   <div class="row exacts" style="margin-top:10px">${e.c.length ? `<button class="ghost" data-act="form" data-k="${ek}" aria-expanded="${open}">${open ? 'Hide how-to' : 'How to do it'}</button>` : ''}<button class="ghost" data-act="addset" data-k="${ek}">Add set</button><button class="ghost" data-act="exchg" data-k="${ek}" aria-label="Change ${esc(e.n)}: swap or remove it">Change</button></div>
   ${open && e.c.length ? `${player(k)}<ul class="cues">${e.c.map((c) => `<li>${c}</li>`).join('')}</ul>${videoOn.has(k) ? `<button class="link" data-act="vstop" data-k="${ek}">Close video</button>` : `<button class="link" data-act="vphoto" data-k="${ek}">${photoOn.has(k) ? 'Stop photo demo' : 'Show start and end positions instead'}</button>`}` : ''}</div>`;
 }
@@ -293,7 +311,7 @@ function drawRest() {
       } catch {
         /* not supported */
       }
-      el.innerHTML = `<div class="rest go" role="status"><b>Go</b><span class="rl">Rest over. Next set of ${esc(rest.name)}.</span><button data-act="restskip">Close</button></div>`;
+      el.innerHTML = `<div class="rest go" role="status"><b>Go</b><span class="rl">Rest over. Next: ${esc(rest.name)}.</span><button data-act="restskip">Close</button></div>`;
     }
     if (left < -20) {
       rest = null;
@@ -692,6 +710,18 @@ const cur = () => (S.active ? S.lifts[S.active] : null);
 const popTick = (k: string) => {
   if (!reduced()) flash(document.querySelector(`#view .chk[data-act="tickset"][data-k="${CSS.escape(k)}"]`));
 };
+/** Scrolls `el` just into view, as little as it takes; the stylesheet keeps it clear of the tab bar and the rest bar. */
+const reveal = (el: Element | null | undefined, block: ScrollLogicalPosition = 'nearest') => el?.scrollIntoView({ block, behavior: scrollBehavior() });
+/**
+ * After a tick: on to the superset partner's card, or the next set to do, or once every set is done the Finish
+ * button. While the reps-left question waits for an answer (`t.wait`) it is kept in view instead.
+ */
+const moveOn = (t: AfterTick) => {
+  if (t.wait) reveal($('#view .rirq'));
+  else if (t.jump && t.to) reveal(document.getElementById(exDomId(t.to)), 'start');
+  else if (t.show) reveal($(`#view .chk[data-act="tickset"][data-k="${CSS.escape(t.show.join('|'))}"]`)?.closest('.set'));
+  else reveal($('#view .sfin'));
+};
 
 act({
   actopen: () => openActivity(),
@@ -767,21 +797,25 @@ act({
         const t = topOfRange(rx[2]);
         if (t) x.r = t;
       }
-      const nx = pairedNext(planOf(s), ex),
-        pv = pairedPrev(planOf(s), ex);
-      if (nx) {
-        // A superset goes straight on to the paired exercise, with no rest in between.
-        save();
-        render(true);
-        popTick(k);
-        document.getElementById(exDomId(nx))?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
-        return;
-      }
-      startRest(rx[3], exOf(pv ?? ex).n);
+      const t = afterTick(s, planOf(s), ex, !!askRir);
+      // A superset goes straight on to the next exercise in it with no rest. Otherwise the rest, and the alert on a
+      // locked phone, name what comes next: this exercise, its superset partner, the next one or the walk.
+      if (!t.jump) startRest(rx[3], t.name);
+      if (askRir) askRir.wait = t.wait;
+      save();
+      render(true);
+      popTick(k);
+      moveOn(t);
+      return;
     }
     save();
     render(true);
-    if (x.ok) popTick(k);
+  },
+  rirask(k) {
+    // Asks for the reps left on a done set, again or for the first time. Answering it stays put.
+    const j = k.lastIndexOf('|');
+    askRir = { ex: k.slice(0, j), i: +k.slice(j + 1) };
+    render(true);
   },
   usekg(k) {
     // The heavier weight the advice suggests, in every set still to do.
@@ -799,14 +833,19 @@ act({
   setrir(k) {
     const j = k.lastIndexOf('|'),
       h = k.lastIndexOf('|', j - 1);
+    const ex = k.slice(0, h),
+      i = +k.slice(h + 1, j);
     const s = cur(),
-      x = s?.ex[k.slice(0, h)]?.[+k.slice(h + 1, j)];
-    if (!x) return;
+      x = s?.ex[ex]?.[i];
+    if (!s || !x) return;
     x.rir = +k.slice(j + 1);
+    // The page waited on this question after the set was ticked: now it moves on to what comes next.
+    const wait = askRir?.wait && askRir.ex === ex && askRir.i === i;
     askRir = null;
     haptic('tap');
     save();
     render(true);
+    if (wait) moveOn(afterTick(s, planOf(s), ex, false));
   },
   addset(k) {
     const s = cur();

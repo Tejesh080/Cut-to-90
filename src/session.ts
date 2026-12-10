@@ -73,7 +73,7 @@ export function restLeft(r: { end: number; total: number }, now: number) {
  */
 export function restAlert(r: { end: number; total: number; name: string; done?: boolean } | null, now: number) {
   if (!r || r.done || r.end <= now) return null;
-  return { at: r.end, title: 'Rest over', body: `Next set of ${r.name}` };
+  return { at: r.end, title: 'Rest over', body: `Next: ${r.name}` };
 }
 
 /** Reps left in the tank for a set, 0 to 3, or null when not given (old sets, or a bad value from a backup). */
@@ -88,6 +88,70 @@ export function pairedNext(plan: Prescription[], k: string): string | null {
 export function pairedPrev(plan: Prescription[], k: string): string | null {
   const i = plan.findIndex((r) => r[0] === k);
   return i > 0 && plan[i - 1][4] === 1 ? plan[i - 1][0] : null;
+}
+
+const hasOpen = (s: Session, k: string | null): k is string => !!k && (s.ex[k] ?? []).some((x) => !x.ok);
+
+/** The exercises done back to back with `k` in a superset, in order and `k` among them; just `k` when it is in none. */
+function superset(plan: Prescription[], k: string): string[] {
+  const i = plan.findIndex((r) => r[0] === k);
+  if (i < 0) return [k];
+  let a = i,
+    b = i;
+  while (a > 0 && plan[a - 1][4] === 1) a--;
+  while (plan[b + 1] && plan[b][4] === 1) b++;
+  return plan.slice(a, b + 1).map((r) => r[0]);
+}
+
+/**
+ * The exercise to do after a set of `ex` is ticked, for the rest bar and the locked-phone alert: the next exercise
+ * of its superset with sets left, back to the first one after the last, then `ex` itself while it has sets left,
+ * then the first exercise with work left (the one marked Now). Null once every set is done.
+ */
+export function restNext(s: Session, plan: Prescription[], ex: string): string | null {
+  const g = superset(plan, ex),
+    i = g.indexOf(ex);
+  for (const k of [...g.slice(i + 1), ...g.slice(0, i)]) if (hasOpen(s, k)) return k;
+  if (hasOpen(s, ex)) return ex;
+  return sessionProgress(s, plan).current;
+}
+
+/**
+ * The next set to do as [exercise, set]: the first one not ticked of `ex` when it has one, otherwise the first in
+ * the workout. Null once every set is done. So an exercise left for later is not jumped back to mid-way through another.
+ */
+export function nextOpenSet(s: Session, plan: Prescription[], ex?: string | null): [string, number] | null {
+  const keys = plan.map((r) => r[0]);
+  for (const k of ex && keys.includes(ex) ? [ex, ...keys] : keys) {
+    const i = (s.ex[k] ?? []).findIndex((x) => !x.ok);
+    if (i >= 0) return [k, i];
+  }
+  return null;
+}
+
+export interface AfterTick {
+  /** What comes next, from restNext(); null once every set is done. */
+  to: string | null;
+  /** Its name, for the rest bar and the alert on a locked phone: "the walk" once every set is done. */
+  name: string;
+  /** `to` comes after the exercise just ticked in its superset: straight on to it, with no rest. */
+  jump: boolean;
+  /** The set to bring into view, from nextOpenSet(); null once every set is done, for the Finish button. */
+  show: [string, number] | null;
+  /**
+   * The reps-left question is open under the set just ticked and the next set is in another exercise, so moving
+   * there now would scroll the question away unanswered: the page keeps the question in view and moves on once it is
+   * answered. Within one exercise the question sits just above the next set, so both stay in view.
+   */
+  wait: boolean;
+}
+
+/** What follows a ticked set of `ex`; `asking` is true while the reps-left question is open under it. */
+export function afterTick(s: Session, plan: Prescription[], ex: string, asking: boolean): AfterTick {
+  const to = restNext(s, plan, ex),
+    g = superset(plan, ex),
+    show = nextOpenSet(s, plan, to);
+  return { to, name: to ? exOf(to).n : 'the walk', jump: !!to && g.indexOf(to) > g.indexOf(ex), show, wait: asking && show?.[0] !== ex };
 }
 
 /** Every one of the `n` planned sets reached `top`, the top of the rep range (seconds for a timed exercise). */
