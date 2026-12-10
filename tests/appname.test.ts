@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { APP_NAME, TAGLINE } from '../src/brand';
+import { APP_ID, APP_NAME, TAGLINE } from '../src/brand';
 
 const read = (p: string) => readFileSync(p, 'utf8');
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : [join(dir, f)]));
@@ -31,8 +31,26 @@ describe('the app name', () => {
     expect(read('docs/PRIVACY.md')).toContain(`# ${APP_NAME} privacy policy`);
   });
 
-  it('keeps the ids that hold people\'s data', () => {
-    expect(read('capacitor.config.ts')).toContain("appId: 'com.cutto90.app'");
+  it('is the app id, the same in Capacitor, Gradle, the Java package and the test scripts', () => {
+    expect(read('capacitor.config.ts')).toContain(`appId: '${APP_ID}'`);
+    const gradle = read('android/app/build.gradle');
+    expect(gradle).toContain(`namespace = "${APP_ID}"`);
+    expect(gradle).toContain(`applicationId "${APP_ID}"`);
+    const xml = read('android/app/src/main/res/values/strings.xml');
+    expect(xml).toContain(`<string name="package_name">${APP_ID}</string>`);
+    expect(xml).toContain(`<string name="custom_url_scheme">${APP_ID}</string>`);
+    const java = walk('android/app/src/main/java').filter((f) => f.endsWith('.java'));
+    expect(java.length).toBeGreaterThan(0);
+    for (const f of java) {
+      expect(f.replace(/\\/g, '/')).toContain(`java/${APP_ID.replaceAll('.', '/')}/`);
+      expect(read(f)).toContain(`package ${APP_ID};`);
+    }
+    expect(read('scripts/android-check.mjs')).toContain(`const PKG = '${APP_ID}'`);
+    const old = [...walk('android/app/src/main'), 'capacitor.config.ts', 'scripts/android-check.mjs', 'scripts/device-check-failed.sh'].filter((f) => /com[.\\/]cutto90/.test(read(f)) || /com[\\/]cutto90/.test(f));
+    expect(old).toEqual([]);
+  });
+
+  it('keeps the on-device database names, so data from older builds still loads', () => {
     expect(read('src/state.ts')).toContain("const DB_NAME = 'cutto90'");
     expect(read('src/state.ts')).toContain("const LS_KEY = 'cutto90.state'");
   });

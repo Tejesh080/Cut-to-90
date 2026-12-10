@@ -31,7 +31,7 @@ echo '::endgroup::'
 LOG="$OUT/logcat-after-failure.txt"
 [ -s "$OUT/logcat-live.txt" ] && LOG="$OUT/logcat-live.txt"
 echo "::group::App, WebView and graphics lines from the device log ($(basename "$LOG"))"
-grep -E 'com\.cutto90|chromium|WebView|FATAL|ANR|lowmemorykiller|EGL|gralloc|vulkan' "$LOG" | tail -n 150
+grep -E 'com\.calsandreps|chromium|WebView|FATAL|ANR|lowmemorykiller|EGL|gralloc|vulkan' "$LOG" | tail -n 150
 echo '::endgroup::'
 echo '::group::Last lines of the device log, whatever they are'
 tail -n 100 "$LOG"
