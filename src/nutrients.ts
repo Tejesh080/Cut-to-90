@@ -122,6 +122,21 @@ export function calcTargets(p: Profile, kg = p.startKg): Targets & { bmr: number
   return { kcal, protein, carbs, fat, fibre: p.sex === 'm' ? 30 : 25, bmr: Math.round(b), tdee: Math.round(tdee) };
 }
 
+/** Targets as kept in the state when they come from the profile: calcTargets() without its workings. */
+export function calculatedTargets(p: Profile): Targets {
+  const { kcal, protein, carbs, fat, fibre } = calcTargets(p);
+  return { kcal, protein, carbs, fat, fibre };
+}
+
+/**
+ * The targets to use once the profile is saved. The person's own (typed in, say from a dietitian, or changed at
+ * a weekly check-in) are kept; only calculated targets follow the profile. Own calories under the floor for the
+ * sex now in the profile are never kept.
+ */
+export function profileTargets(prev: Targets, p: Profile): Targets {
+  return prev.custom && prev.kcal >= kcalFloor(p.sex) ? prev : calculatedTargets(p);
+}
+
 export interface MicroTarget { key: NKey | 'omega3'; v: number; kind: 'min' | 'max' | 'info' }
 
 /**

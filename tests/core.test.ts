@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ACTIVITY, calcTargets, microTargets, bmr, I, checkCustomTargets, kcalFloor, dietOf, type Profile } from '../src/nutrients';
+import { ACTIVITY, calcTargets, microTargets, bmr, I, checkCustomTargets, kcalFloor, dietOf, profileTargets, type Profile } from '../src/nutrients';
+import { retarget } from '../src/checkin';
 import { setDB, search, forGrams, fromOFF, tokens, getFood, defaultGrams } from '../src/foods';
 import { avg7, weeklyRate, stalled, wEntries } from '../src/trend';
 import { migrate } from '../src/state';
@@ -56,6 +57,38 @@ describe('targets', () => {
   });
   it('gives sex- and age-specific micronutrient targets', () => {
     expect(microTargets({ sex: 'm', age: 30 }, 2000).find((m) => m.key === 'sodium')!.kind).toBe('max');
+  });
+});
+
+describe('saving the profile', () => {
+  const calc = () => {
+    const { kcal, protein, carbs, fat, fibre } = calcTargets(me);
+    return { kcal, protein, carbs, fat, fibre };
+  };
+  it('keeps targets the person typed in, such as a dietitian\'s', () => {
+    const own = { kcal: 2000, protein: 150, carbs: 200, fat: 60, fibre: 30, custom: true };
+    expect(profileTargets(own, me)).toEqual({ kcal: 2000, protein: 150, carbs: 200, fat: 60, fibre: 30, custom: true });
+  });
+  it('keeps a change made at the weekly check-in', () => {
+    const fromCheckIn = retarget(calc(), 2100);
+    expect(profileTargets(fromCheckIn, { ...me, startKg: 99 })).toEqual(fromCheckIn);
+    expect(profileTargets(fromCheckIn, me).kcal).toBe(2100);
+  });
+  it('never keeps your own calories under the floor for the sex now in the profile', () => {
+    const woman = { ...me, sex: 'f' as const };
+    const own = { kcal: 1300, protein: 120, carbs: 110, fat: 40, fibre: 25, custom: true };
+    expect(profileTargets(own, woman)).toEqual(own);
+    const t = profileTargets(own, me);
+    expect(t.kcal).toBeGreaterThanOrEqual(kcalFloor('m'));
+    expect(t.custom).toBeUndefined();
+  });
+  it('recalculates calculated targets from the profile, without the energy workings', () => {
+    const t = profileTargets({ kcal: 2000, protein: 150, carbs: 200, fat: 60, fibre: 30 }, me);
+    expect(t.kcal).toBe(calcTargets(me).kcal);
+    expect(t).toEqual(calc());
+    expect(t).not.toHaveProperty('bmr');
+    expect(t).not.toHaveProperty('tdee');
+    expect(t.custom).toBeUndefined();
   });
 });
 
@@ -288,5 +321,23 @@ describe('day and time labels', () => {
     expect(timeLabel('23:30')).toBe('11:30 pm');
     expect(timeLabel('')).toBe('');
     expect(clock12(new Date(2026, 10, 26, 14, 7).getTime())).toBe('2:07 pm');
+  });
+});
+
+describe('Settings wiring for targets and diet', () => {
+  // The views have no DOM tests, so these read the handlers: a later edit that drops the fix fails here.
+  const src = readFileSync('src/views/settings.ts', 'utf8');
+  const body = (name: string) => {
+    const i = src.indexOf(`  ${name}(`);
+    expect(i, name).toBeGreaterThan(-1);
+    return src.slice(i, src.indexOf('\n  },', i));
+  };
+  it('saves the profile through profileTargets, so your own or check-in targets stay', () => {
+    expect(body('profile')).toContain('profileTargets(');
+    expect(body('profile')).not.toContain('calcTargets(');
+  });
+  it('saves a diet tap at once and leaves the targets alone', () => {
+    expect(body('pdiet')).toMatch(/S\.profile\.diet = d\.v;\s*save\(\);/);
+    expect(body('pdiet')).not.toContain('S.targets');
   });
 });
