@@ -180,9 +180,9 @@ describe('the Meals tab', () => {
     const { vMeals } = await views();
     const html = vMeals();
     expect(html.match(/>Log to today<span class="sr">: (breakfast|lunch|snacks|dinner), [^<]+<\/span><\/button>/g)).toHaveLength(4);
-    expect(html).toContain('Log it, swap it or hide it on Today');
+    expect(html).toContain('Show meal plan on Today');
     expect(html).not.toContain('Tick off');
-    expect(html).toContain('Suggestions, not rules. Log what you actually eat.');
+    expect(html).toContain('Ideas, not rules.');
   });
 });
 

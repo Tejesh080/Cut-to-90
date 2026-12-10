@@ -256,36 +256,36 @@ export function scalePlanDay(dayMeals: PlanMeal[], targetKcal: number, currency:
 }
 
 export const PREP = [
-  'Tray-bake 1.05 kg chicken breast with spices and lemon. It covers every lunch plus Tuesday and Saturday breakfast.',
-  'Simmer 350 g dry red lentils for 15 minutes, about 900 g cooked dal for the week.',
-  'Shred carrots and chop baby cos into one airtight tub lined with paper towel. Stays crisp for 5+ days.',
-  'Cook basa and veg on the day, straight from the freezer, so nothing goes to waste.',
+  'Tray-bake 1.05 kg chicken breast with spices and lemon',
+  'Simmer 350 g red lentils for the week',
+  'Shred carrots and chop baby cos into one tub',
+  'Cook basa and veg on the day, from frozen',
 ];
 
 export const INDIAN_PREP: Record<Diet, string[]> = {
   veg: [
-    'Set a batch of curd and strain half overnight in a clean cloth for thick hung curd.',
-    'Soak and pressure-cook rajma or chole in one batch so weekday lunches take 10 minutes.',
-    'Keep dry soya chunks, roasted soya, firm tofu and paneer stocked for quick high-protein meals.',
-    'Wash and chop palak, bhindi and salad cucumber into airtight boxes for the week.',
+    'Set curd and strain half overnight for hung curd',
+    'Pressure-cook a batch of rajma or chole',
+    'Stock soya chunks, tofu and paneer',
+    'Wash and chop palak, bhindi and cucumber',
   ],
   egg: [
-    'Boil a dozen eggs on Sunday and keep them in the fridge for fast breakfasts and snacks.',
-    'Set curd and strain a batch overnight for thick hung curd.',
-    'Pressure-cook one batch of rajma or chole and keep soya chunks on hand for busy weeknights.',
-    'Wash and chop palak, cabbage and salad veg into airtight boxes for the week.',
+    'Boil a dozen eggs for breakfasts and snacks',
+    'Set curd and strain a batch overnight',
+    'Pressure-cook rajma or chole, stock soya chunks',
+    'Wash and chop palak, cabbage and salad veg',
   ],
   nonveg: [
-    'Marinate chicken breast in curd, turmeric, chilli and lemon so tandoori or pan-grilled portions cook in 10 minutes.',
-    'Boil a dozen eggs on Sunday for quick weekday breakfasts and snacks.',
-    'Set curd and strain a batch overnight for hung curd and raita.',
-    'Cook fish fresh on the day and keep chopped cucumber, tomato and greens ready in the fridge.',
+    'Marinate chicken breast in curd, turmeric and lemon',
+    'Boil a dozen eggs for breakfasts and snacks',
+    'Set curd and strain a batch overnight',
+    'Wash and chop cucumber, tomato and greens',
   ],
   jain: [
-    'Set curd and strain half overnight in a clean cloth for thick hung curd.',
-    'Soak and sprout whole moong, and pressure-cook a batch of chickpeas for the week.',
-    'Keep dry soya chunks, roasted soya, firm tofu and paneer stocked for quick protein.',
-    'Wash and prep bhindi, lauki, spinach and cucumber into airtight boxes for weekday cooking.',
+    'Set curd and strain half overnight for hung curd',
+    'Sprout whole moong, pressure-cook a batch of chickpeas',
+    'Stock soya chunks, tofu and paneer',
+    'Wash and chop bhindi, lauki, spinach and cucumber',
   ],
 };
 

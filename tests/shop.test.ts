@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { setState } from '../src/app';
+import { defaultState } from '../src/state';
+import type { ShopItem } from '../src/data/shop';
+
+const item = (id: string, over: Partial<ShopItem> = {}): ShopItem => ({ id, name: id, store: 'Local kirana', qty: '550 g', product: 'Malai paneer, 200 g packs', pack: 100, use: 1, ...over });
+
+async function render(items: ShopItem[], have: string[], profile = true) {
+  const s = defaultState();
+  s.prefs.currency = 'INR';
+  if (profile) s.profile = { sex: 'm', age: 30, heightCm: 178, startKg: 100, goalKg: 90, activity: 1.55, pace: 0.5, diet: 'veg' };
+  s.shop.items = items;
+  s.shop.have = Object.fromEntries(have.map((h) => [h, 1 as const]));
+  setState(s);
+  const { vShop } = await import('../src/views/shop');
+  return vShop();
+}
+
+describe('Shop text', () => {
+  it('writes the amount and product with a dot, not "from"', async () => {
+    const html = await render([item('plan-paneer')], []);
+    expect(html).toContain('550 g · Malai paneer, 200 g packs');
+    expect(html).not.toContain(' from Malai');
+  });
+  it('says bought, offers Untick all, and gives the price tip once', async () => {
+    const html = await render([item('plan-a'), item('plan-b')], ['plan-a']);
+    expect(html).toContain('1 of 2 bought');
+    expect(html).toContain('Untick all');
+    expect(html).toContain('Typical Nov 2026 prices. Tap a price to change it.');
+    expect(html).not.toContain('Prices change weekly');
+    expect(html).not.toContain('in the bag');
+    expect(html).not.toContain('New week: clear ticks');
+  });
+  it('has one short card when the list is empty', async () => {
+    const html = await render([], []);
+    expect(html).toContain('Shopping list from your meal plan');
+    expect(html).toContain('A week of groceries for your veg plan, with typical prices you can change.');
+    expect(html).toContain('Add your own item');
+    expect(html).not.toContain('Your weekly groceries');
+    expect(html).not.toContain('Build this week');
+  });
+});
