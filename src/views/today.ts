@@ -391,7 +391,7 @@ act({
   },
   wkinfo(k) {
     haptic('tap');
-    toast(+k === 7 ? 'Logged every day this week' : `Logged ${k} of the last 7 days. A missed day only costs that day.`);
+    toast(+k === 7 ? 'Food logged on each of the last 7 days' : `Food logged on ${k} of the last 7 days. Missed days drop off after a week, so there is no streak to lose.`);
   },
   daytoday() {
     haptic('tap');
