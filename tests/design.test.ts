@@ -224,11 +224,17 @@ describe('the other screens in the warm paper system', () => {
     expect(css).toMatch(/\.tbar\.st\{fill:var\(--pro\)\}/);
     expect(at('.tline')).toMatch(/stroke:var\(--pro\)/);
     expect(at('.stbars i')).toMatch(/background:var\(--pro\)/);
-    expect(at('.musc .mbar i.ok')).toMatch(/background:var\(--pro\)/);
+    expect(at('.musc .msbar i.ok')).toMatch(/background:var\(--pro\)/);
     const today = readFileSync('src/views/today.ts', 'utf8');
     const rings = today.match(/const RING_COLOR = \{[^}]*\}/)![0];
     expect(rings).not.toMatch(/--amber|--mute|--okc/);
     expect(readFileSync('src/views/progress.ts', 'utf8')).not.toMatch(/class="lift"[^\n]*color:var\(--ink\)/);
+  });
+  it('puts a gap between cards that follow each other, and keeps the muscle bars apart from Today strips', () => {
+    expect(css).toContain(':where(section.wrap>.card+.card){margin-top:12px}');
+    expect(css).not.toContain('\n.mbar i{');
+    expect(css).not.toContain('.mbars{');
+    expect(css).not.toContain('.musc .mbar');
   });
   it('shows meal plan meals with the same square plate picture as Today', () => {
     expect(readFileSync('src/views/meals.ts', 'utf8')).toMatch(/thumb\(SLOTS\[i\]\)/);

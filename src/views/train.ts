@@ -184,7 +184,7 @@ function muscleCard(d: string) {
   if (!w.length) return '';
   const n = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
   return `<div class="card musc"><h3>Sets per muscle this week</h3><ul>${w
-    .map((x) => `<li><span>${x.m}</span><i class="mbar" aria-hidden="true"><i style="width:${Math.min(100, (x.sets / 20) * 100).toFixed(0)}%" class="${x.sets >= 10 ? 'ok' : ''}"></i></i><b class="num">${n(x.sets)}</b></li>`)
+    .map((x) => `<li><span>${x.m}</span><i class="msbar" aria-hidden="true"><i style="width:${Math.min(100, (x.sets / 20) * 100).toFixed(0)}%" class="${x.sets >= 10 ? 'ok' : ''}"></i></i><b class="num">${n(x.sets)}</b></li>`)
     .join('')}</ul><p class="note" style="margin:8px 0 0">Most people grow well on about 10 to 20 hard sets per muscle a week. The mark is 10 sets. A muscle listed second on an exercise counts half.</p></div>`;
 }
 
