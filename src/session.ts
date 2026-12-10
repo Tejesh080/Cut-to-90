@@ -191,12 +191,12 @@ const toSpare = (last: SetRow[]) => last.every((x) => (rirOf(x) ?? 0) >= 2);
  */
 export function nextStep(last: SetRow[], n: number, top: number | null, timed: boolean): string {
   const hit = hitTop(last, n, top);
-  if (hit && timed) return 'Add 10 seconds or a plate on your back.';
-  if (hit) return toSpare(last) ? 'You hit the top of the range with reps to spare: add 5 kg or two dumbbell steps.' : 'You hit the top of the range: add 2.5 kg or the next dumbbell.';
-  if (timed) return 'Hold 5 seconds longer on at least one set.';
+  if (hit && timed) return 'Aim: add 10 s or a plate on your back';
+  if (hit) return toSpare(last) ? 'Aim: add 5 kg (two dumbbell steps)' : 'Aim: add 2.5 kg (next dumbbell)';
+  if (timed) return 'Aim: hold 5 s longer on one set';
   const end = last[last.length - 1];
-  if (end && rirOf(end) === 0) return 'Same weight again and aim for one more rep. If reps keep dropping, rest a little longer.';
-  return 'Beat it by one rep on at least one set.';
+  if (end && rirOf(end) === 0) return 'Aim: same weight, one more rep. Rest longer if reps drop.';
+  return 'Aim: one more rep on any set';
 }
 
 /**
@@ -207,6 +207,25 @@ export function nextWeight(last: SetRow[], n: number, top: number | null, timed:
   if (timed || !hitTop(last, n, top)) return null;
   const kg = Math.max(0, ...last.map((x) => +x.kg || 0));
   return kg > 0 ? +(kg + (toSpare(last) ? 5 : 2.5)).toFixed(2) : null;
+}
+
+/**
+ * Last time's sets on one line: "62.5 kg × 8, 8, 7, 7 (2 reps left)". Sets in a row at the same weight share it. Reps
+ * left show once at the end when every set had the same, else beside each set ("8 (2 left)").
+ */
+export function lastText(last: SetRow[], timed: boolean): string {
+  const left = (x: SetRow) => (rirOf(x) === 3 ? '3+' : String(rirOf(x)));
+  const same = last.length > 0 && last.every((x) => rirOf(x) != null && rirOf(x) === rirOf(last[0]));
+  const parts = last.map((x, i) => {
+    const mark = !same && rirOf(x) != null ? ` (${left(x)} left)` : '';
+    const rep = timed ? `${x.r || 0} s` : String(x.r || 0);
+    const w = timed ? (+x.kg > 0 ? +x.kg : 0) : +x.kg || 0;
+    const p = last[i - 1];
+    const shares = p && (timed ? (+p.kg > 0 ? +p.kg : 0) : +p.kg || 0) === w;
+    return (shares ? rep : timed && !w ? rep : `${w} kg × ${rep}`) + mark;
+  });
+  const n = same ? rirOf(last[0]) : null;
+  return parts.join(', ') + (n != null ? ` (${left(last[0])} ${n === 1 ? 'rep' : 'reps'} left)` : '');
 }
 
 /** A done set as words: "62.5 kg × 8", or for a hold "40 s", with the weight only when some was added ("10 kg × 40 s"). */

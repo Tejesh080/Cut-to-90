@@ -74,15 +74,37 @@ describe('last time and next time on an exercise card', () => {
   it('reads a hold in seconds, not as reps of nothing', async () => {
     S.lifts.p1 = past({ plank: sets(3, '', 40) });
     const html = await show(session({ plank: empty(3) }, plank));
-    expect(html).toContain('Last time: 40 s, 40 s, 40 s.');
+    expect(html).toContain('Last: 40 s, 40 s, 40 s<br>');
     expect(html).not.toContain('0 × 40');
-    expect(html).toContain('Hold 5 seconds longer on at least one set.');
+    expect(html).toContain('Aim: hold 5 s longer on one set');
+  });
+
+  it('shares the weight across sets and says reps left once', async () => {
+    S.lifts.p1 = past({ bench: [{ kg: 62.5, r: 8, ok: 1, rir: 2 }, { kg: 62.5, r: 8, ok: 1, rir: 2 }, { kg: 62.5, r: 7, ok: 1, rir: 2 }, { kg: 62.5, r: 7, ok: 1, rir: 2 }] });
+    const html = await show(session({ bench: todo(4, 62.5) }, bench));
+    expect(html).toContain('Last: 62.5 kg × 8, 8, 7, 7 (2 reps left)<br>Aim: one more rep on any set');
+    expect(html).not.toContain('Last time');
+    expect(html).not.toContain('Beat it by');
+  });
+
+  it('keeps reps left beside each set when they differ', async () => {
+    S.lifts.p1 = past({ bench: [{ kg: 60, r: 8, ok: 1, rir: 2 }, { kg: 60, r: 7, ok: 1, rir: 0 }] });
+    const html = await show(session({ bench: todo(2, 60) }, bench));
+    expect(html).toContain('Last: 60 kg × 8 (2 left), 7 (0 left)');
+  });
+
+  it('words the first time, the buttons and the superset lines briefly', async () => {
+    const html = await show(session({ bench: todo(4, '') }, bench));
+    expect(html).toContain('First time: go light enough to have 2 reps left.');
+    expect(html).toContain('>How to<');
+    expect(html).not.toContain('How to do it');
+    expect(html).not.toContain('Reps left in you');
   });
 
   it('shows the weight added to a hold', async () => {
     S.lifts.p1 = past({ plank: sets(3, 10, 40) });
     const html = await show(session({ plank: empty(3) }, plank));
-    expect(html).toContain('Last time: 10 kg × 40 s, 10 kg × 40 s, 10 kg × 40 s.');
+    expect(html).toContain('Last: 10 kg × 40 s, 40 s, 40 s<br>');
   });
 
   it('offers the heavier weight for every set in one tap once the top of the range was reached', async () => {
@@ -334,5 +356,18 @@ describe('logging an activity for a day', () => {
     const t = activitySheet('2026-11-26', '2026-11-26');
     expect(t.body).toMatch(/name="date"[^>]*value="2026-11-26"/);
     expect(t.sub).toBe('It counts for your week');
+  });
+});
+
+describe('the exercise demo button', () => {
+  it('starts its spoken name with the words shown on it', async () => {
+    const { playerText } = await import('../src/views/train');
+    for (const [photo, online] of [[false, true], [false, false], [true, true]] as const) {
+      const t = playerText('Barbell bench press', photo, online);
+      expect((t.shown + t.sr).startsWith(t.shown)).toBe(true);
+      expect(t.sr).toContain('Barbell bench press');
+    }
+    expect(playerText('Squat', false, true).shown).toBe('Play video');
+    expect(playerText('Squat', true, true).shown).toBe('Start position');
   });
 });

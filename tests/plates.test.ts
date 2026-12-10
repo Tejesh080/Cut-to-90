@@ -14,9 +14,9 @@ describe('plate maths', () => {
     expect(plates(15)).toBeNull();
   });
   it('writes the line shown under the exercise', () => {
-    expect(plateText(100)).toBe('Each side: 25 + 15 on a 20 kg bar');
+    expect(plateText(100)).toBe('Plates each side: 25 + 15 (20 kg bar)');
     expect(plateText(20)).toBe('Just the bar');
-    expect(plateText(61)).toBe('Each side: 20 on a 20 kg bar, plus 1 kg the plates can\'t make');
+    expect(plateText(61)).toBe('Plates each side: 20 (20 kg bar), plus 1 kg the plates can\'t make');
     expect(plateText(21)).toBe('Just the bar, plus 1 kg the plates can\'t make');
     expect(plateText(15)).toBe('Less than the 20 kg bar');
   });
@@ -41,7 +41,7 @@ describe('warm-up sets', () => {
     expect(warmups(0)).toEqual([]);
   });
   it('writes the line shown before the first set', () => {
-    expect(warmupText(100)).toBe('Warm up: 20 × 10, 40 × 5, 60 × 3, 80 × 2');
+    expect(warmupText(100)).toBe('Warm up: 20 kg × 10, 40 × 5, 60 × 3, 80 × 2');
     expect(warmupText(30)).toBe('');
   });
 });
