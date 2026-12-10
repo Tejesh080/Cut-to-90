@@ -17,7 +17,7 @@ import { syncReminders } from './views/remind';
 import { loadState, requestPersist } from './state';
 import { loadTester } from './tester';
 import { selectOnFocus, setCurrency, today } from './util';
-import './views/today';
+import { onTabTap } from './views/today';
 import './views/food';
 import './views/foodlog';
 import { syncSteps } from './views/steps';
@@ -32,6 +32,8 @@ import './views/recipe';
 import './views/pro';
 
 document.addEventListener('click', (e) => {
+  const link = (e.target as HTMLElement).closest<HTMLElement>('.tabs a, .gear');
+  if (link) onTabTap(link.dataset.k ?? (link.classList.contains('gear') ? 'settings' : ''));
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
   if (!el || (el as HTMLButtonElement).disabled) return;
   const fn = ACT[el.dataset.act!];
