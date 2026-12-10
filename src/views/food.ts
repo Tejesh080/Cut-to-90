@@ -11,17 +11,19 @@ import { META, NKEYS, fmtAmount, microAmount, val, type NKey, type NVec } from '
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
 import { $, addDays, dayLabel, esc, fmt, num, plusSvg, sig, today, uid } from '../util';
 import { logged } from '../feedback';
+import { flashLater } from '../motion';
 import { showDay, viewDay } from './today';
 
 type Mode = 'search' | 'detail' | 'custom' | 'quick' | 'scan' | 'swap';
-const F = { mode: 'search' as Mode, slot: 'b' as Slot, date: '', q: '', sel: null as Food | null, grams: 100, msg: '', added: [] as string[] };
+const tickSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const F = { mode: 'search' as Mode, slot: 'b' as Slot, date: '', q: '', sel: null as Food | null, grams: 100, msg: '', added: [] as string[], marks: {} as Record<string, number>, markOf: {} as Record<string, string> };
 let results: Food[] = [];
 /** "Most used" and recents in the order they had when the sheet opened, so rows stay put while adding. */
 const quick = frozenQuickList();
 let dbError = false;
 
 export function openLog(slot: Slot, date = today()) {
-  Object.assign(F, { mode: 'search', slot, date, q: '', sel: null, msg: '', added: [] });
+  Object.assign(F, { mode: 'search', slot, date, q: '', sel: null, msg: '', added: [], marks: {}, markOf: {} });
   quick.reset();
   openSheet('food');
   focusSoon('#fq');
@@ -72,13 +74,32 @@ function landOnDay() {
 const slotChips = (act = 'fslot') =>
   `<div class="chips wrapc" role="group" aria-label="Meal">${SLOTS.map((s) => `<button class="chip" data-act="${act}" data-k="${s}" aria-pressed="${s === F.slot}">${SLOT_NAME[s]}</button>`).join('')}</div>`;
 
+/** Remembers which food an added entry was, so its row can say Added (or Added 2) while the sheet stays open. */
+function mark(entryId: string, f: Food) {
+  F.added.push(entryId);
+  const k = String(f.id);
+  F.markOf[entryId] = k;
+  F.marks[k] = (F.marks[k] ?? 0) + 1;
+}
+const unmark = (entryId: string) => {
+  const k = F.markOf[entryId];
+  if (k === undefined) return;
+  delete F.markOf[entryId];
+  if (--F.marks[k] <= 0) delete F.marks[k];
+};
+
 function foodRow(f: Food, i: number) {
   // A food logged before is offered at the amount eaten last time; a new one at its usual portion.
   const g = lastGrams(S.used, f),
     v = forGrams(f, g),
     por = usedBefore(S.used, f) ? `${esc(amountSaid(f, g))}` : f.portions[0] ? esc(f.portions[0][0]) : '100 g';
+  const n = F.marks[String(f.id)] ?? 0,
+    word = n > 1 ? `Added ${n}` : 'Added';
+  const add = n
+    ? `<button class="radd done" data-act="fquick" data-k="${i}" data-f="${esc(String(f.id))}" aria-label="${word}: add ${esc(f.name)} again">${tickSvg}<span>${word}</span></button>`
+    : `<button class="radd" data-act="fquick" data-k="${i}" data-f="${esc(String(f.id))}" aria-label="Add ${por} of ${esc(f.name)} now">${plusSvg}</button>`;
   // The row opens the amount screen; the + beside it adds the usual portion straight away.
-  return `<div class="rq"><button class="ri" data-act="fpick" data-k="${i}"><b>${dietMark(f)}${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</b><small>${rowTag(f)}${por} · ${Math.round(val(v, 'protein'))} g protein</small><span class="num">${fmt(val(v, 'kcal'))}<small style="display:block;font-size:var(--fs-label);font-weight:500">kcal</small></span></button><button class="radd" data-act="fquick" data-k="${i}" aria-label="Add ${por} of ${esc(f.name)} now">${plusSvg}</button></div>`;
+  return `<div class="rq"><button class="ri" data-act="fpick" data-k="${i}"><b>${dietMark(f)}${esc(f.name)}${f.brand ? ` <small>${esc(f.brand)}</small>` : ''}</b><small>${rowTag(f)}${por} · ${Math.round(val(v, 'protein'))} g protein</small><span class="num">${fmt(val(v, 'kcal'))}<small style="display:block;font-size:var(--fs-label);font-weight:500">kcal</small></span></button>${add}</div>`;
 }
 
 /** What has been added since the sheet opened, with a way out and a way back. */
@@ -396,7 +417,7 @@ act({
     if (!F.sel || !(F.grams > 0)) return toast('Enter an amount');
     const { sel, grams, date, slot } = F;
     landOnDay();
-    logged(date, () => F.added.push(logFood(date, slot, sel, grams).id), `Added to ${where()}`);
+    logged(date, () => mark(logFood(date, slot, sel, grams).id, sel), `Added to ${where()}`);
     save();
     render(true);
     F.q = '';
@@ -412,7 +433,7 @@ act({
     const g = lastGrams(S.used, f);
     const por = usedBefore(S.used, f) ? `${fmt(g)} g` : (f.portions[0]?.[0] ?? '100 g');
     landOnDay();
-    logged(date, () => F.added.push(logFood(date, slot, f, g).id), `Added ${por} to ${where()}`);
+    logged(date, () => mark(logFood(date, slot, f, g).id, f), `Added ${por} to ${where()}`);
     save();
     // After a search, the next food is another search: empty the box and put the cursor back in it.
     const searched = !!F.q.trim();
@@ -420,10 +441,12 @@ act({
     render(true);
     renderSheet();
     if (searched) focusSoon('#fq');
+    flashLater(() => [document.querySelector(`#fres [data-act="fquick"][data-f="${CSS.escape(String(f.id))}"]`)?.closest('.rq')]);
   },
   fundo() {
     const id = F.added.pop();
     if (!id) return;
+    unmark(id);
     removeEntry(id);
     save();
     render(true);
