@@ -580,6 +580,9 @@ await step('backup share sheet', async () => {
 await seen('light tabs, session, settings');
 
 // ---------- 9. Dark mode: switched while open, then a fresh start ----------
+// On 10 December the Android 35 emulator froze at this switch, straight after the backup share sheet. Let it
+// settle first; the switch itself still happens with the app open, because that is what people do.
+await settle('before the dark mode switch');
 await step('dark live switch', async () => {
   await go('today');
   await sh('cmd uimode night yes');
