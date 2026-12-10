@@ -58,7 +58,6 @@ import { EX, sameAsDefault, topOfRange, type Prescription } from '../data/workou
 import { weekMuscleSets } from '../muscles';
 import { isBarbell, plateText, warmupText } from '../plates';
 import { askRestAlerts, haptic, isNative } from '../native';
-import { stepGoal } from '../steps';
 import { videoSrc } from '../video';
 
 const openEx = new Set<string>();
@@ -121,21 +120,20 @@ export function vTrain() {
   <div class="wk tw" role="list" aria-label="This week">${trainWeek(d, days, did, firstDay(d))
     .map((w) => `<div role="listitem" class="${w.now ? 'now' : ''}" aria-label="${w.label}">${w.letter}<span class="r ${w.cls}">${w.cls === 'did' ? tickSvg : w.day}</span></div>`)
     .join('')}</div>
-  <p class="note">Ringed days are gym days. ${doneN} of ${days.length} sessions done this week.</p>
+  <p class="note">${doneN} of ${days.length} workouts this week</p>
   <div class="card nextup"><span class="upill">Up next</span><h2>${esc(next.n)}</h2><p class="note" style="margin:0">${esc(next.t)} · ${next.x.length} exercises${est ? ` · ${est}` : ''}</p>
   ${exl(nd)}<div class="row" style="margin-top:10px">${goBtn(nd, true)}<button class="ghost" data-act="progedit" data-k="${esc(nd)}" aria-label="Edit ${esc(next.n)}">Edit</button></div></div>
   ${muscleCard(d)}
-  <div class="card actcard"><span><b>Did something else?</b><small>A walk, a run, a sport or a home workout counts for your week too.</small></span><button class="ghost" data-act="actopen">Log it</button></div>
-  <div class="sec"><h2>The rotation</h2><small>Miss a day and the next one waits</small></div>
+  <div class="card actcard"><span><b>Other activity</b></span><button class="ghost" data-act="actopen">Log a walk or sport</button></div>
+  <div class="sec"><h2>Coming up</h2></div>
   <div class="stack12">${p.order
     .filter((k) => k !== nd)
     .map((k) => `<details class="card sesd"><summary><span><b>${esc(p.s[k].n)}</b><small>${esc(p.s[k].t)} · ${p.s[k].x.length} exercises</small></span></summary>${exl(k)}<div class="row" style="margin-top:10px">${goBtn(k, false)}<button class="ghost" data-act="progedit" data-k="${esc(k)}" aria-label="Edit ${esc(p.s[k].n)}">Edit</button></div></details>`)
     .join('')}</div>
   <div class="card" style="margin-top:12px"><h3>Your programme</h3>
-  <p class="note">Change any session or add your own. Workouts you already did keep the name and exercises they were done with.</p>
-  <div class="row"><button class="ghost" data-act="progadd">${plusSvg}Add a session</button>${sameAsDefault(S.prog) ? '' : `<button class="ghost danger" data-act="progreset">${isArmed('progreset') ? 'Tap again to reset' : 'Reset to default'}</button>`}</div></div>
-  <div class="card" style="margin-top:12px"><h3>How each session runs</h3><ul class="cues"><li>Warm up 5 minutes on the bike, then 2 lighter ramp-up sets on the first lift.</li><li>Leave 1 to 2 reps in the tank on every set.</li><li>When every set hits the top of the rep range, add 2.5 kg (or the next dumbbell) next time.</li><li>Finish with a 10 to 15 minute incline walk at 10 to 12% and about 5 km/h.</li><li>Walk your ${fmt(stepGoal(S.prefs))} steps on rest days.</li></ul>
-  <p class="note">New to lifting, injured, or managing a health condition? Get a trainer or physio to check your technique first.</p></div></section>`;
+  <div class="row"><button class="ghost" data-act="progadd">${plusSvg}Add a workout</button>${sameAsDefault(S.prog) ? '' : `<button class="ghost danger" data-act="progreset">${isArmed('progreset') ? 'Tap again to reset' : 'Reset to default'}</button>`}</div></div>
+  <div class="card" style="margin-top:12px"><h3>How a workout runs</h3><ul class="cues"><li>Warm up: 5 min bike, then 2 light sets</li><li>Stop each set with 1 to 2 reps left</li><li>All sets at the top of the range: add 2.5 kg next time</li><li>Finish: 10 to 15 min incline walk</li></ul>
+  <p class="note">New to lifting, injured or have a health condition? Ask a trainer or physio to check your form first.</p></div></section>`;
 }
 
 const elapsed = (t0: number, now = Date.now()) => Math.max(1, Math.floor((now - t0) / 60000));
@@ -192,7 +190,7 @@ function muscleCard(d: string) {
   const n = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
   return `<div class="card musc"><h3>Sets per muscle this week</h3><ul>${w
     .map((x) => `<li><span>${x.m}</span><i class="msbar" aria-hidden="true"><i style="width:${Math.min(100, (x.sets / 20) * 100).toFixed(0)}%" class="${x.sets >= 10 ? 'ok' : ''}"></i></i><b class="num">${n(x.sets)}</b></li>`)
-    .join('')}</ul><p class="note" style="margin:8px 0 0">Most people grow well on about 10 to 20 hard sets per muscle a week. The mark is 10 sets. A muscle listed second on an exercise counts half.</p></div>`;
+    .join('')}</ul><p class="note" style="margin:8px 0 0">Aim for 10 to 20 sets a week. The line marks 10. A muscle listed second counts half.</p></div>`;
 }
 
 /** "Superset: go straight to Rope pushdown" or "Superset: rest after this one" for an exercise in a pair. */
@@ -278,7 +276,7 @@ view('train', vTrain, undefined, () => {
   const s = S.active ? S.lifts[S.active] : null;
   if (!s) {
     const n = programme().order.length;
-    return { sub: `${n} ${n === 1 ? 'session' : 'sessions'} on rotation`, title: 'Training' };
+    return { sub: `${n} ${n === 1 ? 'workout' : 'workouts'}, done in order`, title: 'Training' };
   }
   const t = programme().s[s.day]?.t;
   return {
@@ -380,7 +378,7 @@ sheetView('done', () => {
 });
 
 // ---------- another activity: a walk, a run, a sport, a home workout ----------
-const ACTIVITIES = ['Walk', 'Run', 'Cycling', 'Cricket', 'Badminton', 'Football', 'Swim', 'Yoga', 'Home workout'];
+const ACTIVITIES = ['Walk', 'Run', 'Cycle', 'Cricket', 'Badminton', 'Football', 'Swim', 'Yoga', 'Home workout'];
 let actDate = '';
 /** Opens the activity sheet for a day: today from Train, the day being looked at from the + menu. */
 export function openActivity(date = today()) {
@@ -394,7 +392,7 @@ export function activitySheet(date: string, t = today()) {
     title: 'Log an activity',
     sub: day ? `${day} · It counts for your week` : 'It counts for your week',
     body: `<form data-form="actsave" class="form"><div class="chips full" role="group" aria-label="Activity">${ACTIVITIES.map((a) => `<button type="button" class="chip" data-act="actpick" data-k="${a}">${a}</button>`).join('')}</div>
-    <label class="full">What did you do?<input name="name" maxlength="40" required autocomplete="off" placeholder="e.g. Walk"></label>
+    <label class="full">What did you do?<input name="name" maxlength="40" required autocomplete="off" placeholder="Or type your own"></label>
     <label>Minutes<input name="min" type="text" inputmode="numeric" maxlength="3" required autocomplete="off" placeholder="45"></label>
     <label>Day<input name="date" type="date" min="${addDays(t, -EDIT_DAYS_BACK)}" max="${t}" value="${esc(date)}" required></label>
     <button class="btn wide full">Save</button></form>`,
@@ -509,33 +507,33 @@ let pchg: string | null = null;
 export function progSheet(k: string) {
   const p = programme(),
     ses = p.s[k];
-  if (!ses) return { title: 'Edit session', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
+  if (!ses) return { title: 'Edit workout', body: '<button class="btn wide" data-act="closesheet">Done</button>' };
   const i = p.order.indexOf(k);
   const rows = ses.x
     .map(([key, sets, reps, rest, ss], j) => {
       const e = exOf(key),
         ek = esc(key),
         nx = ses.x[j + 1];
-      const pair = nx ? `<button class="link sslink" data-act="xpair" data-k="${ek}" aria-pressed="${ss === 1}">${ss === 1 ? `Done as a superset with ${esc(exOf(nx[0]).n)}. Undo` : `Do as a superset with ${esc(exOf(nx[0]).n)}`}</button>` : '';
+      const pair = nx ? `<button class="link sslink" data-act="xpair" data-k="${ek}" aria-pressed="${ss === 1}">${ss === 1 ? `Superset with ${esc(exOf(nx[0]).n)} · Undo` : 'Superset with next'}</button>` : '';
       return `<div class="pex${ss === 1 ? ' ss' : ''}"><div class="pexh"><b>${esc(e.n)}</b><small>${j + 1} of ${ses.x.length}</small></div>
     <div class="pexf">
       <label>Sets<input type="number" inputmode="numeric" min="1" max="20" value="${sets}" data-prog="${ek}|sets" aria-label="Sets of ${esc(e.n)}"></label>
       <label>Reps<input type="text" maxlength="20" value="${esc(reps)}" data-prog="${ek}|reps" aria-label="Rep range for ${esc(e.n)}" placeholder="8-12"></label>
-      <label>Rest s<input type="number" inputmode="numeric" min="0" max="600" step="15" value="${rest}" data-prog="${ek}|rest" aria-label="Rest seconds after ${esc(e.n)}"></label>
+      <label>Rest (s)<input type="number" inputmode="numeric" min="0" max="600" step="15" value="${rest}" data-prog="${ek}|rest" aria-label="Rest seconds after ${esc(e.n)}"></label>
     </div>
-    <div class="row exacts"><button class="ghost" data-act="xmove" data-k="${ek}|-1" ${j === 0 ? 'disabled' : ''} aria-label="Up: move ${esc(e.n)} earlier">Up</button><button class="ghost" data-act="xmove" data-k="${ek}|1" ${j === ses.x.length - 1 ? 'disabled' : ''} aria-label="Down: move ${esc(e.n)} later">Down</button><button class="ghost" data-act="pexchg" data-k="${ek}" aria-label="Change ${esc(e.n)}: swap or remove it">Change</button></div>${pair}</div>`;
+    <div class="row exacts"><button class="ghost" data-act="xmove" data-k="${ek}|-1" ${j === 0 ? 'disabled' : ''} aria-label="Move up: ${esc(e.n)} earlier">Move up</button><button class="ghost" data-act="xmove" data-k="${ek}|1" ${j === ses.x.length - 1 ? 'disabled' : ''} aria-label="Move down: ${esc(e.n)} later">Move down</button><button class="ghost" data-act="pexchg" data-k="${ek}" aria-label="Change ${esc(e.n)}: swap or remove it">Change</button></div>${pair}</div>`;
     })
     .join('');
   return {
     title: esc(ses.n),
-    sub: `Session ${i + 1} of ${p.order.length}`,
+    sub: `Workout ${i + 1} of ${p.order.length}`,
     body: `<div class="progedit">
     <form data-form="prename" class="form"><label class="full">Name<input name="name" maxlength="40" autocomplete="off" value="${esc(ses.n)}" required></label><button class="ghost wide full">Save name</button></form>
     ${ses.x.length ? '' : '<p class="note" style="margin:12px 0 0">No exercises yet. Add the first one below.</p>'}${rows}
     <button class="ghost wide exadd" data-act="pexadd" style="margin-top:10px">${plusSvg}Add an exercise</button>
-    <div class="row exacts" style="margin-top:14px"><button class="ghost" data-act="smove" data-k="-1" ${i === 0 ? 'disabled' : ''}>Move earlier</button><button class="ghost" data-act="smove" data-k="1" ${i === p.order.length - 1 ? 'disabled' : ''}>Move later</button></div>
-    ${p.order.length > 1 ? `<button class="ghost wide danger" data-act="progsdel" style="margin-top:10px">${isArmed('progsdel') ? 'Tap again to remove this session' : 'Remove this session'}</button>` : ''}
-    <p class="note" style="margin:12px 0 0">Changes apply from the next workout. Workouts you already did keep what they were done with.</p>
+    <div class="row exacts" style="margin-top:14px"><button class="ghost" data-act="smove" data-k="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move up: ${esc(ses.n)} earlier in the order">Move up</button><button class="ghost" data-act="smove" data-k="1" ${i === p.order.length - 1 ? 'disabled' : ''} aria-label="Move down: ${esc(ses.n)} later in the order">Move down</button></div>
+    ${p.order.length > 1 ? `<button class="ghost wide danger" data-act="progsdel" style="margin-top:10px">${isArmed('progsdel') ? 'Tap again to remove this workout' : 'Remove this workout'}</button>` : ''}
+    <p class="note" style="margin:12px 0 0">Changes start from your next workout. Past workouts stay as they were.</p>
   </div>`,
   };
 }
@@ -548,7 +546,7 @@ function progExchangeSheet() {
   return {
     title: pchg ? `Change ${esc(exOf(pchg).n)}` : 'Add an exercise',
     sub: pchg ? `${esc(ses.n)} changes from the next workout` : `It goes at the end of ${esc(ses.n)}`,
-    body: exchangeBody(ses.x, pchg, { to: 'pexto', drop: 'pexdrop', own: 'pexown' }, 'Remove from this session'),
+    body: exchangeBody(ses.x, pchg, { to: 'pexto', drop: 'pexdrop', own: 'pexown' }, 'Remove from this workout'),
   };
 }
 sheetView('pexchange', progExchangeSheet);
@@ -557,7 +555,7 @@ sheetView('pexchange', progExchangeSheet);
 function useProgExercise(k: string) {
   const was = pchg;
   const ok = was ? progSwapExercise(progEdit, was, k) : progAddExercise(progEdit, k);
-  if (!ok) return toast('That exercise is already in this session');
+  if (!ok) return toast('That exercise is already in this workout');
   save();
   openSheet('prog'); // replaces the picker, so the edited list is straight away in front of the finger
   render(true); // and the Train screen behind it stays true, so closing the sheet shows the change
@@ -578,7 +576,7 @@ act({
     save();
     openSheet('prog');
     render(true); // the new session's card appears on the Train screen behind the sheet
-    toast('Session added. Give it a name and exercises.');
+    toast('Workout added. Give it a name and exercises.');
   },
   progreset() {
     if (!arm('progreset', drawTab('train', '[data-act="progreset"]'))) return;
@@ -619,8 +617,8 @@ act({
   },
   progsdel() {
     if (!arm('progsdel', drawSheet('prog', '[data-act="progsdel"]'))) return;
-    const name = programme().s[progEdit]?.n ?? 'The session';
-    if (!progRemoveSession(progEdit)) return toast('A workout from this session is in progress');
+    const name = programme().s[progEdit]?.n ?? 'The workout';
+    if (!progRemoveSession(progEdit)) return toast('This workout is in progress. Finish it first.');
     save();
     closeSheet();
     render(true);
@@ -639,23 +637,23 @@ act({
   pexdrop() {
     if (!pchg) return;
     const name = exOf(pchg).n;
-    if (!progRemoveExercise(progEdit, pchg)) return toast('A session keeps at least one exercise');
+    if (!progRemoveExercise(progEdit, pchg)) return toast('A workout keeps at least one exercise');
     pchg = null;
     save();
     openSheet('prog');
     render(true);
-    toast(`${name} removed from this session`);
+    toast(`${name} removed from this workout`);
   },
 });
 
 forms({
   prename(f) {
     const n = String(new FormData(f).get('name') || '');
-    if (!progRename(progEdit, n)) return toast('Type a name for this session');
+    if (!progRename(progEdit, n)) return toast('Type a name for this workout');
     save();
     renderSheet(); // the sheet's title shows the new name
     render(true); // and so does the card behind it
-    toast('Session renamed');
+    toast('Workout renamed');
   },
   pexown(f) {
     const k = customKey(String(new FormData(f).get('name') || ''));

@@ -185,12 +185,36 @@ describe('after a set is ticked', () => {
 });
 
 describe('the Train screen between workouts', () => {
-  it('asks for the person’s own step goal on rest days', async () => {
+  it('uses the short copy and drops the explanations', async () => {
     const { vTrain } = await import('../src/views/train');
-    S.prefs.stepGoal = 8000;
     const html = vTrain();
-    expect(html).toContain('8,000 steps');
-    expect(html).not.toContain('10,000');
+    expect(html).toContain('0 of 4 workouts this week');
+    expect(html).not.toContain('Ringed days');
+    expect(html).not.toContain('sessions done');
+    expect(html).toContain('<h2>Coming up</h2>');
+    expect(html).not.toContain('The rotation');
+    expect(html).not.toContain('Miss a day');
+    expect(html).toContain('<b>Other activity</b>');
+    expect(html).toContain('Log a walk or sport');
+    expect(html).not.toContain('Did something else');
+    expect(html).not.toContain('counts for your week too');
+    expect(html).not.toContain('Change any session or add your own');
+    expect(html).toContain('<h3>How a workout runs</h3>');
+    expect(html).toContain('Warm up: 5 min bike, then 2 light sets');
+    expect(html).toContain('Stop each set with 1 to 2 reps left');
+    expect(html).toContain('All sets at the top of the range: add 2.5 kg next time');
+    expect(html).toContain('Finish: 10 to 15 min incline walk');
+    expect(html).not.toContain('steps on rest days');
+    expect(html).toContain('New to lifting, injured or have a health condition? Ask a trainer or physio to check your form first.');
+  });
+  it('says the weekly set aim in one short line', async () => {
+    const { vTrain } = await import('../src/views/train');
+    const { today } = await import('../src/util');
+    const ok = (): SetRow[] => [{ kg: 60, r: 8, ok: 1 }, { kg: 60, r: 8, ok: 1 }];
+    S.lifts = { s1: { ...session({ bench: ok() }), date: today(), done: 1 } };
+    const html = vTrain();
+    expect(html).toContain('Aim for 10 to 20 sets a week. The line marks 10. A muscle listed second counts half.');
+    expect(html).not.toContain('Most people grow well');
   });
   it('says how long the next session takes from its own sets and rests, not a fixed hour', async () => {
     const { vTrain } = await import('../src/views/train');
@@ -369,5 +393,32 @@ describe('the exercise demo button', () => {
     }
     expect(playerText('Squat', false, true).shown).toBe('Play video');
     expect(playerText('Squat', true, true).shown).toBe('Start position');
+  });
+});
+
+describe('the programme editor and activity sheet text', () => {
+  it('uses Rest (s), Move up and Move down, and the short superset and note lines', async () => {
+    const { progSheet, activitySheet } = await import('../src/views/train');
+    const b = progSheet('UA').body;
+    expect(b).toContain('Rest (s)');
+    expect(b).not.toContain('Rest s<');
+    expect(b).toContain('>Move up</button>');
+    expect(b).toContain('>Move down</button>');
+    expect(b).not.toContain('Move earlier');
+    expect(b).not.toContain('Move later');
+    expect(b).toContain('Superset with next');
+    expect(b).not.toContain('Do as a superset');
+    expect(b).toContain('Changes start from your next workout. Past workouts stay as they were.');
+    for (const m of b.matchAll(/data-act="[xs]move"[^>]*aria-label="([^"]*)">([^<]*)</g)) expect(m[1].startsWith(m[2])).toBe(true);
+    // The workout's own Move up and Move down name the workout, so they differ from the exercises' buttons.
+    expect([...b.matchAll(/data-act="smove"[^>]*aria-label="([^"]*)"/g)].map((m) => m[1])).toEqual(['Move up: Upper A earlier in the order', 'Move down: Upper A later in the order']);
+    // One name per thing: a workout, never a session.
+    expect(progSheet('UA').sub).toBe('Workout 1 of 4');
+    expect(b).not.toMatch(/session/i);
+    const a = activitySheet('2026-11-26', '2026-11-26').body;
+    expect(a).toContain('placeholder="Or type your own"');
+    expect(a).not.toContain('e.g. Walk');
+    expect(a).toContain('>Cycle<');
+    expect(a).not.toContain('Cycling');
   });
 });
