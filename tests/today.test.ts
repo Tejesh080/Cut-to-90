@@ -721,7 +721,9 @@ describe('Progress, check-in, weight, steps and water copy', () => {
     const { checkinCard } = await import('../src/views/checkin');
     S.targets.kcal = 2240;
     const h = checkinCard(ck({ k: 'raise', to: 2390 }));
-    expect(h).toContain('kcal a day (target 2,240)');
+    expect(h).toContain('<span class="sbu"> kcal</span><small class="sbl">a day (target 2,240)</small>');
+    expect(h).toContain('<span class="sbu"> of 7</span>');
+    expect(h).not.toContain('/7');
     expect(h).toContain('days at protein target');
     expect(h).toContain('Weight 84.7 kg, down 1.1 kg on last week');
     expect(h).toContain("You're losing over 1.2 kg a week, which can cost muscle. Eat about 150 kcal more a day.");

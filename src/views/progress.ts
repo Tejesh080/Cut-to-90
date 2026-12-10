@@ -13,6 +13,7 @@ import { val } from '../nutrients';
 import { $, DAYS, addDays, esc, fmt, nice, num, parseDate, signedKg, sum, today } from '../util';
 import { EX, MAIN_LIFTS, e1rm } from '../data/workouts';
 import { checkIn, checkinCard } from './checkin';
+import { statBlock, statGrid } from './statblock';
 import { openWeight } from './weight';
 
 /** `warnings` is off when the weekly check-in is showing, which gives the same advice. */
@@ -28,7 +29,7 @@ export function weightCard(warnings = true) {
       rate = weeklyRate(es);
     const gd = goalDate(es, p.goalKg);
     const proj = gd.kind === 'date' ? nice(gd.date, true) : gd.kind === 'reached' ? 'Goal reached' : gd.kind === 'flat' ? 'not trending down yet' : 'after about 2 weeks of weigh-ins';
-    stats = `<div class="stats"><div class="stat"><b>${signedKg(-lost)} kg</b><small>since start (${p.startKg} kg)</small></div><div class="stat"><b>${Math.max(0, cur - p.goalKg).toFixed(1)} kg</b><small>to goal (${p.goalKg} kg)</small></div><div class="stat"><b>${rate == null ? '-' : `${signedKg(rate, 2)} kg`}</b><small>a week</small></div></div><p class="note">${gd.kind === 'reached' ? '' : gd.kind === 'date' ? 'On pace for ' : 'Goal date: '}<b>${proj}</b></p>`;
+    stats = `${statGrid([statBlock(signedKg(-lost), 'kg', `since start (${p.startKg} kg)`), statBlock(Math.max(0, cur - p.goalKg).toFixed(1), 'kg', `to goal (${p.goalKg} kg)`), statBlock(rate == null ? '\u2013' : signedKg(rate, 2), rate == null ? '' : 'kg', 'a week')])}<p class="note">${gd.kind === 'reached' ? '' : gd.kind === 'date' ? 'On pace for ' : 'Goal date: '}<b>${proj}</b></p>`;
     if (warnings && rate != null && rate < -1.2) warn = `<div class="warn">You're losing over 1.2 kg a week, which can cost muscle. Eat about 150 kcal more a day.</div>`;
     const st = stalled(es);
     if (warnings && st) warn = `<div class="warn">No real change in 3 weeks (${st.from.toFixed(1)} to ${st.to.toFixed(1)} kg). Weigh your rice and oil for a few days, or eat 150 kcal less.</div>`;

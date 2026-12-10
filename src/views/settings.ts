@@ -5,6 +5,7 @@ import { backupSummary, defaultState, isValidBackup, migrate, type BackupSummary
 import { haptic, isNative, saveText, setHaptics } from '../native';
 import { setCrashReports } from '../crash';
 import { $, DAYS, esc, fmt, nice, num, setCurrency, today } from '../util';
+import { statBlock, statGrid } from './statblock';
 
 declare const __APP_VERSION__: string;
 const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
@@ -77,7 +78,7 @@ function targetPreview(p: Profile | string, inUse?: Targets) {
       : slow
         ? `${fmt(t.kcal)} kcal is the lowest Cals and Reps suggests, so expect about ${slow} kg a week. More steps or a more active routine will speed that up.`
         : `At ${fmt(t.kcal)} kcal and this activity level, your weight may barely move. Walking more is the way to speed it up.`;
-  return `${lead}<div class="nutri"><div><b>${fmt(t.kcal)}</b><small>kcal</small></div><div><b>${t.protein}</b><small>protein g</small></div><div><b>${t.carbs}</b><small>carbs g</small></div><div><b>${t.fat}</b><small>fat g</small></div></div>
+  return `${lead}${statGrid([statBlock(fmt(t.kcal), 'kcal', 'calories'), statBlock(String(t.protein), 'g', 'protein'), statBlock(String(t.carbs), 'g', 'carbs'), statBlock(String(t.fat), 'g', 'fat')])}
   <p class="note">Your body burns about ${fmt(t.tdee)} kcal a day (resting ${fmt(t.bmr)}). ${pace} Protein is set at 2 g per kg of goal weight to protect muscle.</p>${
     kept ? `<button type="button" class="ghost wide" data-act="userecalc" style="margin-top:12px">Use ${fmt(t.kcal)} kcal from my profile</button>` : ''
   }`;

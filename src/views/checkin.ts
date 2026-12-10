@@ -3,7 +3,8 @@ import { retarget, weekCheckIn, type Advice, type CheckIn } from '../checkin';
 import { dayTotals, sessions, wEntries } from '../logic';
 import { haptic } from '../native';
 import { kcalFloor, val } from '../nutrients';
-import { MON, fmt, parseDate, tickSvg, today } from '../util';
+import { MON, fmt, parseDate, today } from '../util';
+import { statBlock, statGrid } from './statblock';
 
 // The weekly check-in card at the top of Progress. It appears once there is at least a week of history.
 
@@ -56,8 +57,7 @@ function adviceHtml(a: Advice, c: CheckIn) {
   }
 }
 
-const tile = (big: string, label: string, hit: boolean) =>
-  `<div class="${hit ? 'hit' : ''}"><b class="num">${big}</b><small>${hit ? tickSvg : ''}${label}</small></div>`;
+const tile = (num: string, unit: string, label: string, hit: boolean) => statBlock(num, unit, label, { hit });
 
 export function checkinCard(c: CheckIn) {
   const T = S.targets;
@@ -67,12 +67,12 @@ export function checkinCard(c: CheckIn) {
       : `Weight ${c.wNow.toFixed(1)} kg${c.wChange == null ? '' : Math.abs(c.wChange) < 0.05 ? ', same as last week' : `, ${c.wChange < 0 ? 'down' : 'up'} ${Math.abs(c.wChange).toFixed(1)} kg on last week`}`;
   return `<div class="card ckin" style="margin-top:12px">
   <div class="ckh"><h3>Weekly check-in</h3><small class="num">${range(c.from, c.to)}</small></div>
-  <div class="ckgrid">
-  ${tile(`${c.logged}<span>/7</span>`, 'days logged', c.logged >= 5)}
-  ${tile(c.avgKcal == null ? '-' : fmt(c.avgKcal), `kcal a day (target ${fmt(T.kcal)})`, c.avgKcal != null && Math.abs(c.avgKcal - T.kcal) <= T.kcal * 0.1)}
-  ${tile(`${c.proteinDays}<span>/7</span>`, 'days at protein target', c.proteinDays >= 5)}
-  ${c.planned ? tile(`${c.workouts}<span>/${c.planned}</span>`, 'workouts', c.workouts >= c.planned) : tile(String(c.workouts), 'workouts', false)}
-  </div>
+  ${statGrid([
+    tile(String(c.logged), 'of 7', 'days logged', c.logged >= 5),
+    tile(c.avgKcal == null ? '\u2013' : fmt(c.avgKcal), c.avgKcal == null ? '' : 'kcal', `a day (target ${fmt(T.kcal)})`, c.avgKcal != null && Math.abs(c.avgKcal - T.kcal) <= T.kcal * 0.1),
+    tile(String(c.proteinDays), 'of 7', 'days at protein target', c.proteinDays >= 5),
+    c.planned ? tile(String(c.workouts), `of ${c.planned}`, 'workouts', c.workouts >= c.planned) : tile(String(c.workouts), '', 'workouts', false),
+  ])}
   <p class="ckw">${w}</p>
   <div class="ckadv">${adviceHtml(c.advice, c)}</div></div>`;
 }
