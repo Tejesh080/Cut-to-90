@@ -40,17 +40,17 @@ function adviceHtml(a: Advice, c: CheckIn) {
   const T = S.targets.kcal;
   switch (a.k) {
     case 'log':
-      return `<p>Log food on at least 4 days this week, and next week's check-in can tell you whether your target is working.</p>`;
+      return `<p>Log food on 4 or more days to get advice next week.</p>`;
     case 'over':
-      return `<p>You averaged ${fmt(a.by)} kcal a day over your target. Aim to land near ${fmt(T)} for a week before changing anything.</p>`;
+      return `<p>About ${fmt(a.by)} kcal over target a day. Stay near ${fmt(T)} for a week first.</p>`;
     case 'wait':
-      return `<p>Your target changed recently. Give it until ${short(a.until)} to show in your weight before changing it again.</p>`;
+      return `<p>Target changed recently. Give it until ${short(a.until)}.</p>`;
     case 'raise':
-      return `<p>You're losing more than 1.2 kg a week, fast enough to cost muscle. Eating 150 kcal more a day should slow it a little.</p><button class="btn wide" data-act="ckset" data-k="${a.to}">Raise target to ${fmt(a.to)} kcal</button>`;
+      return `<p>You're losing over 1.2 kg a week, which can cost muscle. Eat about 150 kcal more a day.</p><button class="btn wide" data-act="ckset" data-k="${a.to}">Raise target to ${fmt(a.to)} kcal</button>`;
     case 'lower':
-      return `<p>Your 7-day average has barely moved in 3 weeks. Check portions by weighing rice and oil for a few days, or eat 150 kcal less a day.</p><button class="btn wide" data-act="ckset" data-k="${a.to}">Lower target to ${fmt(a.to)} kcal</button>`;
+      return `<p>No real change in 3 weeks. Weigh your rice and oil for a few days, or eat 150 kcal less.</p><button class="btn wide" data-act="ckset" data-k="${a.to}">Lower target to ${fmt(a.to)} kcal</button>`;
     case 'floor':
-      return `<p>Your weight has barely moved in 3 weeks and your target is already the lowest the app suggests. Add a daily walk or more steps instead of eating less, and check portions by weighing rice and oil.</p>`;
+      return `<p>No real change in 3 weeks, and your target is already the lowest Cals and Reps suggests. Walk more rather than eat less.</p>`;
     default:
       return `<p>${c.wChange != null && c.wChange > 0.3 ? 'One week up is often water or salt. Keep the same target and look again next week.' : 'On track. Keep the same target this week.'}</p>`;
   }
@@ -64,13 +64,13 @@ export function checkinCard(c: CheckIn) {
   const w =
     c.wNow == null
       ? 'No weigh-ins this week.'
-      : `Weight: ${c.wNow.toFixed(1)} kg 7-day average${c.wChange == null ? '.' : Math.abs(c.wChange) < 0.05 ? ', the same as the week before.' : `, ${Math.abs(c.wChange).toFixed(1)} kg ${c.wChange < 0 ? 'down' : 'up'} on the week before.`}`;
+      : `Weight ${c.wNow.toFixed(1)} kg${c.wChange == null ? '' : Math.abs(c.wChange) < 0.05 ? ', same as last week' : `, ${c.wChange < 0 ? 'down' : 'up'} ${Math.abs(c.wChange).toFixed(1)} kg on last week`}`;
   return `<div class="card ckin" style="margin-top:12px">
   <div class="ckh"><h3>Weekly check-in</h3><small class="num">${range(c.from, c.to)}</small></div>
   <div class="ckgrid">
   ${tile(`${c.logged}<span>/7</span>`, 'days logged', c.logged >= 5)}
-  ${tile(c.avgKcal == null ? '-' : fmt(c.avgKcal), `avg kcal, target ${fmt(T.kcal)}`, c.avgKcal != null && Math.abs(c.avgKcal - T.kcal) <= T.kcal * 0.1)}
-  ${tile(`${c.proteinDays}<span>/7</span>`, 'protein target days', c.proteinDays >= 5)}
+  ${tile(c.avgKcal == null ? '-' : fmt(c.avgKcal), `kcal a day (target ${fmt(T.kcal)})`, c.avgKcal != null && Math.abs(c.avgKcal - T.kcal) <= T.kcal * 0.1)}
+  ${tile(`${c.proteinDays}<span>/7</span>`, 'days at protein target', c.proteinDays >= 5)}
   ${c.planned ? tile(`${c.workouts}<span>/${c.planned}</span>`, 'workouts', c.workouts >= c.planned) : tile(String(c.workouts), 'workouts', false)}
   </div>
   <p class="ckw">${w}</p>
@@ -87,6 +87,6 @@ act({
     save();
     haptic('success');
     render(true);
-    toast(`Target set to ${fmt(kcal)} kcal. You can change it any time in Settings.`);
+    toast(`Target set to ${fmt(kcal)} kcal`);
   },
 });

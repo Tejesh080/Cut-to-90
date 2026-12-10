@@ -51,11 +51,11 @@ export async function syncSteps() {
 
 /** The card that connects or disconnects Health Connect. Only in the Android app. */
 function healthCard() {
-  if (!isNative()) return `<p class="note" style="margin-top:10px">Look up today's count in your phone's health app or on your watch and type it here.</p>`;
+  if (!isNative()) return `<p class="note" style="margin-top:10px">Type the count from your phone or watch.</p>`;
   if (S.prefs.health)
     return `<div class="card sthc"><span><b>Steps come from Health Connect</b><small>They update when you open the app. A day it has no count for can still be typed.</small></span><button class="link" data-act="sthcoff">Stop</button></div>`;
   if (avail === false) return `<p class="note" style="margin-top:10px">Health Connect is not set up on this phone, so type your steps here.</p>`;
-  return `<div class="card sthc"><span><b>Count steps by themselves</b><small>Read them from Health Connect, where your phone and watch keep them. Cals and Reps reads your step count and nothing else.</small></span><button class="btn" data-act="sthcon"${avail ? '' : ' disabled'}>Connect</button></div>`;
+  return `<div class="card sthc"><span><b>Fill in steps automatically</b><small>From Health Connect. Cals and Reps reads your step count and nothing else.</small></span><button class="btn" data-act="sthcon"${avail ? '' : ' disabled'}>Connect</button></div>`;
 }
 
 /** Seven bars for the week ending on the day, each as tall as its share of the goal. */
@@ -70,7 +70,7 @@ function weekBars(d: string, goal: number) {
     .join('')}</div>`;
 }
 
-sheetView('steps', () => {
+export function stepsSheet() {
   const d = date || today(),
     goal = stepGoal(S.prefs),
     L = peekDay(d),
@@ -78,13 +78,14 @@ sheetView('steps', () => {
     ticked = n == null && stepsDone(L, goal); // done before counts existed: no number was ever typed
   return {
     title: 'Steps',
-    sub: d === today() ? 'Today' : esc(dayLabel(d)),
+    sub: d === today() ? '' : esc(dayLabel(d)),
     body: `<div class="card stsum"><div><small>${d === today() ? 'So far today' : 'That day'}</small><b class="num">${fmt(stepsShown(L, goal))}</b><small class="num">${ticked ? 'Goal reached' : `of ${fmt(goal)} steps`}</small></div>${weekBars(d, goal)}</div>
-    <form data-form="stepsave" class="form" style="margin-top:14px"><label class="full">Steps ${d === today() ? 'today' : 'that day'}<input name="n" type="text" inputmode="numeric" autocomplete="off" maxlength="9" value="${n ?? ''}" placeholder="e.g. 7,500"></label><button class="btn wide full">Save</button>${ticked ? '<p class="note full" style="margin:0">Marked as done before step counts were added. Type the count to replace it, or save it empty to clear it.</p>' : ''}</form>
+    <form data-form="stepsave" class="form" style="margin-top:14px"><label class="full">Steps${d === today() ? '' : ' that day'}<input name="n" type="text" inputmode="numeric" autocomplete="off" maxlength="9" value="${n ?? ''}" placeholder="e.g. 7,500"></label><button class="btn wide full">Save</button>${ticked ? '<p class="note full" style="margin:0">Ticked as done, no count. Type one to replace it.</p>' : ''}</form>
     <form data-form="stepgoal" class="form stgoal"><label>Daily goal<input name="goal" type="text" inputmode="numeric" autocomplete="off" maxlength="7" value="${goal}"></label><button class="ghost">Set goal</button></form>
     ${healthCard()}`,
   };
-});
+}
+sheetView('steps', stepsSheet);
 
 forms({
   stepsave(f) {

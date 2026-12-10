@@ -16,7 +16,7 @@ import { checkIn, checkinCard } from './checkin';
 import { openWeight } from './weight';
 
 /** `warnings` is off when the weekly check-in is showing, which gives the same advice. */
-function weightCard(warnings = true) {
+export function weightCard(warnings = true) {
   const es = wEntries(S.weights),
     p = S.profile!;
   let stats = '',
@@ -27,16 +27,16 @@ function weightCard(warnings = true) {
       lost = p.startKg - cur,
       rate = weeklyRate(es);
     const gd = goalDate(es, p.goalKg);
-    const proj = gd.kind === 'date' ? nice(gd.date, true) : gd.kind === 'reached' ? 'Goal reached' : gd.kind === 'flat' ? 'Not trending down yet' : 'Needs about 2 weeks of weigh-ins';
-    stats = `<div class="stats"><div class="stat"><b>${cur.toFixed(1)}</b><small>7-day avg kg</small></div><div class="stat"><b>${signedKg(-lost)}</b><small>kg since ${p.startKg}</small></div><div class="stat"><b>${Math.max(0, cur - p.goalKg).toFixed(1)}</b><small>kg to ${p.goalKg}</small></div><div class="stat"><b>${rate == null ? '-' : signedKg(rate, 2)}</b><small>kg per week</small></div></div><p class="note">Projected goal date: <b>${proj}</b></p>`;
-    if (warnings && rate != null && rate < -1.2) warn = `<div class="warn">You're losing more than 1 kg a week. That's fast enough to cost muscle; consider eating a little more.</div>`;
+    const proj = gd.kind === 'date' ? nice(gd.date, true) : gd.kind === 'reached' ? 'Goal reached' : gd.kind === 'flat' ? 'not trending down yet' : 'after about 2 weeks of weigh-ins';
+    stats = `<div class="stats"><div class="stat"><b>${signedKg(-lost)} kg</b><small>since start (${p.startKg} kg)</small></div><div class="stat"><b>${Math.max(0, cur - p.goalKg).toFixed(1)} kg</b><small>to goal (${p.goalKg} kg)</small></div><div class="stat"><b>${rate == null ? '-' : `${signedKg(rate, 2)} kg`}</b><small>a week</small></div></div><p class="note">${gd.kind === 'reached' ? '' : gd.kind === 'date' ? 'On pace for ' : 'Goal date: '}<b>${proj}</b></p>`;
+    if (warnings && rate != null && rate < -1.2) warn = `<div class="warn">You're losing over 1.2 kg a week, which can cost muscle. Eat about 150 kcal more a day.</div>`;
     const st = stalled(es);
-    if (warnings && st) warn = `<div class="warn">Your 7-day average has barely moved in 3 weeks (${st.from.toFixed(1)} to ${st.to.toFixed(1)} kg). Check portions by weighing rice and oil for a few days, or trim about 150 kcal.</div>`;
+    if (warnings && st) warn = `<div class="warn">No real change in 3 weeks (${st.from.toFixed(1)} to ${st.to.toFixed(1)} kg). Weigh your rice and oil for a few days, or eat 150 kcal less.</div>`;
   }
   return `<div class="card" style="margin-top:12px"><h3>Weigh-ins</h3>
   <form data-form="weigh" class="wform"><label>Date<input name="date" type="date" value="${today()}" max="${today()}"></label><label>Weight (kg)<input name="kg" type="number" inputmode="decimal" step="any" min="30" max="300" placeholder="${es.length ? es[es.length - 1][1].toFixed(1) : p.startKg}"></label><button class="btn blue">Log</button></form>
   ${es.length ? '' : emptyState('weight', 'No weigh-ins yet. Log one above to start your trend.')}${stats}${warn}
-  <p class="note">Weigh in each morning on the same scale and judge progress by the 7-day average, not single days.</p>
+  <p class="note">Weigh in each morning. Judge by the 7-day average.</p>
   ${weighList()}</div>`;
 }
 
@@ -92,8 +92,8 @@ function trendCard() {
   <p id="tday" class="tday" aria-live="polite">${dayLine(pts)}</p></section>`;
 }
 
-function dayLine(pts: TrendPt[]) {
-  if (sel < 0 || sel >= pts.length) return metric === 'w' ? 'Dots are weigh-ins, the line is the 7-day average. Drag across the chart to see a day.' : `Drag across the chart to see a day. The dashed line is your ${goalWord()}.`;
+export function dayLine(pts: TrendPt[]) {
+  if (sel < 0 || sel >= pts.length) return metric === 'w' ? 'Dots: weigh-ins. Line: 7-day average. Drag to see a day.' : `Dashed line: ${goalWord()}. Drag to see a day.`;
   const p = pts[sel],
     T = target();
   const day = `${DAYS[(parseDate(p.d).getDay() + 6) % 7]} ${nice(p.d)}`;
@@ -193,20 +193,20 @@ function vProgress() {
       mn = Math.min(...pts),
       rg = Math.max(...pts) - mn || 1;
     const path = pts.map((v, i) => `${pts.length === 1 ? 40 : ((i / (pts.length - 1)) * 76 + 2).toFixed(1)},${(26 - ((v - mn) / rg) * 24).toFixed(1)}`).join(' ');
-    return `<div class="lift"><span><b>${EX[k].n}</b><br><small>estimated 1 rep max</small></span><span class="num" style="font-size:20px;font-weight:600;text-align:right">${b.toFixed(0)} kg<br><small>${b >= a ? '+' : ''}${(b - a).toFixed(1)} kg</small></span><svg viewBox="0 0 80 28" aria-hidden="true"><polyline points="${path}" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--pro)"/>${pts.length === 1 ? `<circle cx="40" cy="14" r="3" fill="currentColor" style="color:var(--pro)"/>` : ''}</svg></div>`;
+    return `<div class="lift"><span><b>${EX[k].n}</b></span><span class="num" style="font-size:20px;font-weight:600;text-align:right">${b.toFixed(0)} kg<br><small>${b >= a ? '+' : ''}${(b - a).toFixed(1)} kg</small></span><svg viewBox="0 0 80 28" aria-hidden="true"><polyline points="${path}" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--pro)"/>${pts.length === 1 ? `<circle cx="40" cy="14" r="3" fill="currentColor" style="color:var(--pro)"/>` : ''}</svg></div>`;
   }).join('');
   const ck = checkIn();
   return `<section class="wrap">
   ${ck ? checkinCard(ck) : ''}
   ${trendCard()}
   ${weightCard(!ck)}
-  <div class="card" style="margin-top:12px"><h3>Strength</h3>${lifts || '<p class="empty">Finish a workout to start tracking your main lifts.</p>'}</div>
+  <div class="card" style="margin-top:12px"><h3>Strength <small>estimated 1-rep max</small></h3>${lifts || '<p class="empty">Finish a workout to start tracking your main lifts.</p>'}</div>
   <div class="card" style="margin-top:12px"><h3>Recent workouts</h3>${done.length ? `<ul class="list">${done.slice(0, pastShown).map((s) => {
     const sets = Object.values(s.ex).flat().filter((x) => x.ok),
       vol = sum(sets, (x) => (+x.kg || 0) * (+x.r || 0));
     const right = isGymSession(s) ? `${sets.length} set${sets.length === 1 ? '' : 's'}<br><small>${fmt(vol)} kg moved</small>` : `${s.min ?? 0} min<br><small>Activity</small>`;
     return `<li><button class="row sb pastw" data-act="pastw" data-k="${esc(s.id)}" aria-label="Open ${esc(sessionName(s))}, ${nice(s.date, true)}"><span><b>${esc(sessionName(s))}</b><br><small>${nice(s.date, true)}</small></span><span style="text-align:right">${right}</span></button></li>`;
-  }).join('')}</ul>${done.length > pastShown ? `<button class="ghost wide" data-act="pastmore" style="margin-top:10px">Show older (${done.length - pastShown} more)</button>` : ''}` : emptyState('workout', 'No finished workouts yet. Finished workouts and anything else you log, like a walk or a game, show up here.')}</div></section>`;
+  }).join('')}</ul>${done.length > pastShown ? `<button class="ghost wide" data-act="pastmore" style="margin-top:10px">Show older (${done.length - pastShown} more)</button>` : ''}` : emptyState('workout', 'No workouts yet. Workouts and activities you log show here.')}</div></section>`;
 }
 
 // ---------- chart events ----------
@@ -322,7 +322,7 @@ sheetView('pastw', () => {
     title: esc(sessionName(s)),
     sub: `${nice(s.date, true)}${gym ? '' : ` · ${s.min ?? 0} min`}`,
     body: `${gym ? `<div class="card"><ul class="list">${rows || '<li class="empty">No sets were ticked.</li>'}</ul></div>` : activityForm(s)}
-    <div class="row" style="margin-top:14px">${gym ? `<button class="btn" data-act="pastfix">Open to fix</button>` : ''}<button class="ghost danger" data-act="pastdel">${isArmed('pastdel') ? 'Tap again to delete' : 'Delete'}</button></div>
+    <div class="row" style="margin-top:14px">${gym ? `<button class="btn" data-act="pastfix">Edit workout</button>` : ''}<button class="ghost danger" data-act="pastdel">${isArmed('pastdel') ? 'Tap again to delete' : 'Delete'}</button></div>
     ${gym && S.active && S.active !== s.id ? '<p class="note" style="margin-top:10px">Finish the workout in progress before opening this one.</p>' : ''}`,
   };
 });

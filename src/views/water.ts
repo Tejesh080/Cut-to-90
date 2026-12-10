@@ -42,7 +42,7 @@ function weekBars(d: string, goal: number) {
     .join('')}</div>`;
 }
 
-sheetView('water', () => {
+export function waterSheet() {
   const d = date || today(),
     goal = waterGoal(S.prefs),
     ml = waterOf(peekDay(d));
@@ -51,16 +51,17 @@ sheetView('water', () => {
     sub: d === today() ? 'Today' : esc(dayLabel(d)),
     body: `<div class="card stsum"><div><small>${d === today() ? 'So far today' : 'That day'}</small><b class="num">${mlText(ml)}</b><small class="num">${ml >= goal ? 'Goal reached' : `of ${mlText(goal)}`}</small></div>${weekBars(d, goal)}</div>
     <div class="wbtns" style="margin-top:14px"><button class="ghost" data-act="h2osub"${ml ? '' : ' disabled'} aria-label="Take away a glass, ${GLASS} ml">−</button><button class="btn" data-act="h2oadd" data-k="${GLASS}">+ Glass<small>${GLASS} ml</small></button><button class="ghost" data-act="h2oadd" data-k="500">+ Bottle<small>500 ml</small></button></div>
-    <form data-form="h2oamt" class="form stgoal"><label>Another amount<input name="ml" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="e.g. 330 ml"></label><button class="ghost">Add</button></form>
-    <form data-form="h2ogoal" class="form stgoal"><label>Daily goal in ml<input name="goal" type="text" inputmode="numeric" autocomplete="off" maxlength="6" value="${goal}"></label><button class="ghost">Set goal</button></form>
+    <form data-form="h2oamt" class="form stgoal"><label>Another amount<input name="ml" type="text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="e.g. 200 ml"></label><button class="ghost">Add</button></form>
+    <form data-form="h2ogoal" class="form stgoal"><label>Daily goal (ml)<input name="goal" type="text" inputmode="numeric" autocomplete="off" maxlength="6" value="${goal}"></label><button class="ghost">Set goal</button></form>
     ${ml ? `<button class="link" data-act="h2oclear" style="margin-top:12px">Clear water for ${d === today() ? 'today' : 'that day'}</button>` : ''}`,
   };
-});
+}
+sheetView('water', waterSheet);
 
 forms({
   h2oamt(f) {
     const ml = parseMl(String(new FormData(f).get('ml') || ''));
-    if (ml == null) return toast('Type an amount like 330 ml or 1.5 l');
+    if (ml == null) return toast('Type an amount like 200 ml or 1.5 L');
     logWater(date || today(), ml);
   },
   h2ogoal(f) {
