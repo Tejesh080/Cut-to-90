@@ -1,6 +1,6 @@
 import { remindCard } from './remind';
 import { S, act, flushSave, forms, go, render, reportError, save, setState, toast, view } from '../app';
-import { ACTIVITY, DIETS, PACES, calcTargets, checkCustomTargets, kcalFloor, type Diet, type Profile, type Sex } from '../nutrients';
+import { ACTIVITY, DIETS, PACES, calcTargets, calculatedTargets, checkCustomTargets, dietOf, kcalFloor, profileTargets, type Diet, type Profile, type Sex, type Targets } from '../nutrients';
 import { defaultState, isValidBackup, migrate } from '../state';
 import { haptic, isNative, saveText, setHaptics } from '../native';
 import { setCrashReports } from '../crash';
@@ -14,11 +14,11 @@ let dietPick: Diet | null = null;
 let wipeArm = false;
 
 const sexSeg = () =>
-  `<div class="full"><small>Sex (for energy and nutrient targets)</small><div class="seg" role="group" style="margin-top:4px">${(['m', 'f'] as Sex[])
+  `<div class="full"><small id="sexl">Sex (for energy and nutrient targets)</small><div class="seg" role="group" aria-labelledby="sexl" style="margin-top:4px">${(['m', 'f'] as Sex[])
     .map((s) => `<button type="button" data-act="psex" data-k="${s}" aria-pressed="${s === sexPick}">${s === 'm' ? 'Male' : 'Female'}</button>`)
     .join('')}</div></div>`;
-const dietSeg = () =>
-  `<div class="full"><small>What do you eat? (for meal suggestions)</small><div class="seg" role="group" style="margin-top:4px">${DIETS.map((d) => `<button type="button" data-act="pdiet" data-k="${d.v}" aria-pressed="${d.v === dietPick}">${d.label}</button>`).join('')}</div></div>`;
+const dietSeg = (on: Diet | null | undefined) =>
+  `<div class="full"><small id="dietl">What do you eat? (for meal suggestions)</small><div class="seg" role="group" aria-labelledby="dietl" style="margin-top:4px">${DIETS.map((d) => `<button type="button" data-act="pdiet" data-k="${d.v}" aria-pressed="${d.v === on}">${d.label}</button>`).join('')}</div></div>`;
 const bodyFields = (p: Partial<Profile>) => `<label>Age<input name="age" type="number" inputmode="numeric" min="18" max="100" required value="${p.age ?? ''}" placeholder="30"></label>
   <label>Height (cm)<input name="height" type="number" inputmode="decimal" step="any" min="120" max="230" required value="${p.heightCm ?? ''}" placeholder="175"></label>
   <label>Current weight (kg)<input name="start" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.startKg ?? ''}" placeholder="90"></label>`;
@@ -27,13 +27,13 @@ const goalField = (p: Partial<Profile>) =>
 const planFields = (p: Partial<Profile>) => `<label class="full">Activity<select name="activity">${ACTIVITY.map((a) => `<option value="${a.v}" ${a.v === (p.activity ?? 1.55) ? 'selected' : ''}>${a.label}</option>`).join('')}</select></label>
   <label class="full">Pace<select name="pace">${PACES.map((x) => `<option value="${x}" ${x === (p.pace ?? 0.5) ? 'selected' : ''}>Lose ${x} kg a week${x === 0.5 ? ' (recommended)' : x === 1 ? ' (aggressive)' : ''}</option>`).join('')}</select></label>`;
 
-function profileFields(p: Partial<Profile>) {
+/** The profile form in Settings. Diet is not in it: it is saved on tap, apart from the targets (`pdiet`). */
+function profileFields(p: Profile) {
   sexPick = p.sex ?? sexPick;
-  dietPick = p.diet ?? dietPick;
-  return sexSeg() + dietSeg() + bodyFields(p) + goalField(p) + planFields(p);
+  return sexSeg() + bodyFields(p) + goalField(p) + planFields(p);
 }
 
-/** The profile in a form, or the reason it isn't complete. `preview` skips the diet question (targets don't depend on it). */
+/** The profile in a form, or the reason it isn't complete. The diet is left to the caller (targets don't depend on it). */
 function readProfile(f: HTMLFormElement, preview = false): Profile | string {
   const d = new FormData(f);
   const age = num(d.get('age')),
@@ -47,16 +47,34 @@ function readProfile(f: HTMLFormElement, preview = false): Profile | string {
   if (s == null || g == null || s < 35 || g < 35) return 'Enter your current and goal weight in kg';
   if (g >= s) return 'Set a goal weight below your current weight';
   if (g / (h / 100) ** 2 < 18.5) return 'That goal is below a healthy weight for your height. Please choose a higher goal.';
-  if (!dietPick && !preview) return 'Choose what you eat: veg, veg + egg, non-veg or Jain';
-  return { sex: sexPick, age, heightCm: h, startKg: s, goalKg: g, activity: num(d.get('activity')) ?? 1.55, pace: num(d.get('pace')) ?? 0.5, diet: dietPick ?? 'veg' };
+  return { sex: sexPick, age, heightCm: h, startKg: s, goalKg: g, activity: num(d.get('activity')) ?? 1.55, pace: num(d.get('pace')) ?? 0.5 };
 }
 
-function targetPreview(p: Profile | string) {
-  if (typeof p === 'string') return `<p class="note">${esc(p)}</p>`;
+const inUseLine = (T: Targets, more = '') =>
+  `<p class="note"><b class="inuse">In use: ${fmt(T.kcal)} kcal, ${fmt(Math.round(+T.protein || 0))} g protein${T.custom ? ' (your own)' : ''}</b>${more ? `<br>${more}` : ''}</p>`;
+
+/**
+ * The targets a profile works out to. In Settings `inUse` is the targets in use, so the preview says which
+ * numbers count: your own targets are kept when the profile is saved, and can be swapped for these on purpose.
+ */
+function targetPreview(p: Profile | string, inUse?: Targets) {
+  if (typeof p === 'string') return (inUse?.custom ? inUseLine(inUse) : '') + `<p class="note">${esc(p)}</p>`;
   const t = calcTargets(p);
-  return `<div class="nutri"><div><b>${fmt(t.kcal)}</b><small>kcal</small></div><div><b>${t.protein}</b><small>protein g</small></div><div><b>${t.carbs}</b><small>carbs g</small></div><div><b>${t.fat}</b><small>fat g</small></div></div>
-  <p class="note">Your body burns about ${fmt(t.tdee)} kcal a day (resting ${fmt(t.bmr)}). Eating ${fmt(t.kcal)} gives a steady ${p.pace} kg a week. Protein is set at 2 g per kg of goal weight to protect muscle.</p>`;
+  const kept = !!inUse && !!profileTargets(inUse, p).custom;
+  const lead = !inUse
+    ? ''
+    : kept
+      ? inUseLine(inUse, 'Saving your profile keeps them. Your profile works out to:')
+      : inUse.kcal !== t.kcal || inUse.protein !== t.protein
+        ? inUseLine(inUse, 'Saving your profile changes them to:')
+        : '';
+  return `${lead}<div class="nutri"><div><b>${fmt(t.kcal)}</b><small>kcal</small></div><div><b>${t.protein}</b><small>protein g</small></div><div><b>${t.carbs}</b><small>carbs g</small></div><div><b>${t.fat}</b><small>fat g</small></div></div>
+  <p class="note">Your body burns about ${fmt(t.tdee)} kcal a day (resting ${fmt(t.bmr)}). Eating ${fmt(t.kcal)} gives a steady ${p.pace} kg a week. Protein is set at 2 g per kg of goal weight to protect muscle.</p>${
+    kept ? `<button type="button" class="ghost wide" data-act="userecalc" style="margin-top:12px">Use ${fmt(t.kcal)} kcal from my profile</button>` : ''
+  }`;
 }
+/** The live preview for a form: Settings compares it with the targets in use, the welcome form has none yet. */
+const previewFor = (f: HTMLFormElement) => targetPreview(readProfile(f, true), f.dataset.form === 'profile' ? S.targets : undefined);
 
 const dayChips = (days: number[]) =>
   `<div class="chips wrapc">${DAYS.map((d, i) => `<button type="button" class="chip" data-act="tday" data-k="${i}" aria-pressed="${days.includes(i)}">${d}</button>`).join('')}</div>`;
@@ -84,7 +102,7 @@ function vWelcome() {
   </div>
   <div class="ws s3">
    <h2 class="wzt">How you eat and train</h2>
-   <div class="card form">${dietSeg()}
+   <div class="card form">${dietSeg(dietPick)}
     <div class="full"><button type="button" class="switch" data-act="wplan" aria-pressed="${wPlan}"><i></i><span><b>Suggest meals from the high-protein plan</b><br><small>A budget week of meals you can tick off, swap or ignore. Turn off to just log what you eat.</small></span></button></div></div>
    <div class="card" style="margin-top:12px"><h3>Gym days</h3><p class="note">Four sessions rotate through the week. Pick the days you can train.</p>${dayChips(wDays)}</div>
    <p class="note" style="margin-top:12px">Your data stays on this device. Cals and Reps is a general fitness and nutrition tool, not medical advice. If you're pregnant, have a medical condition or a history of disordered eating, talk to your doctor before dieting.</p>
@@ -99,7 +117,7 @@ function wizardStep(f: HTMLFormElement, n: number) {
   const c = $('#wzc');
   if (c) c.textContent = `Step ${n} of 3`;
   const t = $('#tprev');
-  if (n === 2 && t) t.innerHTML = targetPreview(readProfile(f, true));
+  if (n === 2 && t) t.innerHTML = previewFor(f);
   window.scrollTo(0, 0);
   f.querySelector<HTMLElement>(`.s${n} input, .s${n} button`)?.focus({ preventScroll: true });
 }
@@ -113,7 +131,7 @@ function vSettings() {
   return `<section class="wrap">
   <button class="card procard" data-act="pro"><span class="prospark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 13.6 8 18 9.5l-4.4 1.6L12 15.5l-1.6-4.4L6 9.5 10.4 8Z"/></svg></span><span><b>Cals and Reps Pro</b><small>Log meals by describing them or snapping a photo. Coming soon, ₹30 a month.</small></span><i aria-hidden="true"></i></button>
   <form data-form="profile" class="card form" style="margin-top:12px"><h3 class="full">Profile and targets</h3>${profileFields(p)}
-  <div class="full" id="tprev">${targetPreview(p)}</div><button class="btn blue full">Save and recalculate targets</button></form>
+  <div class="full" id="tprev">${targetPreview(p, T)}</div><button class="btn blue full">Save profile</button></form>
   <form data-form="targets" class="card form" style="margin-top:16px"><h3 class="full">Custom daily targets</h3>
   <p class="note full">Override the calculated numbers, for example to match a plan from your dietitian.</p>
   <label>Energy (kcal)<input name="kcal" type="number" inputmode="numeric" min="${kcalFloor(S.profile?.sex ?? 'm')}" max="6000" value="${T.kcal}"></label>
@@ -122,7 +140,7 @@ function vSettings() {
   <label>Fat (g)<input name="fat" type="number" inputmode="numeric" min="20" max="300" value="${T.fat}"></label>
   <label>Fibre (g)<input name="fibre" type="number" inputmode="numeric" min="10" max="80" value="${T.fibre}"></label>
   <button class="btn blue full">Save targets</button>${T.custom ? '<p class="note full">Using your custom targets.</p>' : ''}</form>
-  <div class="card" style="margin-top:16px"><h3>Plan and training</h3>
+  <div class="card" style="margin-top:16px"><h3>Plan and training</h3><div style="margin-bottom:10px">${dietSeg(dietOf(p))}</div>
   <button class="switch" data-act="plantoggle" aria-pressed="${S.prefs.plan}"><i></i><span><b>Meal plan suggestions on Today</b></span></button>
   <label style="margin-top:10px">Shopping list currency<select id="currency"><option value="INR" ${S.prefs.currency === 'INR' ? 'selected' : ''}>Indian rupees (₹)</option><option value="AUD" ${S.prefs.currency === 'AUD' ? 'selected' : ''}>Australian dollars ($)</option></select></label>
   <button class="switch" data-act="haptoggle" aria-pressed="${S.prefs.haptics !== false}"><i></i><span><b>Vibration feedback</b><br><small>A small buzz when you log food, tick a set or hit your protein</small></span></button>
@@ -148,24 +166,42 @@ document.addEventListener('input', (e) => {
   const f = (e.target as HTMLElement).closest('form');
   if (f && (f.dataset.form === 'welcome' || f.dataset.form === 'profile')) {
     const el = $('#tprev');
-    if (el) el.innerHTML = targetPreview(readProfile(f, true));
+    if (el) el.innerHTML = previewFor(f);
   }
 });
 
 act({
   pdiet(k, el) {
-    dietPick = k as Diet;
+    const d = DIETS.find((x) => x.v === k);
+    if (!d) return;
     el.parentElement!.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
-    const f = el.closest('form');
-    const t = $('#tprev');
-    if (f && t) t.innerHTML = targetPreview(readProfile(f, true));
+    if (!S.profile) {
+      dietPick = d.v;
+      return;
+    }
+    // Diet only changes meal suggestions, so it is kept at once and the targets are left as they are.
+    S.profile.diet = d.v;
+    save();
+    toast(`Meal suggestions now ${d.v === 'jain' ? d.label : d.label.toLowerCase()}`);
   },
   psex(k, el) {
     sexPick = k as Sex;
     el.parentElement!.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
     const f = el.closest('form');
     const t = $('#tprev');
-    if (f && t) t.innerHTML = targetPreview(readProfile(f, true));
+    if (f && t) t.innerHTML = previewFor(f);
+  },
+  /** Swaps your own targets for the ones the profile works out to, on purpose, and saves the profile with them. */
+  userecalc(_k, el) {
+    const f = el.closest('form');
+    if (!f) return;
+    const p = readProfile(f);
+    if (typeof p === 'string') return toast(p);
+    S.profile = { ...p, diet: S.profile?.diet };
+    S.targets = calculatedTargets(p);
+    save();
+    render(true);
+    toast(`Profile saved. Targets now ${fmt(S.targets.kcal)} kcal.`);
   },
   wstep(k, el) {
     const f = el.closest('form') as HTMLFormElement,
@@ -297,9 +333,9 @@ forms({
   welcome(f) {
     const p = readProfile(f);
     if (typeof p === 'string') return toast(p);
-    S.profile = p;
-    const t = calcTargets(p);
-    S.targets = { kcal: t.kcal, protein: t.protein, carbs: t.carbs, fat: t.fat, fibre: t.fibre };
+    if (!dietPick) return toast('Choose what you eat: veg, veg + egg, non-veg or Jain');
+    S.profile = { ...p, diet: dietPick };
+    S.targets = calculatedTargets(p);
     S.prefs = { ...S.prefs, plan: wPlan, gymDays: wDays.slice() };
     S.weights[today()] ??= p.startKg;
     save();
@@ -309,12 +345,13 @@ forms({
   profile(f) {
     const p = readProfile(f);
     if (typeof p === 'string') return toast(p);
-    S.profile = p;
-    const t = calcTargets(p);
-    S.targets = { kcal: t.kcal, protein: t.protein, carbs: t.carbs, fat: t.fat, fibre: t.fibre };
+    // The diet is saved on its own tap; your own targets (typed in or from a check-in) stay.
+    S.profile = { ...p, diet: S.profile?.diet };
+    const before = S.targets;
+    S.targets = profileTargets(before, p);
     save();
     render(true);
-    toast('Profile saved, targets updated');
+    toast(S.targets.custom ? 'Profile saved. Your own targets are kept.' : S.targets.kcal !== before.kcal || S.targets.protein !== before.protein ? 'Profile saved, targets updated' : 'Profile saved');
   },
   targets(f) {
     const d = new FormData(f);
