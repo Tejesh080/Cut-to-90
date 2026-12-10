@@ -1,9 +1,9 @@
 import type { Est } from './estimate';
-import { dayLog, findEntry, peekDay, scaledPlanDay } from './logic';
+import { SLOT_TIME, dayLog, findEntry, logTime, peekDay, scaledPlanDay } from './logic';
 import { I, val, type NKey, type NVec } from './nutrients';
 import type { Entry, Slot } from './state';
 import { PLAN_FOODS, mealGaps, mealNutrients, roundItemGrams } from './data/plan';
-import { addDays, iso, pad, parseDate, sum } from './util';
+import { addDays, iso, pad, parseDate, sum, uid } from './util';
 
 // Editing a food after it was logged. The sheet works on a Draft, a copy of the entry, and nothing in the
 // save changes until applyDraft(). No page needed, so all of it is tested.
@@ -122,6 +122,64 @@ export function setValue(d: Draft, key: NKey, n: number) {
   }
 }
 
+/**
+ * The clock time a food moved into a meal should take: that of the earliest other food in the meal on that day,
+ * or the meal's usual time when it is empty, never later than now on today. `skip` leaves out the foods being moved.
+ */
+export function slotClock(date: string, slot: Slot, skip: readonly string[] = [], now = Date.now()): string {
+  const ts = (peekDay(date)?.e ?? []).filter((e) => e.slot === slot && !skip.includes(e.id)).map((e) => e.t);
+  if (ts.length) return clockOf(Math.min(...ts));
+  const [h, m] = SLOT_TIME[slot];
+  if (date !== iso(new Date(now))) return `${pad(h)}:${pad(m)}`;
+  return clockOf(Math.min(stampOf(date, `${pad(h)}:${pad(m)}`), now));
+}
+
+/**
+ * Change the meal on the draft. The time follows the meal (see slotClock()), or goes back to the food's own time when
+ * it goes back to its own meal and day, unless `keepTime` because a time was typed in.
+ */
+export function setSlot(d: Draft, slot: Slot, keepTime = false, now = Date.now()) {
+  d.slot = slot;
+  if (keepTime) return;
+  const hit = findEntry(d.id);
+  d.time = hit && hit.date === d.date && hit.e.slot === slot ? clockOf(hit.e.t) : slotClock(d.date, slot, [d.id], now);
+}
+
+/**
+ * Change the day on the draft. A food put in another meal takes that meal's time on the new day (see setSlot()),
+ * and one in its own meal gets its own time back on its own day; otherwise the time stays. Nothing changes the
+ * time when `keepTime`, because a time was typed in.
+ */
+export function setDate(d: Draft, date: string, keepTime = false, now = Date.now()) {
+  d.date = date;
+  if (keepTime || !validDate(date)) return;
+  const hit = findEntry(d.id);
+  if (hit && (hit.e.slot !== d.slot || hit.date === date)) setSlot(d, d.slot, false, now);
+}
+
+/**
+ * Logs the food as it is on screen as a new entry today, in the draft's meal, at the time logTime() gives. The saved
+ * food is left as it was: it only changes through applyDraft(). Null when the food no longer exists.
+ */
+export function againFrom(d: Draft, todayIso: string, now = Date.now()): Entry | null {
+  const hit = findEntry(d.id);
+  if (!hit) return null;
+  const e: Entry = { id: uid(), slot: d.slot, name: d.name.trim().slice(0, 80) || hit.e.name, fid: hit.e.fid, g: d.g, v: [...d.v], t: logTime(todayIso, d.slot, now) };
+  if (hit.e.plan) e.plan = hit.e.plan;
+  if (d.x?.length) e.x = [...d.x];
+  if (d.est?.k.length) e.est = { from: d.est.from, k: [...d.est.k] };
+  if (d.items) e.items = copyItems(d.items);
+  dayLog(todayIso).e.push(e);
+  dayLog(todayIso).e.sort((a, b) => a.t - b.t);
+  return e;
+}
+
+/** A food given a new time sits after the foods already eaten at that minute, so it joins the end of a meal. */
+function afterOthers(date: string, t: number, skip: ReadonlySet<string>): number {
+  const same = (peekDay(date)?.e ?? []).filter((e) => !skip.has(e.id) && e.t >= t && e.t < t + 60000).map((e) => e.t);
+  return same.length ? Math.max(...same) + 1 : t;
+}
+
 /** Save the draft into the food log. Returns what is wrong, or null when it is saved. */
 export function applyDraft(d: Draft, todayIso: string): string | null {
   if (!validDate(d.date)) return 'Pick a valid date';
@@ -140,7 +198,10 @@ export function applyDraft(d: Draft, todayIso: string): string | null {
   if (d.est?.k.length) e.est = { from: d.est.from, k: [...d.est.k] };
   else delete e.est;
   if (d.items) e.items = copyItems(d.items);
-  e.t = Number.isNaN(t) ? stampOf(d.date, clockOf(e.t)) : t;
+  // Only a new day or clock time changes the timestamp. Kept as it is otherwise, seconds included, so saving
+  // a food again never moves it past another food eaten in the same minute.
+  const at = Number.isNaN(t) ? stampOf(d.date, clockOf(e.t)) : t;
+  if (hit.date !== d.date || clockOf(at) !== clockOf(e.t)) e.t = afterOthers(d.date, at, new Set([e.id]));
   if (hit.date !== d.date) {
     const old = dayLog(hit.date).e;
     old.splice(old.indexOf(e), 1);
@@ -168,9 +229,11 @@ export function moveMeal(from: { date: string; slot: Slot }, to: { date: string;
     const err = applyDraft(d, todayIso);
     if (err) return err;
   }
-  // Foods given the same time would lose their order when sorted, so each sits a millisecond after the last.
-  const base = to.time ? stampOf(to.date, to.time) : NaN;
-  if (!Number.isNaN(base)) {
+  // Foods given the same time would lose their order when sorted, so each sits a millisecond after the last,
+  // all of them after any food already eaten at that minute.
+  const at = to.time ? stampOf(to.date, to.time) : NaN;
+  if (!Number.isNaN(at)) {
+    const base = afterOthers(to.date, at, new Set(es.map((e) => e.id)));
     es.forEach((e, i) => (e.t = base + i));
     dayLog(to.date).e.sort((a, b) => a.t - b.t);
   }

@@ -1,13 +1,14 @@
 import { estNote } from '../estimate';
 import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheet, sheetView, toast } from '../app';
 import { gramStep } from '../ai';
-import { EDIT_DAYS_BACK, applyDraft, draftOf, scaleDraft, setGrams, setItem, setValue, type Draft } from '../entryedit';
+import { EDIT_DAYS_BACK, againFrom, applyDraft, draftOf, scaleDraft, setDate, setGrams, setItem, setSlot, setValue, type Draft } from '../entryedit';
 import { chipLabel, getFood } from '../foods';
-import { dayLog, findEntry, logTime, removeEntry } from '../logic';
+import { findEntry, removeEntry } from '../logic';
+import { movedLabel } from '../foodlog';
 import { I, META, val, type NKey } from '../nutrients';
 import { SLOTS, SLOT_NAME, type Slot } from '../state';
 import { PLAN_FOODS } from '../data/plan';
-import { $, addDays, dayLabel, esc, fmt, num, timeLabel, today, uid } from '../util';
+import { $, addDays, dayLabel, esc, fmt, num, timeLabel, today } from '../util';
 import { haptic } from '../native';
 
 // The sheet for changing a food after it was logged: its name, how much, what was in a plan meal,
@@ -15,6 +16,8 @@ import { haptic } from '../native';
 
 let D: Draft | null = null;
 let delArm = false;
+/** The Time box was typed in, so changing the meal keeps that time. */
+let timeTouched = false;
 /** The sheet this one was opened from (the food log), to go back to when done. */
 let back: string | null = null;
 
@@ -22,6 +25,7 @@ export function openEntry(id: string) {
   const hit = findEntry(id);
   D = hit ? draftOf(hit.date, hit.e) : null;
   delArm = false;
+  timeTouched = false;
   back = sheet && sheet !== 'edit' ? sheet : null;
   openSheet('edit');
 }
@@ -126,6 +130,12 @@ function body() {
 
 sheetView('edit', () => ({ title: 'Edit food', sub: D ? esc(timeLabel(D.time)) : undefined, body: body() }));
 
+/** The time under the sheet's title. */
+function showTime() {
+  const sub = $('.sheet-h p');
+  if (sub && D) sub.textContent = timeLabel(D.time);
+}
+
 /** After typing: bring the other boxes and the summary up to date without redrawing the box being typed in. */
 function refresh(skip?: Element | null) {
   if (!D) return;
@@ -143,12 +153,16 @@ if (typeof document !== 'undefined') {
     if (!D || !t.closest?.('.ef')) return;
     if (t.name === 'name') D.name = t.value;
     else if (t.name === 'date') {
-      D.date = t.value;
+      // A food put in another meal takes that meal's time on the new day, unless a time was typed in.
+      setDate(D, t.value, timeTouched);
+      const box = $<HTMLInputElement>('.ef input[name=time]');
+      if (box && box.value !== D.time) box.value = D.time;
+      showTime();
       refresh();
     } else if (t.name === 'time') {
       D.time = t.value;
-      const sub = $('.sheet-h p');
-      if (sub) sub.textContent = timeLabel(D.time);
+      timeTouched = true;
+      showTime();
     } else if (t.id === 'eg') {
       const g = num(t.value);
       if (g && g > 0) {
@@ -186,7 +200,7 @@ act({
     change((d) => setItem(d, i, (d.items?.[i]?.[1] ?? 0) + step));
   },
   eirm: (k) => change((d) => setItem(d, +k, 0)),
-  emeal: (k) => change((d) => (d.slot = k as Slot)),
+  emeal: (k) => change((d) => setSlot(d, k as Slot, timeTouched)),
   edel() {
     if (!D) return;
     if (!delArm) {
@@ -202,31 +216,26 @@ act({
     toast('Deleted');
   },
   eagain() {
-    const hit = D && findEntry(D.id);
-    if (!hit) return;
-    const d = today();
-    const copy = { ...hit.e, v: [...hit.e.v], id: uid(), t: logTime(d, hit.e.slot) };
-    if (hit.e.items) copy.items = hit.e.items.map(([id, g]): [number | string, number] => [id, g]);
-    if (hit.e.x) copy.x = [...hit.e.x];
-    dayLog(d).e.push(copy);
+    // What is on screen is logged, changes included; the food it came from stays as it was saved.
+    const copy = D && againFrom(D, today());
+    if (!copy) return;
     haptic('press');
     save();
     done();
-    toast('Logged again today');
+    toast(copy.g ? `Logged again today, ${fmt(copy.g)} g` : 'Logged again today');
   },
 });
 
 forms({
   esave() {
     if (!D) return closeSheet();
-    const moved = D.date !== D.from;
+    const moved = D.date !== D.from || D.slot !== findEntry(D.id)?.e.slot;
     const err = applyDraft(D, today());
     if (err) return toast(err);
     haptic('press');
     save();
-    const date = D.date;
+    const { date, slot, from } = D;
     done();
-    const label = dayLabel(date);
-    toast(moved ? `Moved to ${/^(Today|Yesterday)$/.test(label) ? label.toLowerCase() : label}` : 'Saved');
+    toast(moved ? `Moved to ${movedLabel(slot, date, from, today())}` : 'Saved');
   },
 });
