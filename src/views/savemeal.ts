@@ -23,12 +23,11 @@ sheetView('savemeal', () => {
   const es = entries(),
     t = totals(es);
   return {
-    title: 'Save as a meal',
+    title: 'Save as meal',
     sub: 'Log it again in one tap',
     body: `<div class="card"><ul class="list">${es.map((e) => `<li class="row sb"><span>${esc(e.name)}${e.g ? `<br><small class="num">${fmt(e.g)} g</small>` : ''}</span><span class="num">${fmt(val(e.v, 'kcal'))} kcal</span></li>`).join('')}</ul></div>
     <p class="note num" style="margin:10px 2px 0">${fmt(val(t, 'kcal'))} kcal · ${Math.round(val(t, 'protein'))} g protein in all</p>
-    <form data-form="savemeal" class="form" style="margin-top:12px"><label class="full">Name this meal<input name="name" maxlength="60" required autocomplete="off" placeholder="e.g. Usual ${SLOT_NAME[slot].toLowerCase()}"></label><button class="btn wide full">Save meal</button></form>
-    <p class="note" style="margin-top:10px">It will be with your own foods when you log, and adds the whole meal as one item.</p>`,
+    <form data-form="savemeal" class="form" style="margin-top:12px"><label class="full">Name this meal<input name="name" maxlength="60" required autocomplete="off" placeholder="e.g. Usual ${SLOT_NAME[slot].toLowerCase()}"></label><button class="btn wide full">Save meal</button></form>`,
   };
 });
 
@@ -41,6 +40,6 @@ forms({
     save();
     closeSheet();
     haptic('success');
-    toast(`Saved ${meal.name}. It's at the top when you log.`);
+    toast('Saved to your meals');
   },
 });
