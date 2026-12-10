@@ -21,6 +21,8 @@
  :root[data-theme=dark]{--bg:#141412;--card:#1E1E1B;--card2:#1E1E1B;--panel:#252520;--panel2:#2D2D28;--line:rgba(255,255,255,.11);--rule:rgba(255,255,255,.07);--ink:#EDECE5;--mute:#A9A89F;--onink:#1A1A15;--pro:#7DB39E;--carb:#E3AE80;--fat:#EDC891;--fib:#A3A29A;--water:#7DB39E;--over:#F07A63;--amber:#DB9A72;--okc:#8CC4AE;--eaten:#E9B285;--warnbg:#33281C;--track:#2F2F2A;--protrack:#23302B;--glass:#1E1E1B;--glass-hi:transparent;--shadow:none}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+/* The hidden attribute always hides, even where a rule such as label{display:flex} gives the element a display. */
+[hidden]{display:none!important}
 html{scroll-padding-top:80px;-webkit-text-size-adjust:100%;background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Inter",system-ui,sans-serif;font-feature-settings:"cv02","cv03","cv04","cv11";-webkit-font-smoothing:antialiased;overflow-x:clip;padding-bottom:calc(150px + var(--safe-b));-webkit-tap-highlight-color:transparent}
 body.resting{padding-bottom:calc(160px + var(--safe-b))}

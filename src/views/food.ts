@@ -173,7 +173,7 @@ function customBody() {
   return `<form data-form="customfood" class="form">
   <label class="full">Food name<input name="name" required maxlength="80" value="${esc(F.q)}" placeholder="e.g. Amul paneer"></label>
   <div class="full"><small>Values from the nutrition label are</small><div class="seg" role="group" style="margin-top:4px"><button type="button" data-act="cbasis" data-k="100" aria-pressed="true">Per 100 g</button><button type="button" data-act="cbasis" data-k="serv" aria-pressed="false">Per serving</button></div></div>
-  <label id="servwrap" hidden>Serving size (g)<input name="serv" type="number" inputmode="decimal" step="any" min="1"></label>
+  <label id="servwrap" hidden>Serving size (g)<input name="serv" type="number" inputmode="decimal" step="any" min="1" disabled></label>
   ${field('kcal', 'Energy (kcal)', 'required')}${field('protein', 'Protein (g)', 'required')}${field('carbs', 'Carbs (g)')}${field('fat', 'Fat (g)')}
   ${field('satfat', 'Saturated fat (g)')}${field('sugar', 'Sugars (g)')}${field('fibre', 'Fibre (g)')}${field('sodium', 'Sodium (mg)')}
   <details class="full"><summary>More nutrients (optional)</summary><div class="form">${field('calcium', 'Calcium (mg)')}${field('iron', 'Iron (mg)')}${field('potassium', 'Potassium (mg)')}${field('magnesium', 'Magnesium (mg)')}${field('zinc', 'Zinc (mg)')}${field('vitC', 'Vitamin C (mg)')}${field('vitD', 'Vitamin D (µg)')}${field('vitA', 'Vitamin A (µg)')}${field('vitB12', 'Vitamin B12 (µg)')}${field('folate', 'Folate (µg)')}</div></details>
@@ -406,7 +406,10 @@ act({
     document.querySelectorAll('[data-act=cbasis]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.k === k)));
     const w = $('#servwrap')!;
     w.hidden = k !== 'serv';
-    w.querySelector('input')!.required = k === 'serv';
+    // A hidden box takes no part: disabled, the browser does not check it and the form does not send it.
+    const inp = w.querySelector('input')!;
+    inp.required = k === 'serv';
+    inp.disabled = k !== 'serv';
   },
   fswap(k) {
     const { date, slot } = F;
