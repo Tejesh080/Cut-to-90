@@ -44,7 +44,7 @@ jobs:
         # Each runner would otherwise make a new debug key, and Android refuses to install a test APK
         # signed with a different key over the one already on the phone. main saves the key once;
         # every later build, including pull requests, restores it.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.android/debug.keystore
           key: android-debug-keystore-v1
