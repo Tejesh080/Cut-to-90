@@ -323,7 +323,7 @@ describe('the Train screen', () => {
     setState(defaultState());
     const sheet = progSheet('UA');
     expect(sheet.title).toBe('Upper A');
-    expect(sheet.sub).toContain('Session 1 of 4');
+    expect(sheet.sub).toContain('Workout 1 of 4');
     expect(sheet.body).toMatch(/data-form="prename"[^]*value="Upper A"/);
     // every exercise gets its own sets, reps and rest inputs, and up, down and change buttons
     expect((sheet.body.match(/data-prog="bench\|sets"/g) ?? []).length).toBe(1);
