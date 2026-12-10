@@ -5,6 +5,7 @@
 // Every figure is drawn from joint points by fig(), so all poses share one line weight and one look.
 
 import { EX } from "./data/workouts";
+import { esc } from "./util";
 
 type P = [number, number];
 interface Body {
@@ -517,9 +518,9 @@ export const EMPTY_KINDS = Object.keys(EMPTY_DRAW) as EmptyKind[];
 export const emptyArt = (k: EmptyKind) =>
   `<svg class="art" viewBox="0 0 120 90" aria-hidden="true" focusable="false">${EMPTY_DRAW[k]()}</svg>`;
 
-/** An empty state: the drawing, then the message (already escaped HTML). */
-export const emptyState = (k: EmptyKind, html: string) =>
-  `<div class="emptyart">${emptyArt(k)}<p class="empty">${html}</p></div>`;
+/** An empty state: the drawing, then the message (already escaped HTML), then optionally one quiet button for the obvious next step. */
+export const emptyState = (k: EmptyKind, html: string, action?: { label: string; act: string; k?: string }) =>
+  `<div class="emptyart">${emptyArt(k)}<p class="empty">${html}</p>${action ? `<button class="ghost" data-act="${esc(action.act)}"${action.k ? ` data-k="${esc(action.k)}"` : ''}>${esc(action.label)}</button>` : ''}</div>`;
 
 /**
  * The drawing at the top of the finish sheet: a figure holding a bar overhead, with a tick badge that pops once.

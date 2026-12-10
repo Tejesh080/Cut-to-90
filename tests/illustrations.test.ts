@@ -94,6 +94,29 @@ describe('empty states', () => {
     const h = emptyState('workout', 'No finished workouts yet.');
     expect(h).toMatch(/^<div class="emptyart"><svg[^]*<\/svg><p class="empty">No finished workouts yet\.<\/p><\/div>$/);
   });
+  it('draws one quiet button under the message when given an action, and none without', () => {
+    const h = emptyState('workout', 'No workouts yet.', { label: 'Log a walk or sport', act: 'actopen' });
+    expect(h).toContain('<button class="ghost" data-act="actopen">Log a walk or sport</button>');
+    expect(h.indexOf('No workouts yet.')).toBeLessThan(h.indexOf('<button'));
+    expect(h).not.toContain('aria-label');
+    expect(emptyState('food', 'x', { label: 'Go', act: 'a', k: 'b' })).toContain('data-act="a" data-k="b"');
+    expect(emptyState('food', 'x')).not.toContain('<button');
+  });
+  it('gives the food log, Strength and Workouts empty states their button', async () => {
+    vi.stubGlobal('document', { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, activeElement: null });
+    const { setState } = await import('../src/app');
+    const { defaultState } = await import('../src/state');
+    const st = defaultState();
+    st.profile = { sex: 'm', age: 30, heightCm: 178, startKg: 100, goalKg: 90, activity: 1.55, pace: 0.5, diet: 'veg' };
+    setState(st);
+    const { foodLogSheet } = await import('../src/views/foodlog');
+    const fl = foodLogSheet().body;
+    expect(fl).toContain('<button class="ghost" data-act="fllog">Log food</button>');
+    const { vProgress } = await import('../src/views/progress');
+    const pr = vProgress();
+    expect(pr).toContain('<button class="ghost" data-act="goTrain">Go to Train</button>');
+    expect(pr).toContain('<button class="ghost" data-act="actopen">Log a walk or sport</button>');
+  });
   it('shows the new drawings, hidden from screen readers, in the four empty places', async () => {
     vi.stubGlobal('document', { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, activeElement: null });
     const { noMatchHtml } = await import('../src/views/food');
