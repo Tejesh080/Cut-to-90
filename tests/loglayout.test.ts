@@ -3,6 +3,7 @@ import { S, setState } from '../src/app';
 import { defaultState, type Entry } from '../src/state';
 import { addDays, today } from '../src/util';
 import { NKEYS } from '../src/nutrients';
+import type { Food } from '../src/foods';
 
 // Opening a sheet draws into the page, which a test has none of.
 vi.mock('../src/app', async (orig) => {
@@ -46,5 +47,79 @@ describe('the log sheet', () => {
     expect(mod.closesKeyboardOn('Enter', 'rq')).toBe(true);
     expect(mod.closesKeyboardOn('a', 'fq')).toBe(false);
     expect(mod.closesKeyboardOn('Enter', 'fg')).toBe(false);
+  });
+});
+
+describe('the words on the log sheet', () => {
+  const food = (id: string, name: string, src: Food['src'], extra: Partial<Food> = {}): Food => ({ id, name, src, v: NKEYS.map(() => 1), portions: [], ...extra });
+
+  it('names the + menu Add and keeps only the short lines that say something', async () => {
+    const q = await import('../src/views/quick');
+    const s = q.quickSheet();
+    expect(s.title).toBe('Add');
+    expect(s.sub).toBeFalsy();
+    const subs = Object.fromEntries(q.QUICK.map((t) => [t.name, t.sub]));
+    expect(subs['Search food']).toBe('');
+    expect(subs['Scan barcode']).toBe('');
+    expect(subs['Log weight']).toBe('');
+    expect(subs['Start workout']).toBe('');
+    expect(subs['Snap a meal']).toBe('From a photo');
+    expect(subs['Describe meal']).toBe('In your own words');
+    expect(subs['Log an activity']).toBe('Walk, run or sport');
+    expect(s.body).not.toContain('Indian foods, recents');
+    expect(s.body).not.toContain('training plan');
+  });
+
+  it('still says which day the + menu will log to when it is not today', async () => {
+    const q = await import('../src/views/quick');
+    const { showDay } = await import('../src/views/today');
+    showDay(addDays(today(), -1));
+    expect(q.quickSheet().sub).toBe('For yesterday');
+    showDay(today());
+  });
+
+  it('tags rows with a short source name only where it helps, and says "last amount" once', () => {
+    const rec = food('i1', 'Dal tadka', 'i');
+    const mine = food('u1', 'My bar', 'u');
+    const home = food('r1', 'Home curry', 'r');
+    const usda = food('s1', 'Rice', 's');
+    S.myFoods = [mine, home];
+    S.recent = [rec, usda] as never;
+    S.used = { s1: [3, 300, 1], u1: [3, 40, 1] };
+    mod.openLog('b');
+    const { body } = mod.foodSheet();
+    expect(body).toContain('Most used, at your last amount');
+    expect(body).toContain('Recent and your foods');
+    expect(body).not.toContain('as last time');
+    expect(body).not.toContain('USDA');
+    expect(body).not.toContain('INDB');
+    expect(body).not.toContain('Home recipe</span>');
+    expect(body).toContain('<span class="tag">Yours</span>');
+    expect(body).toContain('<span class="tag">Recipe estimate</span>');
+    expect(body).toContain('<span class="tag">Indian recipe</span>');
+    expect(body).toContain('300 g · ');
+  });
+
+  it('uses plain words for the empty and loading states', () => {
+    expect(mod.noMatchHtml('paneer tikka', true)).toContain('No match. Try fewer words.');
+    expect(mod.noMatchHtml('paneer tikka', true)).toContain('Add "paneer tikka" from label');
+    expect(mod.noMatchHtml('x', true)).not.toContain('nutrition label');
+    expect(mod.loadingNote(false)).toBe('Loading foods...');
+    expect(mod.loadingNote(true)).toBe('Foods could not load. Check your connection. Your foods still work.');
+  });
+
+  it('labels the amount box the same on How much? and Edit food, and heads the list More nutrients', () => {
+    const detail = (f: Food) => (mod.showFood(f), mod.foodSheet().body);
+    const dtl = detail(food('i1', 'Dal tadka', 'i'));
+    expect(dtl).toContain('>Amount (g)<');
+    expect(dtl).not.toContain('Amount in grams');
+    expect(dtl).toContain('More nutrients');
+    expect(dtl).not.toContain('>Vitamins and minerals<');
+    expect(dtl).toContain('Estimate for a standard recipe (Indian Nutrient Databank). Your oil and ghee may differ. No vitamin B12 data.');
+    expect(detail(food('r1', 'Curry', 'r'))).toContain('Estimate for a typical home recipe.');
+    expect(detail(food('o1', 'Bar', 'o'))).toContain('From Open Food Facts, added by users. Check it against the pack.');
+    expect(detail(food('n1', 'Paneer', 'n'))).toContain('Measured Indian food data (IFCT 2017). Missing nutrients are left blank.');
+    S.myFoods = [food('u1', 'Mine', 'u')];
+    expect(detail(S.myFoods[0])).toContain('Delete from your foods');
   });
 });
