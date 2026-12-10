@@ -73,6 +73,7 @@ button{cursor:pointer}
 .fab svg{width:24px;height:24px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round}
 @media(min-width:640px){.tabs{left:50%;right:auto;width:min(720px,100%);transform:translateX(-50%);border-width:1px 1px 0;border-radius:20px 20px 0 0}.fab{right:calc(50% - min(360px,50%) + 18px)}}
 body.resting .fab{display:none}
+body.lifting .fab{display:none}
 
 /* ---------- surfaces ---------- */
 .band{padding:8px 0 4px}
