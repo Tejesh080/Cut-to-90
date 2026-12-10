@@ -1,4 +1,4 @@
-import { S, act, forms, render, save, toast, view } from '../app';
+import { S, act, arm, drawTab, forms, isArmed, render, save, toast, view } from '../app';
 import { currencySymbol, esc, fmt, money, nice, num, sum, tickSvg, today, uid } from '../util';
 import { PPD, SHOP_TEMPLATE, TRIM, storesFor, weeklyCost, type ShopItem } from '../data/shop';
 import { mergePlanItems, planShopItems } from '../data/groceries';
@@ -9,7 +9,6 @@ import { tw, twAttr } from '../motion';
 
 let editing: string | null = null;
 let adding = false;
-let resetArm = false;
 
 const aud = () => S.prefs.currency === 'AUD';
 /** Weekly amounts in whole rupees (pro-rated costs would otherwise show paise); dollars keep cents. */
@@ -76,7 +75,7 @@ export function vShop() {
   ${planCard()}
   ${groups || `<div class="card" style="margin-top:14px"><h3>Your weekly groceries</h3><p class="note">Add what you buy each week with its price in ${aud() ? 'dollars' : 'rupees'}, and how many packs you use. The app adds up your weekly cost and lets you tick things off in the shop.</p></div>`}
   ${adding ? editor(null) : ''}
-  <div class="row" style="margin-top:14px"><button class="btn blue" data-act="sadd">${adding ? 'Close' : 'Add item'}</button>${haveN ? '<button class="ghost" data-act="sclear">New week: clear ticks</button>' : ''}${aud() ? `<button class="ghost" data-act="sreset">${resetArm ? 'Tap again to reset' : 'Reset to starter list'}</button>` : ''}</div>
+  <div class="row" style="margin-top:14px"><button class="btn blue" data-act="sadd">${adding ? 'Close' : 'Add item'}</button>${haveN ? '<button class="ghost" data-act="sclear">New week: clear ticks</button>' : ''}${aud() ? `<button class="ghost" data-act="sreset">${isArmed('sreset') ? 'Tap again to reset' : 'Reset to starter list'}</button>` : ''}</div>
   <p class="note" style="margin-top:10px">Prices change weekly and by store. Tap any price to update it; the weekly total recalculates.${aud() ? ' The starter list is for Adelaide stores.' : ''}</p>
   ${aud() ? `<div class="card" style="margin-top:16px"><h3>Best protein per dollar</h3><div class="scroll"><table class="stack"><thead><tr><th>Protein source</th><th class="n">g per $1</th><th class="n">$ per 30 g</th><th class="n">% kcal protein</th><th>Why</th></tr></thead><tbody>
   ${PPD.map((r) => `<tr><td><b>${r[0]}</b></td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td>${r[4]}</td></tr>`).join('')}</tbody></table></div><p class="note">Based on the starter list prices in November 2026.</p></div>` : ''}</section>`;
@@ -130,13 +129,7 @@ act({
     toast('Ticks cleared for a new week');
   },
   sreset() {
-    if (!resetArm) {
-      resetArm = true;
-      render(true);
-      setTimeout(() => (resetArm = false), 4000);
-      return;
-    }
-    resetArm = false;
+    if (!arm('sreset', drawTab('shop', '[data-act="sreset"]'))) return;
     S.shop.items = SHOP_TEMPLATE.map((i) => ({ ...i }));
     S.shop.have = {};
     save();

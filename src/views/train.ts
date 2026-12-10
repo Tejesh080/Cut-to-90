@@ -1,4 +1,4 @@
-import { S, act, closeSheet, forms, go, openSheet, render, renderSheet, save, sheet, sheetView, toast, view } from '../app';
+import { S, act, arm, closeSheet, disarm, drawSheet, drawTab, forms, go, isArmed, openSheet, render, renderSheet, save, sheet, sheetView, toast, view } from '../app';
 import {
   deleteSession,
   finishSession,
@@ -59,8 +59,6 @@ import { videoSrc } from '../video';
 const openEx = new Set<string>();
 const videoOn = new Set<string>();
 const photoOn = new Set<string>();
-let discardArm = false;
-let resetArm = false; // Reset to default asks for a second tap, like Discard
 
 /**
  * The element id of an exercise card. A custom exercise's key has spaces and a colon ("u:Cable fly"), which an id
@@ -129,7 +127,7 @@ export function vTrain() {
     .join('')}</div>
   <div class="card" style="margin-top:12px"><h3>Your programme</h3>
   <p class="note">Change any session or add your own. Workouts you already did keep the name and exercises they were done with.</p>
-  <div class="row"><button class="ghost" data-act="progadd">${plusSvg}Add a session</button>${sameAsDefault(S.prog) ? '' : `<button class="ghost danger" data-act="progreset">${resetArm ? 'Tap again to reset' : 'Reset to default'}</button>`}</div></div>
+  <div class="row"><button class="ghost" data-act="progadd">${plusSvg}Add a session</button>${sameAsDefault(S.prog) ? '' : `<button class="ghost danger" data-act="progreset">${isArmed('progreset') ? 'Tap again to reset' : 'Reset to default'}</button>`}</div></div>
   <div class="card" style="margin-top:12px"><h3>How each session runs</h3><ul class="cues"><li>Warm up 5 minutes on the bike, then 2 lighter ramp-up sets on the first lift.</li><li>Leave 1 to 2 reps in the tank on every set.</li><li>When every set hits the top of the rep range, add 2.5 kg (or the next dumbbell) next time.</li><li>Finish with a 10 to 15 minute incline walk at 10 to 12% and about 5 km/h.</li><li>Walk your ${fmt(stepGoal(S.prefs))} steps on rest days.</li></ul>
   <p class="note">New to lifting, injured, or managing a health condition? Get a trainer or physio to check your technique first.</p></div></section>`;
 }
@@ -161,7 +159,7 @@ export function vSession(s: Session) {
   <button class="ghost wide exadd" data-act="exadd">${plusSvg}Add an exercise</button>
   ${keep}
   <div class="ex"><div class="exh"><h3>Finisher: incline walk</h3><span class="tgt">10 to 15 min</span></div><p class="note">Treadmill at 10 to 12% incline, about 5 km/h. Easy enough to talk.</p></div>
-  <div class="row" style="margin:18px 0"><button class="btn" data-act="finish">${s.t1 ? 'Save changes' : 'Finish workout'}</button><button class="ghost${s.t1 ? ' danger' : ''}" data-act="discard">${discardArm ? `Tap again to ${s.t1 ? 'delete' : 'discard'}` : s.t1 ? 'Delete workout' : 'Discard'}</button></div></section>`;
+  <div class="row" style="margin:18px 0"><button class="btn" data-act="finish">${s.t1 ? 'Save changes' : 'Finish workout'}</button><button class="ghost${s.t1 ? ' danger' : ''}" data-act="discard">${isArmed('discard') ? `Tap again to ${s.t1 ? 'delete' : 'discard'}` : s.t1 ? 'Delete workout' : 'Discard'}</button></div></section>`;
 }
 
 function player(k: string) {
@@ -397,20 +395,30 @@ forms({
 /** The exercise being changed, or null when one is being added. */
 let chg: string | null = null;
 
+/** Sets already done on an exercise of a workout. Removing or swapping the exercise deletes them. */
+const doneSets = (s: Session, k: string | null) => (k ? (s.ex[k] ?? []).filter((x) => x.ok).length : 0);
+
 /**
  * The body of a sheet for picking an exercise, shared by a workout in progress and the programme editor. The
  * short choices come first: exercises for the same muscles, your own by name, and removing it. The library of
  * every other exercise is last, since it is long.
  */
-function exchangeBody(plan: Prescription[], changing: string | null, acts: { to: string; drop: string; own: string }, dropLabel: string) {
+function exchangeBody(plan: Prescription[], changing: string | null, acts: { to: string; drop: string; own: string }, dropLabel: string, done = 0) {
   const have = new Set(plan.map((x) => x[0]));
   const alts = changing ? alternatives(changing).filter((k) => !have.has(k)) : [];
   const rest = Object.keys(EX).filter((k) => !have.has(k) && !alts.includes(k));
-  const row = (k: string) => `<button class="ri" data-act="${acts.to}" data-k="${k}"><b>${EX[k].n}</b><small>${EX[k].m}</small></button>`;
+  const lost = done === 1 ? '1 done set' : `${done} done sets`;
+  // A row waiting for its second tap says so in place of the muscles it works, in the colour of a delete button.
+  const row = (k: string) =>
+    `<button class="ri" data-act="${acts.to}" data-k="${k}"><b>${EX[k].n}</b>${isArmed(`${acts.to}|${k}`) ? `<small class="armed">Tap again to swap and delete ${lost}</small>` : `<small>${EX[k].m}</small>`}</button>`;
   const list = (title: string, ks: string[]) => (ks.length ? `<p class="note" style="margin:12px 0 0">${title}</p><div class="res">${ks.map(row).join('')}</div>` : '');
   const own = `<form data-form="${acts.own}" class="form exownf"><label class="full">${alts.length ? 'Or type your own' : 'Type your own'}<input name="name" maxlength="40" autocomplete="off" placeholder="e.g. Cable fly"></label><button class="ghost wide full">Use this exercise</button></form>`;
-  const drop = changing && plan.length > 1 ? `<button class="ghost wide danger" data-act="${acts.drop}" style="margin-top:10px">${dropLabel}</button>` : '';
-  return `${list('Works the same muscles', alts)}${own}${drop}${list(alts.length ? 'Everything else' : 'Or pick one', rest)}`;
+  // The only exercise of a workout cannot be removed, only swapped.
+  const canDrop = !!changing && plan.length > 1;
+  const drop = canDrop ? `<button class="ghost wide danger" data-act="${acts.drop}" style="margin-top:10px">${isArmed(acts.drop) ? `Tap again to remove it and ${lost}` : dropLabel}</button>` : '';
+  const how = canDrop ? 'Removing or swapping it' : 'Swapping it';
+  const warn = done ? `<p class="warn" style="margin-top:0">${done === 1 ? `1 set done. ${how} deletes that set.` : `${done} sets done. ${how} deletes them.`}</p>` : '';
+  return `${warn}${list('Works the same muscles', alts)}${own}${drop}${list(alts.length ? 'Everything else' : 'Or pick one', rest)}`;
 }
 
 /**
@@ -420,9 +428,15 @@ export function exchangeSheet(s: Session, changing: string | null) {
   return {
     title: changing ? `Change ${esc(exOf(changing).n)}` : 'Add an exercise',
     sub: changing ? 'Only this workout changes' : 'It goes at the end of this workout',
-    body: exchangeBody(planOf(s), changing, { to: 'exto', drop: 'exdrop', own: 'exown' }, 'Remove from this workout'),
+    body: exchangeBody(planOf(s), changing, { to: 'exto', drop: 'exdrop', own: 'exown' }, 'Remove from this workout', doneSets(s, changing)),
   };
 }
+
+/**
+ * Whether removing or swapping exercise `k` may go ahead. With sets done it takes a second tap on the same button
+ * (`key`): the first arms it, and the button says what will go.
+ */
+export const sureToLose = (s: Session, k: string | null, key: string) => !doneSets(s, k) || arm(key, drawSheet('exchange', '[data-act="exto"],[data-act="exdrop"]'));
 
 sheetView('exchange', () => {
   const s = cur();
@@ -460,7 +474,6 @@ forms({
 let progEdit = '';
 /** The exercise being changed in the programme sheet, or null when one is being added. */
 let pchg: string | null = null;
-let sdelArm = false; // removing a session asks for a second tap
 
 /**
  * The sheet for editing one session of the programme: its name, its exercises with their sets, reps and rest,
@@ -494,7 +507,7 @@ export function progSheet(k: string) {
     ${ses.x.length ? '' : '<p class="note" style="margin:12px 0 0">No exercises yet. Add the first one below.</p>'}${rows}
     <button class="ghost wide exadd" data-act="pexadd" style="margin-top:10px">${plusSvg}Add an exercise</button>
     <div class="row exacts" style="margin-top:14px"><button class="ghost" data-act="smove" data-k="-1" ${i === 0 ? 'disabled' : ''}>Move earlier</button><button class="ghost" data-act="smove" data-k="1" ${i === p.order.length - 1 ? 'disabled' : ''}>Move later</button></div>
-    ${p.order.length > 1 ? `<button class="ghost wide danger" data-act="progsdel" style="margin-top:10px">${sdelArm ? 'Tap again to remove this session' : 'Remove this session'}</button>` : ''}
+    ${p.order.length > 1 ? `<button class="ghost wide danger" data-act="progsdel" style="margin-top:10px">${isArmed('progsdel') ? 'Tap again to remove this session' : 'Remove this session'}</button>` : ''}
     <p class="note" style="margin:12px 0 0">Changes apply from the next workout. Workouts you already did keep what they were done with.</p>
   </div>`,
   };
@@ -528,31 +541,20 @@ function useProgExercise(k: string) {
 act({
   progedit(k) {
     progEdit = k;
-    sdelArm = false;
+    disarm('progsdel');
     openSheet('prog');
   },
   progadd() {
     const k = progAddSession();
     progEdit = k;
-    sdelArm = false;
+    disarm('progsdel');
     save();
     openSheet('prog');
     render(true); // the new session's card appears on the Train screen behind the sheet
     toast('Session added. Give it a name and exercises.');
   },
   progreset() {
-    if (!resetArm) {
-      resetArm = true;
-      render(true);
-      setTimeout(() => {
-        if (resetArm) {
-          resetArm = false;
-          render(true);
-        }
-      }, 4000);
-      return;
-    }
-    resetArm = false;
+    if (!arm('progreset', drawTab('train', '[data-act="progreset"]'))) return;
     resetProgramme();
     save();
     render(true);
@@ -589,18 +591,7 @@ act({
     render(true);
   },
   progsdel() {
-    if (!sdelArm) {
-      sdelArm = true;
-      renderSheet();
-      setTimeout(() => {
-        if (sdelArm) {
-          sdelArm = false;
-          if (sheet === 'prog') renderSheet();
-        }
-      }, 4000);
-      return;
-    }
-    sdelArm = false;
+    if (!arm('progsdel', drawSheet('prog', '[data-act="progsdel"]'))) return;
     const name = programme().s[progEdit]?.n ?? 'The session';
     if (!progRemoveSession(progEdit)) return toast('A workout from this session is in progress');
     save();
@@ -676,6 +667,7 @@ function startSession(day: string) {
   if (!ses?.x.length) {
     // An empty session from the person's own programme: take them to the editor to fill it.
     progEdit = day;
+    disarm('progsdel');
     openSheet('prog');
     return;
   }
@@ -712,16 +704,22 @@ act({
   },
   exchg(k) {
     chg = k;
+    disarm('exto|');
+    disarm('exdrop');
     openSheet('exchange');
   },
   exadd() {
     chg = null;
+    disarm('exto|');
     openSheet('exchange');
   },
-  exto: (k) => useExercise(k),
+  exto(k) {
+    const s = cur();
+    if (s && sureToLose(s, chg, `exto|${k}`)) useExercise(k);
+  },
   exdrop() {
     const s = cur();
-    if (!s || !chg) return;
+    if (!s || !chg || !sureToLose(s, chg, 'exdrop')) return;
     const name = exOf(chg).n;
     if (!removeExercise(s, chg)) return;
     save();
@@ -837,13 +835,7 @@ act({
     openSheet('done');
   },
   discard() {
-    if (!discardArm) {
-      discardArm = true;
-      render(true);
-      setTimeout(() => (discardArm = false), 4000);
-      return;
-    }
-    discardArm = false;
+    if (!arm('discard', drawTab('train', '[data-act="discard"]'))) return;
     const again = !!cur()?.t1; // a past workout that was opened to fix it
     if (S.active) deleteSession(S.active);
     S.active = null;

@@ -1,5 +1,5 @@
 import { emptyState } from '../illustrations';
-import { S, act, closeSheet, forms, go, openSheet, render, renderSheet, save, sheetView, toast, view } from '../app';
+import { S, act, arm, closeSheet, disarm, drawSheet, forms, go, isArmed, openSheet, render, save, sheetView, toast, view } from '../app';
 import { avg7, dayTotals, deleteSession, isGymSession, reopenSession, sessionName, sessions, stalled, updateActivity, wEntries, weeklyRate } from '../logic';
 import { EDIT_DAYS_BACK } from '../entryedit';
 import { pickedDay } from '../foodlog';
@@ -270,7 +270,6 @@ forms({
 
 // ---------- a past workout: what was done, open it again to fix, or delete it ----------
 let past: string | null = null;
-let pastArm = false;
 /** How many past workouts the list shows; "Show older" adds to it. */
 const PAST_STEP = 10;
 let pastShown = PAST_STEP;
@@ -299,7 +298,7 @@ sheetView('pastw', () => {
     title: esc(sessionName(s)),
     sub: `${nice(s.date, true)}${gym ? '' : ` · ${s.min ?? 0} min`}`,
     body: `${gym ? `<div class="card"><ul class="list">${rows || '<li class="empty">No sets were ticked.</li>'}</ul></div>` : activityForm(s)}
-    <div class="row" style="margin-top:14px">${gym ? `<button class="btn" data-act="pastfix">Open to fix</button>` : ''}<button class="ghost danger" data-act="pastdel">${pastArm ? 'Tap again to delete' : 'Delete'}</button></div>
+    <div class="row" style="margin-top:14px">${gym ? `<button class="btn" data-act="pastfix">Open to fix</button>` : ''}<button class="ghost danger" data-act="pastdel">${isArmed('pastdel') ? 'Tap again to delete' : 'Delete'}</button></div>
     ${gym && S.active && S.active !== s.id ? '<p class="note" style="margin-top:10px">Finish the workout in progress before opening this one.</p>' : ''}`,
   };
 });
@@ -326,7 +325,7 @@ act({
   },
   pastw(k) {
     past = k;
-    pastArm = false;
+    disarm('pastdel');
     openSheet('pastw');
   },
   pastfix() {
@@ -337,16 +336,7 @@ act({
     window.scrollTo(0, 0);
   },
   pastdel() {
-    if (!past) return;
-    if (!pastArm) {
-      pastArm = true;
-      renderSheet();
-      setTimeout(() => {
-        pastArm = false;
-      }, 4000);
-      return;
-    }
-    pastArm = false;
+    if (!past || !arm('pastdel', drawSheet('pastw', '[data-act="pastdel"]'))) return;
     deleteSession(past);
     save();
     closeSheet();

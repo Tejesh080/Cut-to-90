@@ -1,5 +1,5 @@
 import { estNote } from '../estimate';
-import { S, act, closeSheet, forms, openSheet, render, renderSheet, save, sheet, sheetView, toast } from '../app';
+import { S, act, arm, closeSheet, disarm, drawSheet, forms, isArmed, openSheet, render, renderSheet, save, sheet, sheetView, toast } from '../app';
 import { gramStep } from '../ai';
 import { EDIT_DAYS_BACK, againFrom, applyDraft, draftOf, scaleDraft, setDate, setGrams, setItem, setSlot, setValue, type Draft } from '../entryedit';
 import { chipLabel, getFood } from '../foods';
@@ -15,7 +15,6 @@ import { haptic } from '../native';
 // calories and macros, which meal, and the day and time. Nothing is saved until "Save changes".
 
 let D: Draft | null = null;
-let delArm = false;
 /** The Time box was typed in, so changing the meal keeps that time. */
 let timeTouched = false;
 /** The sheet this one was opened from (the food log), to go back to when done. */
@@ -24,7 +23,7 @@ let back: string | null = null;
 export function openEntry(id: string) {
   const hit = findEntry(id);
   D = hit ? draftOf(hit.date, hit.e) : null;
-  delArm = false;
+  disarm('edel');
   timeTouched = false;
   back = sheet && sheet !== 'edit' ? sheet : null;
   openSheet('edit');
@@ -124,7 +123,7 @@ function body() {
   <div class="chips wrapc" role="group" aria-label="Meal">${SLOTS.map((s) => `<button type="button" class="chip" data-act="emeal" data-k="${s}" aria-pressed="${s === d.slot}">${SLOT_NAME[s]}</button>`).join('')}</div>
   <div class="ewhen"><label>Date<input name="date" type="date" value="${d.date}" min="${addDays(t, -EDIT_DAYS_BACK)}" max="${t}" required></label><label>Time<input name="time" type="time" value="${d.time}" required></label></div>
   <div class="esave"><button class="btn wide">Save changes</button></div>
-  <div class="row eacts"><button type="button" class="ghost" data-act="eagain">Log again today</button><button type="button" class="ghost danger" data-act="edel">${delArm ? 'Tap again to delete' : 'Delete'}</button></div>
+  <div class="row eacts"><button type="button" class="ghost" data-act="eagain">Log again today</button><button type="button" class="ghost danger" data-act="edel">${isArmed('edel') ? 'Tap again to delete' : 'Delete'}</button></div>
   </form>`;
 }
 
@@ -186,7 +185,7 @@ if (typeof document !== 'undefined') {
 function change(fn: (d: Draft) => void) {
   if (!D) return;
   fn(D);
-  delArm = false;
+  disarm('edel');
   haptic('tap');
   renderSheet();
 }
@@ -202,13 +201,7 @@ act({
   eirm: (k) => change((d) => setItem(d, +k, 0)),
   emeal: (k) => change((d) => setSlot(d, k as Slot, timeTouched)),
   edel() {
-    if (!D) return;
-    if (!delArm) {
-      delArm = true;
-      renderSheet();
-      setTimeout(() => (delArm = false), 4000);
-      return;
-    }
+    if (!D || !arm('edel', drawSheet('edit', '[data-act="edel"]'))) return;
     removeEntry(D.id);
     haptic('warning');
     save();
