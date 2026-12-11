@@ -647,7 +647,10 @@ body.resting :is(.set,.rirq,.sfin){scroll-margin-bottom:calc(180px + var(--safe-
 .tgt.ok{display:inline-flex;align-items:center;gap:4px;color:color-mix(in srgb,var(--okc) 75%,var(--ink));background:color-mix(in srgb,var(--okc) 13%,transparent)}
 .tgt.ok svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .dstats{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:6px;padding:16px 12px;text-align:center}
-.dstats b{display:block;font-size:var(--fs-tile);font-weight:700;letter-spacing:-.035em;line-height:1.1}
+.dstats>div{container-type:inline-size;min-width:0}
+/* Three numbers side by side, each on one line: they grow only a little with the phone's text size, and a long
+   one ("14,403") shrinks to its third of the card. Older WebViews without container units keep the first size. */
+.dstats b{display:block;font-size:calc(var(--fs-tile) * min(var(--ts,1), 1.15) / var(--ts,1));font-size:min(calc(var(--fs-tile) * min(var(--ts,1), 1.15) / var(--ts,1)), 29cqi);font-weight:700;letter-spacing:-.035em;line-height:1.1}
 .dstats small{font-size:var(--fs-note)}
 .prs{margin:12px 0;padding:16px}
 .prs h3{display:flex;align-items:center;gap:8px}
