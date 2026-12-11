@@ -105,7 +105,7 @@ forms({
       render(true);
       haptic('press');
       const foods = `${fmt(n)} food${n === 1 ? '' : 's'}`;
-      toast(doubled ? `Copied ${foods} onto the same ${SLOT_NAME[M.slot].toLowerCase()}, so it is in twice` : `Copied ${foods} to ${whereLabel(M.toSlot, date, t)}`);
+      toast(doubled ? `Copied ${foods} into the same ${SLOT_NAME[M.slot].toLowerCase()}, so it is in twice` : `Copied ${foods} to ${whereLabel(M.toSlot, date, t)}`);
       return;
     }
     const moved = moveMeal({ date: M.date, slot: M.slot }, { date, slot: M.toSlot, time }, t);
