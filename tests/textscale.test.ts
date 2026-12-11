@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { applyTextScale, textScaleFrom } from '../src/textscale';
 
 describe('text scale from the phone setting', () => {
@@ -38,5 +39,17 @@ describe('the large text mark on the page', () => {
     expect(apply(15).classes.has('bigtext')).toBe(false);
     expect(apply(17.25).classes.has('bigtext')).toBe(false);
     expect(apply(15, new Set(['bigtext'])).classes.has('bigtext')).toBe(false);
+  });
+});
+
+describe('big numbers in a row of three', () => {
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  it('grow only a little with the phone text size, so "14,403" fits a third of the sheet', () => {
+    // The workout summary (finish sheet and a past workout) puts three numbers side by side and keeps each on one line.
+    const rule = css.match(/\.dstats b\{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toMatch(/font-size:calc\(var\(--fs-tile\) \* min\(var\(--ts,1\), ?1\.15\) \/ var\(--ts,1\)\)/);
+    // A long number shrinks to its column: each column is a size container and the number is at most 29% of it.
+    expect(rule).toMatch(/font-size:min\(calc\(var\(--fs-tile\)[^;]*, 29cqi\)/);
+    expect(css).toMatch(/\.dstats>div\{container-type:inline-size/);
   });
 });

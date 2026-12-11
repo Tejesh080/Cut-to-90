@@ -299,8 +299,11 @@ describe('type scale', () => {
   const TOKENS = ['label', 'note', 'body', 'title', 'screen', 'tile', 'hero'];
   const HEROES = ['clamp(44px,12vw,56px)', 'clamp(40px,12vw,52px)'];
   const sizes = [...css.matchAll(/font-size:([^;}]+)/g)].map((m) => m[1].trim());
-  const allowed = (v: string) => {
+  const allowed = (v: string): boolean => {
     if (v === 'inherit' || HEROES.includes(v)) return true;
+    // A token size that may also shrink to fit its container: min(<token size>, Ncqi).
+    const fit = v.match(/^min\((.+), \d+cqi\)$/);
+    if (fit) return allowed(fit[1]);
     if (TOKENS.some((t) => v === `var(--fs-${t})`)) return true;
     return TOKENS.some((t) => v === `calc(var(--fs-${t}) / var(--ts,1))` || new RegExp(`^calc\\(var\\(--fs-${t}\\) \\* min\\(var\\(--ts,1\\), ?[\\d.]+\\) / var\\(--ts,1\\)\\)$`).test(v));
   };
