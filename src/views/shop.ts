@@ -52,7 +52,7 @@ function planCard() {
   const has = S.shop.items.some((i) => i.id.startsWith('plan-'));
   if (has)
     return `<div class="row sb" style="margin-top:12px"><small>Typical Nov 2026 prices. Tap a price to change it.</small><button class="ghost sm" data-act="splan">Update from plan</button></div>`;
-  return `<div class="card" style="margin-top:12px"><h3>Shopping list from your meal plan</h3>
+  return `<div class="card" style="margin-top:12px"><h2 class="ct">Shopping list from your meal plan</h2>
   ${emptyState('bag', `A week of groceries for your ${DIET_WORD[dietOf(S.profile)]} plan, with typical prices you can change.`)}
   <button class="btn" data-act="splan">Build my list</button></div>`;
 }
@@ -66,7 +66,7 @@ export function vShop() {
     .map((s) => {
       const its = items.filter((i) => i.store === s);
       if (!its.length) return '';
-      return `<div class="store"><h3>${esc(s)}<small>${its.length} item${its.length > 1 ? 's' : ''}, ${wk(sum(its, weeklyCost))} a week</small></h3>${its.map(row).join('')}</div>`;
+      return `<div class="store"><h2>${esc(s)}<small>${its.length} item${its.length > 1 ? 's' : ''}, ${wk(sum(its, weeklyCost))} a week</small></h2>${its.map(row).join('')}</div>`;
     })
     .join('');
   // With nothing on the list yet, a ₹0 total says nothing: lead with the plan card instead.
@@ -79,13 +79,13 @@ export function vShop() {
   ${aud() ? `<button class="switch" data-act="trim" aria-pressed="${S.shop.trim}"><i></i><span><b>Hardcore trim</b><br><small>Save ${money(sum(TRIM, (t) => t[1]))} a week</small></span></button>` : ''}</div>`
       : '';
   return `<section class="wrap">${summary}
-  ${aud() && S.shop.trim ? `<div class="card" style="margin-top:14px"><h3>Trim swaps</h3><ul class="list">${TRIM.map((t) => `<li><b>${t[0]}</b> (save ${money(t[1])})<br><small>${t[2]}</small></li>`).join('')}</ul></div>` : ''}
+  ${aud() && S.shop.trim ? `<div class="card" style="margin-top:14px"><h2 class="ct">Trim swaps</h2><ul class="list">${TRIM.map((t) => `<li><b>${t[0]}</b> (save ${money(t[1])})<br><small>${t[2]}</small></li>`).join('')}</ul></div>` : ''}
   ${planCard()}
   ${groups}
   ${adding ? editor(null) : ''}
   <div class="row" style="margin-top:14px"><button class="btn blue" data-act="sadd">${adding ? 'Close' : S.shop.items.length ? 'Add item' : 'Add your own item'}</button>${haveN ? '<button class="ghost" data-act="sclear">Untick all</button>' : ''}${aud() ? `<button class="ghost" data-act="sreset">${isArmed('sreset') ? 'Tap again to reset' : 'Reset to starter list'}</button>` : ''}</div>
   ${aud() ? '<p class="note" style="margin-top:10px">The starter list is for Adelaide stores. Tap a price to change it.</p>' : ''}
-  ${aud() ? `<div class="card" style="margin-top:16px"><h3>Best protein per dollar</h3><div class="scroll"><table class="stack"><thead><tr><th>Protein source</th><th class="n">g per $1</th><th class="n">$ per 30 g</th><th class="n">% kcal protein</th><th>Why</th></tr></thead><tbody>
+  ${aud() ? `<div class="card" style="margin-top:16px"><h2 class="ct">Best protein per dollar</h2><div class="scroll"><table class="stack"><thead><tr><th>Protein source</th><th class="n">g per $1</th><th class="n">$ per 30 g</th><th class="n">% kcal protein</th><th>Why</th></tr></thead><tbody>
   ${PPD.map((r) => `<tr><td class="h"><b>${r[0]}</b></td><td class="n" data-l="g per $1">${r[1]}</td><td class="n" data-l="$ per 30 g">${r[2]}</td><td class="n" data-l="% kcal protein">${r[3]}</td><td data-l="Why">${r[4]}</td></tr>`).join('')}</tbody></table></div><p class="note">Based on the starter list prices in November 2026.</p></div>` : ''}</section>`;
 }
 view('shop', vShop, undefined, () => ({ sub: 'Weekly groceries', title: 'Shopping' }));

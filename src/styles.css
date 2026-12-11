@@ -62,7 +62,7 @@ button{cursor:pointer}
 .ttl{display:flex;flex-direction:column;flex:1;min-width:0;gap:1px}
 .ttl small{font-size:var(--fs-note);font-weight:500}
 /* The title grows only a little with the phone's text size, so "Good evening" stays on one line and the header stays short. */
-.ttl b{font-size:calc(var(--fs-screen) * min(var(--ts,1), 1.2) / var(--ts,1));font-weight:700;letter-spacing:-.03em;line-height:1.2;text-wrap:balance}
+.ttl h1{margin:0;font-size:calc(var(--fs-screen) * min(var(--ts,1), 1.2) / var(--ts,1));font-weight:700;letter-spacing:-.03em;line-height:1.2;text-wrap:balance}
 .pill{min-height:34px;padding:0 12px;border-radius:17px;display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-note);font-weight:600;flex:none;color:var(--ink)}
 .pill svg{width:14px;height:14px;fill:none;stroke:var(--carb);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .wkpill svg{stroke:var(--pro)}
@@ -329,8 +329,10 @@ details.card>summary{margin:-4px 0}
 .meal .mn .mp{font-size:var(--fs-note);font-weight:500;color:color-mix(in srgb,var(--pro) 75%,var(--ink))}
 .money{font-size:clamp(44px,12vw,56px);font-weight:700;letter-spacing:-.035em;line-height:1.05}
 .store{margin-top:18px}
-.store h3{display:flex;align-items:baseline;gap:10px;margin-bottom:8px;flex-wrap:wrap}
-.store h3 small{font-weight:500}
+.store h2{display:flex;align-items:baseline;gap:10px;margin:0 0 8px;font-weight:600;letter-spacing:-.015em;flex-wrap:wrap}
+.store h2 small{font-weight:500}
+/* A card whose title is a group label itself (no section label above it): an h2 that looks like a card h3. */
+.card h2.ct{margin:0 0 6px;font-weight:600;letter-spacing:-.015em}
 .si{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .st{display:flex;flex-direction:column}
 .st b{font-weight:600;line-height:1.25}
@@ -873,7 +875,7 @@ h1.wzt{font-size:var(--fs-tile)}
 
 /* ---------- Training and Meals ---------- */
 .nextup{margin-top:12px;padding:18px}
-.nextup h2{font-size:var(--fs-tile);margin:6px 0 2px;letter-spacing:-.02em}
+.nextup h3{font-size:var(--fs-tile);font-weight:700;margin:6px 0 2px;letter-spacing:-.02em}
 .upill{display:inline-block;font-size:var(--fs-label);font-weight:600;letter-spacing:.02em;padding:3px 9px;border-radius:10px;background:var(--ink);color:var(--onink)}
 .exl{list-style:none;margin:12px 0 14px;padding:0;counter-reset:ex}
 .exl li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line);font-size:var(--fs-body);counter-increment:ex}

@@ -92,7 +92,7 @@ const dayChips = (days: number[]) =>
 // ---------- welcome / onboarding ----------
 const wDays = [0, 1, 3, 4];
 let wPlan = true;
-function vWelcome() {
+export function vWelcome() {
   const back = (n: number) => `<button type="button" class="ghost" data-act="wstep" data-k="${n}">Back</button>`;
   const next = (n: number) => `<button type="button" class="btn" data-act="wstep" data-k="${n}" style="flex:1">Continue</button>`;
   return `<section class="wrap"><form data-form="welcome" class="wz" data-step="1" novalidate>
@@ -135,7 +135,7 @@ function wizardStep(f: HTMLFormElement, n: number) {
 view('welcome', vWelcome, undefined, () => ({ sub: 'Free, private, works offline', title: 'Welcome to Cals and Reps' }));
 
 // ---------- settings ----------
-function vSettings() {
+export function vSettings() {
   const p = S.profile!,
     T = S.targets;
   return `<section class="wrap">
