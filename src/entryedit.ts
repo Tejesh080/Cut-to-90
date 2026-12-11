@@ -239,3 +239,32 @@ export function moveMeal(from: { date: string; slot: Slot }, to: { date: string;
   }
   return es.length;
 }
+
+/**
+ * Copies every food of one meal on one day to another meal, day or time, leaving the originals where they are.
+ * The copies are new entries (new ids) with the same amounts, nutrients, plan items and estimates. With a time,
+ * every copy takes it and they keep their order; without one, each keeps its own clock time. Copying onto the
+ * same day, meal and time doubles the meal. Returns how many foods were copied, or a message when none could be.
+ */
+export function copyMeal(from: { date: string; slot: Slot }, to: { date: string; slot: Slot; time?: string }, todayIso: string): number | string {
+  const es = (peekDay(from.date)?.e ?? []).filter((e) => e.slot === from.slot).sort((a, b) => a.t - b.t);
+  if (!es.length) return 'There is nothing in that meal to copy';
+  if (!validDate(to.date)) return 'Pick a valid date';
+  if (to.date > todayIso) return "You can't log food for a future day";
+  if (to.date < addDays(todayIso, -EDIT_DAYS_BACK)) return 'Pick a day in the last year';
+  const at = to.time ? stampOf(to.date, to.time) : NaN;
+  const copies = es.map((e): Entry => {
+    const c: Entry = { ...e, id: uid(), slot: to.slot, v: [...e.v], t: Number.isNaN(at) ? stampOf(to.date, clockOf(e.t)) : at };
+    if (e.x) c.x = [...e.x];
+    if (e.est) c.est = { from: e.est.from, k: [...e.est.k] };
+    if (e.items) c.items = copyItems(e.items);
+    return c;
+  });
+  // Each copy sits a millisecond after the last, all after any food already eaten at that minute, so they keep their order.
+  const base = afterOthers(to.date, Math.min(...copies.map((c) => c.t)), new Set());
+  const first = Math.min(...copies.map((c) => c.t));
+  copies.forEach((c) => (c.t = c.t - first + base));
+  dayLog(to.date).e.push(...copies);
+  dayLog(to.date).e.sort((a, b) => a.t - b.t);
+  return copies.length;
+}

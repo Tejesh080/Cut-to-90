@@ -665,7 +665,7 @@ describe('Today copy', () => {
     const { mealRow } = await views();
     S.days[D] = { e: [entry('b', 300, 10), entry('b', 100, 5)] };
     const html = mealRow(D, 'b', 0);
-    expect(html).toContain('aria-label="Move this breakfast: another meal, day or time">Move</button>');
+    expect(html).toContain('aria-label="Move this breakfast or copy it: another meal, day or time">Move</button>');
     expect(html).not.toContain('Time and day');
   });
   it('shows the calorie card without "Today\'s budget" and says "eaten" once', async () => {
