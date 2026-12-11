@@ -22,6 +22,7 @@ import {
   sessionName,
   sessions,
   firstDay,
+  isGymSession,
   trainedDays,
 } from '../logic';
 import { forDayLabel, pickedDay } from '../foodlog';
@@ -54,7 +55,7 @@ import {
 import { flash, reduced, rollDigits, scrollBehavior, tw, twAttr } from '../motion';
 import { exVisual, finishArt } from '../illustrations';
 import type { Session, SetRow } from '../state';
-import { $, DAYN, DAYS, LOCALE, addDays, esc, fmt, nice, num, pad, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
+import { $, DAYN, DAYS, LOCALE, addDays, dowOf, esc, fmt, nice, num, pad, parseDate, plusSvg, tickSvg, today, weekStart } from '../util';
 import { EX, sameAsDefault, topOfRange, type Prescription } from '../data/workouts';
 import { weekMuscleSets } from '../muscles';
 import { isBarbell, plateText, warmupText } from '../plates';
@@ -78,6 +79,20 @@ export function setsReps(sets: number, reps: string) {
   return `<span class="nw">${sets} × ${m[1]}</span>${m[2] ?? ''}`;
 }
 
+/** The finished workout each day of this week opens: a gym workout if there is one, else the first by time. */
+export function weekDoneIds(d: string) {
+  const ws = weekStart(d),
+    ids = new Map<number, Session>();
+  for (const s of sessions()) {
+    if (!s.done || s.date < ws || s.date > addDays(ws, 6)) continue;
+    const i = dowOf(s.date);
+    const cur = ids.get(i);
+    const better = !cur || (isGymSession(s) && !isGymSession(cur)) || (isGymSession(s) === isGymSession(cur) && (s.t0 ?? 0) < (cur.t0 ?? 0));
+    if (better) ids.set(i, s);
+  }
+  return new Map([...ids].map(([i, s]) => [i, s.id]));
+}
+
 export function trainWeek(d: string, gymDays: number[], did: Set<number>, since = '') {
   const ws = weekStart(d);
   return DAYS.map((n, i) => {
@@ -86,6 +101,8 @@ export function trainWeek(d: string, gymDays: number[], did: Set<number>, since 
       done = did.has(i),
       missed = gym && !done && day < d && day >= since;
     return {
+      i,
+      date: day,
       letter: n[0],
       day: parseDate(day).getDate(),
       now: day === d,
@@ -102,7 +119,8 @@ export function vTrain() {
     nd = nextDay(),
     d = today(),
     days = S.prefs.gymDays;
-  const did = trainedDays(d);
+  const did = trainedDays(d),
+    open = weekDoneIds(d);
   const exl = (k: string) =>
     p.s[k].x.length
       ? `<ol class="exl">${p.s[k].x.map((x) => `<li><span>${esc(exOf(x[0]).n)}</span><b class="num">${setsReps(x[1], x[2])}</b></li>`).join('')}</ol>`
@@ -120,7 +138,13 @@ export function vTrain() {
   return `<section class="wrap">
   <div class="sec"><h2>This week</h2></div>
   <div class="wk tw" role="list" aria-label="This week">${trainWeek(d, days, did, firstDay(d))
-    .map((w) => `<div role="listitem" class="${w.now ? 'now' : ''}" aria-label="${w.label}">${w.letter}<span class="r ${w.cls}">${w.cls === 'did' ? tickSvg : w.day}</span></div>`)
+    .map((w) => {
+      const id = open.get(w.i),
+        s = id ? S.lifts[id] : null,
+        inner = `${w.letter}<span class="r ${w.cls}">${w.cls === 'did' ? tickSvg : w.day}</span>`;
+      if (!id || !s) return `<div role="listitem" class="${w.now ? 'now' : ''}" aria-label="${w.label}">${inner}</div>`;
+      return `<div role="listitem" class="${w.now ? 'now' : ''} go"><button class="twb" data-act="pastw" data-k="${esc(id)}" aria-label="${DAYN[w.i]} ${nice(w.date)}, ${esc(sessionName(s))} done: open it">${inner}</button></div>`;
+    })
     .join('')}</div>
   <p class="note">${doneN} of ${days.length} workouts this week</p>
   <div class="sec"><h2>Up next</h2></div>

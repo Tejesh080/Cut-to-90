@@ -20,7 +20,7 @@ describe('tap targets', () => {
     expect(after![2]).toContain('content:""');
     expect(after![2]).toMatch(/width:max\(100%,44px\)/);
     expect(after![2]).toMatch(/height:max\(100%,44px\)/);
-    for (const s of ['.ghost.sm', '.btn.sm', '.link', '.seclink', '.wkpill', '.tplus', '.pill.back']) expect(hit![1], s).toContain(s);
+    for (const s of ['.ghost.sm', '.btn.sm', '.link', '.seclink', '.wkpill', '.tplus', '.pill.back', '.twb']) expect(hit![1], s).toContain(s);
   });
   it('makes chips, segment buttons and the water buttons 44 px tall', () => {
     expect(minH('.chip')).toBeGreaterThanOrEqual(44);

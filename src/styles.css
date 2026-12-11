@@ -356,8 +356,8 @@ button.tile:active{transform:scale(.98)}
 .tplus{position:relative;width:32px;height:32px;margin:-4px -4px -4px 0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none;transition:transform 160ms var(--out)}
 /* Small controls keep their look; a transparent box centred on them reaches 44 px to tap. */
 /* tap44 */
-.ghost.sm,.btn.sm,.link,.seclink,.wkpill,.tplus,.pill.back,.radd,.set>.setn{position:relative}
-.ghost.sm::after,.btn.sm::after,.link::after,.seclink::after,.wkpill::after,.tplus::after,.pill.back::after,.radd::after,.set>.setn::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+.ghost.sm,.btn.sm,.link,.seclink,.wkpill,.tplus,.pill.back,.radd,.twb,.set>.setn{position:relative}
+.ghost.sm::after,.btn.sm::after,.link::after,.seclink::after,.wkpill::after,.tplus::after,.pill.back::after,.radd::after,.twb::after,.set>.setn::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 .tplus:active{transform:scale(.9)}
 .tplus svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 .tv{display:flex;flex-direction:column;gap:2px}
@@ -573,6 +573,8 @@ body.resting :is(.set,.rirq,.sfin){scroll-margin-bottom:calc(180px + var(--safe-
 /* Training: this week's gym days, in the same shape as Today's strip */
 .tw{margin-top:10px}
 .tw>div{border:1px solid transparent;border-radius:16px;padding:5px 0 6px;min-height:56px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--mute);font-size:var(--fs-label);font-weight:500}
+.tw>div.go{padding:0}
+.wk.tw .twb{width:100%;min-height:56px;padding:5px 0 6px;border:0;border-radius:16px;background:transparent;color:inherit;font:inherit;display:flex;flex-direction:column;align-items:center;gap:3px}
 .tw>div.now{background:var(--card);border-color:var(--line);color:var(--ink)}
 .tw .r{border-radius:50%;border:2.5px solid var(--track);color:var(--mute)}
 .tw .r.gym{border-color:var(--ink);color:var(--ink)}
