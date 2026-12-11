@@ -25,9 +25,16 @@ const bodyFields = (p: Partial<Profile>) => `<label>Age<input name="age" type="n
   <label>Current weight (kg)<input name="start" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.startKg ?? ''}" placeholder="90"></label>`;
 const goalField = (p: Partial<Profile>) =>
   `<label>Goal weight (kg)<input name="goal" type="number" inputmode="decimal" step="any" min="35" max="300" required value="${p.goalKg ?? ''}" placeholder="80"></label>`;
-const planFields = (p: Partial<Profile>) => `<label class="full">Activity<select name="activity">${ACTIVITY.map((a) => `<option value="${a.v}" ${a.v === (p.activity ?? 1.55) ? 'selected' : ''}>${a.label}</option>`).join('')}</select></label>
-  <label class="full">Pace<select name="pace" aria-describedby="pacenote">${PACES.map((x) => `<option value="${x}" ${x === (p.pace ?? 0.5) ? 'selected' : ''}>Lose ${x} kg a week</option>`).join('')}</select></label>
+/** Activity as one tappable row per level (the labels are long) and pace as a button group; hidden inputs carry the values. */
+export const planFields = (p: Partial<Profile>) => {
+  const a = p.activity ?? 1.55,
+    pc = p.pace ?? 0.5;
+  return `<div class="full"><small id="actl">Activity</small><input type="hidden" name="activity" value="${a}">
+  <div class="picks" role="group" aria-labelledby="actl" style="margin-top:4px">${ACTIVITY.map((x) => `<button type="button" class="chip" data-act="pactivity" data-k="${x.v}" aria-pressed="${x.v === a}">${x.label}</button>`).join('')}</div></div>
+  <div class="full"><small id="pacel">Pace: lose per week</small><input type="hidden" name="pace" value="${pc}">
+  <div class="seg" id="pacegrp" role="group" aria-labelledby="pacel" aria-describedby="pacenote" style="margin-top:4px">${PACES.map((x) => `<button type="button" data-act="ppace" data-k="${x}" aria-pressed="${x === pc}">${x} kg</button>`).join('')}</div></div>
   <p class="note full" id="pacenote">0.5 kg a week is recommended. 1 kg a week is aggressive.</p>`;
+};
 
 /** The profile form in Settings. Diet is not in it: it is saved on tap, apart from the targets (`pdiet`). */
 function profileFields(p: Profile) {
@@ -208,6 +215,16 @@ document.addEventListener('input', (e) => {
   }
 });
 
+/** Sets a plan choice: the hidden input, the pressed button, then the same preview update typing gives. */
+function pickPlan(el: HTMLElement, name: string, k: string) {
+  const f = el.closest('form');
+  if (!f) return;
+  el.parentElement!.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+  const h = f.querySelector<HTMLInputElement>(`input[type=hidden][name=${name}]`);
+  if (h) h.value = k;
+  f.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 act({
   pdiet(k, el) {
     const d = DIETS.find((x) => x.v === k);
@@ -221,6 +238,12 @@ act({
     S.profile.diet = d.v;
     save();
     toast(`Meal suggestions now ${d.v === 'jain' ? d.label : d.label.toLowerCase()}`);
+  },
+  pactivity(k, el) {
+    pickPlan(el, 'activity', k);
+  },
+  ppace(k, el) {
+    pickPlan(el, 'pace', k);
   },
   psex(k, el) {
     sexPick = k as Sex;
@@ -247,7 +270,7 @@ act({
       from = +(f.dataset.step ?? 1);
     if (to > from) {
       // Check this step's fields before moving on; the browser explains what is wrong.
-      const fields = [...f.querySelectorAll<HTMLInputElement>(`.s${from} input, .s${from} select`)];
+      const fields = [...f.querySelectorAll<HTMLInputElement>(`.s${from} input:not([type=hidden]), .s${from} select`)];
       if (!fields.every((i) => i.reportValidity())) return haptic('warning');
       if (from === 2) {
         const p = readProfile(f, true);
