@@ -103,8 +103,8 @@ describe('large text', () => {
     expect(settings).not.toContain("' (recommended)'");
     expect(settings).not.toContain("' (aggressive)'");
     // and a screen reader hears the advice on the box itself
-    expect(settings).toContain('<select name="pace" aria-describedby="pacenote">');
-    expect(settings).toMatch(/<\/select><\/label>\s*<p class="note full" id="pacenote">[^<]*0\.5 kg a week is recommended/);
+    expect(settings).toContain('aria-describedby="pacenote"');
+    expect(settings).toMatch(/<\/div><\/div>\s*<p class="note full" id="pacenote">[^<]*0\.5 kg a week is recommended/);
   });
 });
 

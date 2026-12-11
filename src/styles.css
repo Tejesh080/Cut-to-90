@@ -304,6 +304,10 @@ details.card>summary{margin:-4px 0}
 .chips::-webkit-scrollbar{display:none}
 .chips.tools{margin-top:2px}
 .chips.wrapc{flex-wrap:wrap;overflow:visible}
+#pacegrp{flex-wrap:wrap}
+#pacegrp button{white-space:nowrap;min-width:max-content;padding:2px 10px}
+.picks{display:flex;flex-direction:column;gap:8px}
+.picks>button{width:100%;text-align:left;border-radius:16px;padding:8px 15px;line-height:1.25}
 .chip{flex:none;min-height:44px;min-width:52px;padding:0 15px;border-radius:21px;border:1px solid var(--line);background:var(--card);font-weight:500;font-size:var(--fs-body);scroll-snap-align:start;transition:background-color 200ms,color 200ms,transform 160ms var(--out)}
 .chip[aria-pressed=true],.chip.on{background:var(--ink);border-color:var(--ink);color:var(--onink);font-weight:600}
 /* The day chips in the log sheet. "Another day" is a label over an invisible date field, so one tap opens the phone's own date picker. */
