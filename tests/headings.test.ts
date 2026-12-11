@@ -54,7 +54,7 @@ describe('header', () => {
 describe('tab outlines', () => {
   it('start under the h1 and never skip a level', async () => {
     const v = await load();
-    const tabs: Record<string, () => string> = { today: v.vToday, meals: v.vMeals, train: v.vTrain, progress: v.vProgress, shop: v.vShop, settings: v.vSettings };
+    const tabs: Record<string, () => string> = { today: v.vToday, meals: v.vMeals, train: v.vTrain, progress: v.vProgress, shop: v.vShop, settings: v.vSettings, welcome: v.vWelcome };
     for (const [name, fn] of Object.entries(tabs)) {
       const ls = levels(fn());
       expect(ls.length, name).toBeGreaterThan(0);

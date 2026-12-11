@@ -99,7 +99,7 @@ export function vWelcome() {
   <div class="wzh" aria-hidden="true"><div class="steps"><i class="on"></i><i></i><i></i></div></div>
   <p class="sr" id="wzc" aria-live="polite">Step 1 of 3</p>
   <div class="ws s1">
-   <h1 class="wzt">Cut to your goal weight, one plate at a time.</h1>
+   <h2 class="wzt big">Cut to your goal weight, one plate at a time.</h2>
    <p class="kc">Log food, follow a 4-day strength programme and watch your weight trend.</p>
    <div class="card form"><h3 class="full">About you</h3>${sexSeg(true)}${bodyFields({})}</div>
    <div class="row wzn">${next(2)}</div>

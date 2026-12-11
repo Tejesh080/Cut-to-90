@@ -848,7 +848,8 @@ video.scan{width:100%;border-radius:18px;background:#000;aspect-ratio:4/3;object
 .wzh .steps{margin:0}
 .wzh .steps i{transition:background-color 300ms var(--out)}
 .wzt{margin:10px 0 8px}
-h1.wzt{font-size:var(--fs-tile)}
+/* The first welcome line: an h2 under the header h1, sized like the old h1. */
+h2.wzt.big{font-size:var(--fs-tile);letter-spacing:-.03em}
 .ws>.kc{margin:0 0 14px}
 .wzn{margin-top:16px;flex-wrap:nowrap}
 
