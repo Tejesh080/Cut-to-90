@@ -250,6 +250,60 @@ describe('moving a whole meal in one go', () => {
   });
 });
 
+describe('copying a whole meal', () => {
+  const T = '2026-11-26';
+  const Y = '2026-11-25';
+  const lunch = () => {
+    S.days[Y] = {
+      e: [
+        food({ id: 'a', slot: 'l', name: 'Roti', t: stampOf(Y, '13:00'), x: ['iron', 'zinc'], est: { from: 'Roti', k: ['fibre'] } }),
+        food({ id: 'b', slot: 'l', name: 'Plan lunch', t: stampOf(Y, '13:01'), items: [['x', 50]], plan: 'b1' }),
+        food({ id: 'x', slot: 'd', name: 'Khichdi', t: stampOf(Y, '20:00') }),
+      ],
+    };
+  };
+  const names = (date: string, slot: string) => (S.days[date]?.e ?? []).filter((e) => e.slot === slot).map((e) => e.name);
+
+  it('keeps the originals and adds copies with new ids at the chosen day, meal and time', async () => {
+    const { copyMeal } = await import('../src/entryedit');
+    lunch();
+    const before = JSON.parse(JSON.stringify(S.days[Y].e));
+    expect(copyMeal({ date: Y, slot: 'l' }, { date: T, slot: 'b', time: '08:30' }, T)).toBe(2);
+    expect(S.days[Y].e).toEqual(before);
+    const c = S.days[T].e;
+    expect(c.map((e) => e.name)).toEqual(['Roti', 'Plan lunch']);
+    expect(c.every((e) => e.slot === 'b' && clockOf(e.t) === '08:30')).toBe(true);
+    expect(new Set([...c.map((e) => e.id), 'a', 'b']).size).toBe(4);
+    expect(c[0].v).toEqual(before[0].v);
+    expect(c[0].v).not.toBe(S.days[Y].e[0].v);
+    expect(c[0].x).toEqual(['iron', 'zinc']);
+    expect(c[0].est).toEqual({ from: 'Roti', k: ['fibre'] });
+    expect(c[1].items).toEqual([['x', 50]]);
+  });
+  it('copies into the same day, meal and time to double a meal', async () => {
+    const { copyMeal } = await import('../src/entryedit');
+    lunch();
+    expect(copyMeal({ date: Y, slot: 'l' }, { date: Y, slot: 'l', time: '13:00' }, T)).toBe(2);
+    expect(names(Y, 'l')).toHaveLength(4);
+    expect(S.days[Y].e.filter((e) => e.name === 'Roti')).toHaveLength(2);
+  });
+  it('refuses a future day, a day too far back and an empty meal, and adds nothing', async () => {
+    const { copyMeal } = await import('../src/entryedit');
+    lunch();
+    expect(copyMeal({ date: Y, slot: 'l' }, { date: '2026-11-27', slot: 'l' }, T)).toBe("You can't log food for a future day");
+    expect(copyMeal({ date: Y, slot: 'l' }, { date: '2024-01-01', slot: 'l' }, T)).toBe('Pick a day in the last year');
+    expect(copyMeal({ date: Y, slot: 's' }, { date: T, slot: 's' }, T)).toBe('There is nothing in that meal to copy');
+    expect(S.days[T]).toBeUndefined();
+  });
+  it('leaves moving as it was', async () => {
+    const { moveMeal } = await import('../src/entryedit');
+    lunch();
+    expect(moveMeal({ date: Y, slot: 'l' }, { date: T, slot: 'b', time: '08:30' }, T)).toBe(2);
+    expect(names(Y, 'l')).toEqual([]);
+    expect(names(T, 'b')).toEqual(['Roti', 'Plan lunch']);
+  });
+});
+
 describe('logging a changed food again today', () => {
   const T = '2026-11-26';
   const Y = '2026-11-25';
