@@ -23,7 +23,7 @@ const dietSeg = (on: Diet | null | undefined) =>
   `<div class="full"><small id="dietl">Diet</small><div class="seg" role="group" aria-labelledby="dietl" style="margin-top:4px">${DIETS.map((d) => `<button type="button" data-act="pdiet" data-k="${d.v}" aria-pressed="${d.v === on}">${d.label}</button>`).join('')}</div></div>`;
 /** The height field: one cm box that holds the real value, and a cm / ft+in switch. In ft+in the cm box is hidden and follows the ft and in boxes. */
 function heightField(p: Partial<Profile>) {
-  const ftin = heightUnit(S.prefs) === 'ftin';
+  const ftin = heightUnit(S?.prefs) === 'ftin';
   const fi = p.heightCm ? cmToFtIn(p.heightCm) : null;
   const unit = (k: string, label: string) => `<button type="button" data-act="hunit" data-k="${k}" aria-pressed="${(k === 'ftin') === ftin}">${label}</button>`;
   return `<div class="full hgt" data-unit="${ftin ? 'ftin' : 'cm'}"><div class="row sb"><small id="hgtl">Height</small><div class="seg hseg" role="group" aria-labelledby="hgtl">${unit('cm', 'cm')}${unit('ftin', 'ft + in')}</div></div>

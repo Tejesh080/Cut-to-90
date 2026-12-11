@@ -27,4 +27,4 @@ export function cmFromBoxes(ft: string, inch: string): string {
 }
 
 /** The height unit a phone shows; cm until the person switches. */
-export const heightUnit = (p: State['prefs']): 'cm' | 'ftin' => (p.heightUnit === 'ftin' ? 'ftin' : 'cm');
+export const heightUnit = (p: State['prefs'] | undefined): 'cm' | 'ftin' => (p?.heightUnit === 'ftin' ? 'ftin' : 'cm');
