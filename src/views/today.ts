@@ -355,7 +355,7 @@ export function trainCard(t: string) {
   <div class="card">${body}</div>`;
 }
 
-function vToday() {
+export function vToday() {
   const t = today(),
     d = viewDay(),
     isToday = d === t,

@@ -57,7 +57,7 @@ describe('large text', () => {
   });
   it('keeps each date inside its ring in the week strip, and the screen title on one line', () => {
     expect(rule('.wk .r')).toMatch(/font-size:calc\(11px \* min\(var\(--ts,1\), ?1\.15\) \/ var\(--ts,1\)\)/);
-    expect(rule('.ttl b')).toMatch(/font-size:calc\(21px \* min\(var\(--ts,1\), ?1\.2\) \/ var\(--ts,1\)\)/);
+    expect(rule('.ttl h1')).toMatch(/font-size:calc\(21px \* min\(var\(--ts,1\), ?1\.2\) \/ var\(--ts,1\)\)/);
   });
   it('gives the rest bar label a row of its own at large text, so the exercise is never cut to "Rest, then..."', () => {
     expect(rule('.bigtext .rest')).toContain('flex-wrap:wrap');

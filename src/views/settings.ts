@@ -92,14 +92,14 @@ const dayChips = (days: number[]) =>
 // ---------- welcome / onboarding ----------
 const wDays = [0, 1, 3, 4];
 let wPlan = true;
-function vWelcome() {
+export function vWelcome() {
   const back = (n: number) => `<button type="button" class="ghost" data-act="wstep" data-k="${n}">Back</button>`;
   const next = (n: number) => `<button type="button" class="btn" data-act="wstep" data-k="${n}" style="flex:1">Continue</button>`;
   return `<section class="wrap"><form data-form="welcome" class="wz" data-step="1" novalidate>
   <div class="wzh" aria-hidden="true"><div class="steps"><i class="on"></i><i></i><i></i></div></div>
   <p class="sr" id="wzc" aria-live="polite">Step 1 of 3</p>
   <div class="ws s1">
-   <h1 class="wzt">Cut to your goal weight, one plate at a time.</h1>
+   <h2 class="wzt big">Cut to your goal weight, one plate at a time.</h2>
    <p class="kc">Log food, follow a 4-day strength programme and watch your weight trend.</p>
    <div class="card form"><h3 class="full">About you</h3>${sexSeg(true)}${bodyFields({})}</div>
    <div class="row wzn">${next(2)}</div>
@@ -135,7 +135,7 @@ function wizardStep(f: HTMLFormElement, n: number) {
 view('welcome', vWelcome, undefined, () => ({ sub: 'Free, private, works offline', title: 'Welcome to Cals and Reps' }));
 
 // ---------- settings ----------
-function vSettings() {
+export function vSettings() {
   const p = S.profile!,
     T = S.targets;
   return `<section class="wrap">
